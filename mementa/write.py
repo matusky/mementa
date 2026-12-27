@@ -1,5 +1,6 @@
 """What an AI writes down for the family: one JSON file with records, each with the person who said it. All of it goes in, or nothing."""
 import json, os, re
+from .dates import tidy
 from .imports.folder import digest
 from .imports.takeout import label
 from .store import Stop
@@ -7,6 +8,7 @@ from .store import Stop
 HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
  "source": "Rosa told it, 27 Dec 2026",     where it is known from, for facts and stories. Left out: "Told by Rosa"
  "link": "https://...",                    the web page of that source, if there is one
+ "source_item": "recordings/tape 1.m4a",   the recording, letter or picture that says it, if there is one
  "records": [
   {"do": "person", "as": "@max", "name": "Max Example", "living": "no"}      "as" gives a short name for use below in the same file. No name known: say it as they say it, "Rosa's grandfather"
   {"do": "fact", "person": "@max", "kind": "birth", "date": "1931-04-02", "place": "Bern", "text": "", "sure": "told"}
@@ -44,8 +46,9 @@ def where(db, row_id, tables=TABLES):
 
 
 class Writer:
-    def __init__(self, store, ch, said_by, source, link=None):
+    def __init__(self, store, ch, said_by, source, link=None, heard=None):
         self.store, self.ch, self.by, self.source_title, self.link, self.short, self.made = store, ch, said_by, source, link, {}, {}
+        self.heard = self.items(dict(item=heard))[0] if heard else None
 
     def person(self, x):
         if x in self.short:
@@ -79,11 +82,13 @@ class Writer:
 
     def source(self, title):
         r = self.store.one('SELECT id FROM source WHERE id=? OR title=?', title, title)
-        return r[0] if r else self.ch.add('source', title=title, link=self.link if title == self.source_title else None)
+        return r[0] if r else self.ch.add('source', title=title, link=self.link if title == self.source_title else None, item_id=self.heard if title == self.source_title else None)
 
     def do(self, o):
         o = dict(o)
         what, by, ch = o.pop('do', None), o.pop('said_by', self.by), self.ch
+        if isinstance(o.get('date'), str):
+            o['date'] = tidy(o['date'])
         if not by:
             raise Stop('Every record needs "said_by": the person who said it.')
         short, need = o.pop('as', None), lambda k: o[k] if o.get(k) not in (None, '') else self._need(what, k)
@@ -224,7 +229,7 @@ def run(store, data):
         raise Stop('The file is {"said_by": "...", "records": [...]}. See: mementa.py write --help')
     n = 0
     with store.change(f"written down for {data.get('said_by') or 'the family'}") as ch:
-        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'))
+        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'), data.get('source_item'))
         for n, o in enumerate(data['records'], 1):
             try:
                 w.do(o)

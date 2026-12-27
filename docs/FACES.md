@@ -1,18 +1,32 @@
 # Finding faces with a program
 
-Mementa brings no face program and no model. It takes the answer of any program, as **groups, never as names**: "group 3 is in these 12 pictures". A person then says who group 3 is.
+A program on your computer can find the faces in your pictures and put those that look alike together. It gives **groups, never names**. A person says who it is.
 
-## Why none is inside
+## Before you say yes
 
-The programs are free, but the models are the difficult part. Many of the best known may be used for research only. The model SFace in the OpenCV Zoo has a free license (Apache 2.0), but its makers' paper says that it was trained on collections of faces that were taken from the internet for research; at least one of them has been withdrawn. So we do not hand it out. YuNet, which only finds where a face is and says nothing about who it is, has the MIT license.
+- Nothing leaves the computer. The measurements lie in `cache/faces` of the archive; `mementa.py faces forget` throws them away, and the names that people gave stay.
+- A measured face is a special kind of private data. In some places the law asks for the yes of the person. Look at the law for your use.
+- **YuNet** only finds where a face is. [MIT license](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). It learned from the collection [WIDER FACE](https://github.com/ShiqiYu/libfacedetection.train).
+- **SFace** says how alike two faces are. [Apache 2.0](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). [Its paper](https://arxiv.org/abs/2205.12010) names the collections that it learned from: CASIA-WebFace, VGGFace2 and MS-Celeb-1M, faces that were taken from the internet for research. Microsoft [took MS-Celeb-1M down](https://exposing.ai/msceleb/) in 2019.
 
-A face is also a special kind of private data, and in some countries the law asks for the yes of the person. Look at the license and the law for your use, then choose.
+So neither model is inside Mementa. When you say yes, they are loaded from the OpenCV Zoo and checked by their checksum. Would you rather not use SFace? Then use the groups that Google Photos or another program made (below).
 
-## What the AI does
+## How
 
-1. Ask the person: may a program on this computer measure the faces? Say its name, its license, and that nothing leaves the computer. Without a yes, stop.
-2. Let it group the faces. Keep its measurements out of the archive, and throw them away afterwards when the person wants that.
-3. Give the groups to Mementa:
+```
+python3 mementa.py tools get faces --by "Rosa"
+python3 mementa.py allow faces yes --by "Rosa"
+python3 mementa.py faces find
+python3 mementa.py serve
+```
+
+Then open **Who is this?** on the page. Press a face that is somebody else, and it leaves the group. When a group looks like somebody who has a name already, the page asks "It is ...?" and waits for a person. `faces find` can run again after new pictures came.
+
+It is often wrong with children, with brothers and sisters, and with pictures many years apart. It would rather make two groups of one person than one group of two.
+
+## The groups of another program
+
+Google Photos has often grouped the faces already; its export brings those names as labels that wait for a person. For any other program, an AI can write this file:
 
 ```json
 {"program": "name of the program", "faces": [
@@ -20,13 +34,4 @@ A face is also a special kind of private data, and in some countries the law ask
 ]}
 ```
 
-`box` is left, top, width and height of the face as parts of the picture, from 0 to 1.
-
-```
-python3 mementa.py faces faces.json
-python3 mementa.py questions
-```
-
-4. For each group show two or three pictures and ask who it is. Write `{"do": "who", "label": "<id>", "person": "<person>"}`. A group is often wrong for children, and for brothers and sisters: ask for pictures ten years apart separately.
-
-Google Photos and other programs have often grouped the faces already. `takeout` brings those names in the same way: as labels that wait for a person.
+`box` is left, top, width and height of the face as parts of the picture, from 0 to 1. Then `python3 mementa.py faces faces.json`. To give a name: the page, or the record `{"do": "who", "label": "<id>", "person": "<person>"}`.

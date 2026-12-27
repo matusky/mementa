@@ -4,6 +4,7 @@ from . import picture, public
 from .store import Stop
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
+ODD = ('.avi', '.mkv', '.mpg', '.mpeg', '.3gp', '.mts')      # films that no browser plays
 SHOWS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
 
 
@@ -20,6 +21,8 @@ def collect(db, who):
     by = lambda s: s if not pub or s in names else 'the family'      # who said it is a name too
     S = {r['id']: r for r in q('SELECT * FROM source') if ok('source', r)}
     I = {r['id']: r for r in q("SELECT * FROM item WHERE missing=0 ORDER BY date IS NULL, replace(date, 'about ', ''), path") if ok('item', r)}
+    made = {r['item_id']: r for r in q('SELECT * FROM made')}
+    I = {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}      # a copy of a held picture is held too
     items, people, stories = {}, {}, []
     for i, r in I.items():
         x = {k: r[k] for k in ('kind', 'title', 'note', 'date', 'place', 'seconds', 'credit', 'link') if r[k]}
@@ -34,6 +37,10 @@ def collect(db, who):
             x['checked'] = h[0]['checked']
         if not pub:
             x['labels'] = [w[0] for w in q('SELECT l.text FROM item_label y JOIN label l ON l.id=y.label_id WHERE y.item_id=? AND l.person_id IS NULL', i)]
+            x['marks'] = [[m['t0'], m['about_id'] if m['about_id'] in I else None, m['question'], m['said_by']] for m in q('SELECT * FROM mark WHERE item_id=? ORDER BY t0', i)]
+        if i in made:
+            m = made[i]
+            x['made'] = {k: v for k, v in dict(how=m['how'], faces=m['faces'], color=m['color'], **{'from': m['from_id'] if m['from_id'] in I else None}).items() if v}
         items[i] = {k: v for k, v in x.items() if v not in (None, [], '')}
     for i, r in P.items():
         facts = []
@@ -62,7 +69,7 @@ def collect(db, who):
 
 def media(job):
     """the files of one item. -> (id, what the page needs to know, its faces: {person: how many points wide the cut is}) """
-    i, path, kind, originals, cache, out, pub, boxes = job
+    i, path, kind, originals, cache, out, pub, boxes, scenes = job
     src, ext = os.path.join(originals, path), os.path.splitext(path)[1].lower()
     put = f'{out}/m/{i}'
     said, faces = {}, {}
@@ -105,12 +112,24 @@ def media(job):
         for who, box in boxes if size else ():
             faces[who] = round(picture.cut(box, size[0] / size[1])[0] * size[0])
     elif kind in ('film', 'recording'):
-        if (picture.clean_film(src, put + ext) if pub else give(src, put + ext)):
-            said['m'] = i + ext
+        better = None
+        if not pub and ext in ODD:
+            better = cached(f'{i}-w.mp4', lambda f: picture.plays_everywhere(src, f))
+        elif not pub and ext == '.weba':
+            better = cached(f'{i}-w.weba', lambda f: picture.sound_with_length(src, f))
+        elif not pub and os.path.exists(f'{cache}/{i}-w.mp4'):      # made by mementa.py film
+            better = f'{cache}/{i}-w.mp4'
+        to = os.path.splitext(better or src)[1].lower()
+        if (picture.clean_film(src, put + ext) if pub else give(better or src, put + to)):
+            said['m'] = i + to
         if kind == 'film':
             s = cached(f'{i}-f.jpg', lambda f: picture.still(src, f))
             if s and give(s, f'{out}/m/{i}-s.jpg'):
                 said['s'] = f'{i}-s.jpg'
+            for t in scenes:
+                s = cached(f'{i}-c{t}.jpg', lambda f: picture.still(src, f, t))
+                if s and give(s, f'{out}/m/{i}-c{t}.jpg'):
+                    said.setdefault('scenes', []).append([t, f'{i}-c{t}.jpg'])
     elif ext == '.pdf' and not pub and give(src, put + ext):
         said['m'] = i + ext
     if 'm' not in said and ext not in ('.txt', '.md'):
@@ -134,7 +153,7 @@ def build(db, folder, out, who='family', say=print, sample=False):
         raise Stop(f'{out} is there already and was not made by Mementa. Choose another folder.')
     shutil.copytree(WEB, new)
     os.makedirs(new + '/m')
-    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')]) for i, p in paths.items()]
+    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')], [m[0] for m in data['items'][i].get('marks', []) if not m[1] and not m[2]]) for i, p in paths.items()]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for n, (i, said, faces) in enumerate(pool.map(media, jobs), 1):
             data['items'][i].update(said)

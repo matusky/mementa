@@ -231,6 +231,9 @@ class Family(unittest.TestCase):
 class Small(unittest.TestCase):
     def test_dates(self):
         for a, b in {'14 FEB 1901': '1901-02-14', 'ABT 1927': 'about 1927', 'BET 1901 AND 1905': '1901 to 1905', 'NOV 1991': '1991-11', 'BEF 3 MAR 1950': 'before 1950-03-03', '@#DGREGORIAN@ 1 JAN 1900': '1900-01-01', '': ''}.items(): self.assertEqual(tidy(a), b)
+        for a in ('March 4, 1931', 'March 4 1931', 'Mar 4, 1931', 'Mar. 4 1931', 'march 4th, 1931', '4 March 1931', '4 Mar 1931', '1931-03-04'): self.assertEqual(tidy(a), '1931-03-04', a)
+        for a, b in {'Sept. 9, 1931': '1931-09-09', 'about March 4, 1931': 'about 1931-03-04', 'March, 1931': '1931-03', 'BET MAR 4 1931 AND APR 5 1932': '1931-03-04 to 1932-04-05'}.items(): self.assertEqual(tidy(a), b)
+        for a in ('Easter 1931', 'February 31, 1931', 'March 4 or 5, 1931', '1901, 1905', 'long ago'): self.assertEqual(tidy(a), a)
         self.assertEqual(year('about 1927'), 1927)
 
     def test_google_file_names(self):

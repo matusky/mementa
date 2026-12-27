@@ -2,10 +2,10 @@
 
 A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
 import hashlib, json, os, re, shutil, subprocess
-from .. import picture
+from .. import picture, tools
 
 KINDS = {'photo': '.jpg .jpeg .png .webp .gif .heic .heif .tif .tiff .avif', 'film': '.mp4 .mov .m4v .webm .avi .mkv .mpg .mpeg .3gp .mts',
-         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac', 'letter': '.txt .md .pdf'}
+         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac .weba', 'letter': '.txt .md .pdf'}
 KINDS = {e: k for k, v in KINDS.items() for e in v.split()}
 WORDS = ('.vtt', '.srt')
 NAMED = re.compile(r'(?<!\d)(19[0-9]{2}|20[0-4]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)')
@@ -27,17 +27,46 @@ def digest(path):
     return h.hexdigest()
 
 
+class Sums:
+    """a file that was not touched since the last time is not read again. check --all reads everything."""
+    def __init__(self, originals):
+        self.path, self.root, self.old, self.new = os.path.join(os.path.dirname(originals), 'cache', 'sums.json'), originals, {}, {}
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                self.old = json.load(f)
+        except (OSError, ValueError):
+            pass
+
+    def of(self, p):
+        full = os.path.join(self.root, p)
+        s = os.stat(full)
+        k = [s.st_size, s.st_mtime_ns, s.st_ino]
+        o = self.old.get(p)
+        self.new[p] = o if o and o[:3] == k else k + [digest(full)]
+        return self.new[p][3]
+
+    def keep(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + '.new', 'w', encoding='utf-8') as f:
+            json.dump(self.new, f)
+        os.replace(self.path + '.new', self.path)
+
+
 def film_says(path):
     """length, and the day and place that a phone wrote. Not the day on which an old tape was copied."""
     if not shutil.which('ffprobe'):
-        return {}
+        if not tools.program('ffmpeg'):
+            return {}
+        r = subprocess.run([tools.program('ffmpeg'), '-hide_banner', '-i', path], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+        m = re.search(r'Duration: (\d+):(\d\d):(\d\d\.\d+)', r.stderr)
+        return dict(seconds=round(int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]), 1)) if m else {}
     r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:format_tags', '-of', 'json', path], stdin=subprocess.DEVNULL, capture_output=True, text=True)
     try:
         f = json.loads(r.stdout)['format']
     except (ValueError, KeyError):
         return {}
     t = {k.lower(): v for k, v in f.get('tags', {}).items()}
-    out = dict(seconds=round(float(f['duration']), 1)) if 'duration' in f else {}
+    out = dict(seconds=round(float(f['duration']), 1)) if re.match(r'[\d.]+$', str(f.get('duration'))) else {}
     d = t.get('com.apple.quicktime.creationdate', '')[:10]
     if re.fullmatch(r'\d{4}-\d\d-\d\d', d):
         out.update(date=d, date_from='camera')
@@ -76,8 +105,8 @@ def words(ch, item, passages, by):
 
 def run(store, originals, say=print):
     count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
-    seen, here = {}, []
-    for sub in ('photos', 'films', 'letters', 'recordings', 'takeout'):
+    seen, here, sums = {}, [], Sums(originals)
+    for sub in ('photos', 'films', 'letters', 'recordings', 'takeout', 'repaired'):
         here += list(files(originals, sub))
     old = {r['path']: r for r in store.all('SELECT * FROM item')}
     here.sort(key=lambda p: (p not in old, len(os.path.basename(p)), p))      # of two equal files the known one counts, then the one with the short name: not "12 copy.jpg"
@@ -88,13 +117,13 @@ def run(store, originals, say=print):
             kind = KINDS.get(ext)
             if p.startswith('letters/') and kind == 'photo':
                 kind = 'letter'      # a scan of a letter
-            if p.startswith('takeout/') and kind == 'letter' or ext in WORDS or ext == '.json':
+            if p.startswith('takeout/') and kind == 'letter' or ext in WORDS or ext in ('.json', '.csv'):
                 continue
             if not kind:
                 count['not_read'] += 1
                 continue
             full = os.path.join(originals, p)
-            s = digest(full)
+            s = sums.of(p)
             if s in seen:
                 count['twice'] += 1
                 continue
@@ -133,6 +162,7 @@ def run(store, originals, say=print):
         for r in store.all('SELECT id, sha256 FROM item WHERE missing=0'):
             if r['sha256'] not in seen:
                 ch.set('item', r['id'], missing=1)
+    sums.keep()
     say(f"Files: {count['new']} new, {count['known']} known, {count['moved']} moved, {count['twice']} the same picture twice, {count['not_read']} of a kind that is not read.")
     lost = store.one('SELECT count(*) FROM item WHERE missing=1')[0]
     if lost:

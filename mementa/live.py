@@ -1,0 +1,420 @@
+"""What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
+a phone reaches a small part of it, through a door that a person opens (door.py)."""
+import base64, contextlib, json, os, re, secrets, threading, time, traceback, urllib.parse
+from . import bring, door, faces, interview, propose, repair, serve, site, tools, words, write
+from .imports import folder
+from .store import Stop, Store, read
+
+PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
+SOUND = {'audio/webm': '.weba', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/3gpp': '.3gp',
+         'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'video/3gpp': '.3gp'}
+short = lambda t, n=80: re.sub(r'\s+', ' ', str(t or '')).strip()[:n]
+
+
+class Work:
+    def __init__(self, a, add, sample=False, say=print):
+        self.a, self._add, self.sample, self.say = a, add, sample, say
+        self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
+        self.data, self.version, self.dirty = {}, 0, threading.Event()
+        os.makedirs(a + '/cache/rec', exist_ok=True)
+
+    @contextlib.contextmanager
+    def store(self):
+        with self.lock:
+            s = Store(self.a + '/archive.sqlite')
+            try:
+                yield s
+            finally:
+                s.db.close()
+
+    # ---- the pages are made again a moment after something changed ----
+    def begin(self):
+        with open(self.a + '/site/data.js', encoding='utf-8') as f:
+            self.data = json.loads(f.read()[len('window.FAMILY='):].rstrip().rstrip(';'))
+        self.rescue()
+        threading.Thread(target=self._builder, daemon=True).start()
+
+    def _builder(self):
+        while True:
+            self.dirty.wait()
+            time.sleep(1.2)
+            self.dirty.clear()
+            try:
+                db = read(self.a + '/archive.sqlite')
+                self.data = site.build(db, self.a, self.a + '/site', say=lambda *_: 0, sample=self.sample)
+                db.close()
+                self.version += 1
+            except Exception:
+                traceback.print_exc()
+
+    def item(self, i):
+        """what a page needs to show one picture"""
+        x = self.data.get('items', {}).get(i)
+        return x and {k: x[k] for k in ('title', 'date', 'place', 's', 'm', 'l', 'r', 'kind') if k in x} | dict(id=i, who=[self.data['people'][w['id']]['name'] for w in x.get('who', []) if w['role'] == 'in' and w['id'] in self.data['people']])
+
+    def pictures(self, about='new', value=None):
+        """the pictures to talk about: a year, a person, one picture, or those that nobody has told about"""
+        I = self.data.get('items', {})
+        l = [i for i, x in I.items() if x['kind'] == 'photo' and x.get('s') and 'made' not in x]
+        if about == 'item':
+            l = [value] if value in I else []
+        elif about == 'year':
+            l = [i for i in l if (m := re.search(r'\d{4}', I[i].get('date') or '')) and m[0] == str(value)]
+        elif about == 'person':
+            l = [i for i in l if any(w['id'] == value for w in I[i].get('who', []))]
+        else:
+            told = {m[1] for x in I.values() for m in x.get('marks', [])}
+            l = [i for i in l if i not in told]
+        return [self.item(i) for i in l[:200]]
+
+    # ---- what a page may ask for. Each gets the words of the page and answers with words ----
+    def state(self, o):
+        with self.store() as s:
+            people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
+            waits = dict(faces=len(faces.waiting(s)), right=len(propose.waiting(s)))
+            may = faces.allowed(s)
+        years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
+        return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may,
+                    tools={n: dict(here=tools.ready(n), does=t['does'], mb=t['mb'], know=t['know']) for n, t in tools.CATALOG.items()})
+
+    def tell(self, o):
+        return dict(pictures=self.pictures(o.get('about', 'new'), o.get('value')))
+
+    def questions(self, o):
+        with self.store() as s:
+            q = interview.ask(s, o.get('person'))
+        return dict(questions=[dict(x, photo=self.item(x['photo']) if x['photo'] else None) for x in q])
+
+    def added(self, o):
+        """after the last file: the archive reads its folders"""
+        paths = [p for p in o.get('paths', []) if isinstance(p, str)][:5000]
+        with self.store() as s:
+            before = s.one('SELECT count(*) FROM item')[0]
+            self._add(s, self.a)
+            n = s.one('SELECT count(*) FROM item')[0] - before
+            if o.get('scan'):
+                l = [p for p in paths if s.one("SELECT 1 FROM item WHERE path=? AND kind='photo'", p)]
+                if l:
+                    write.run(s, dict(said_by=short(o.get('by')) or 'the family', records=[dict(do='item', items=l, scan=True)]))
+        self.dirty.set()
+        return dict(new=n)
+
+    # ---- recording: every few seconds a piece comes, so that nothing is lost when a battery ends ----
+    def rec_begin(self, o):
+        mime = short(o.get('mime')).split(';')[0].lower()
+        if mime not in SOUND or o.get('what') not in ('interview', 'told') or not short(o.get('by')):
+            raise Stop('This recording cannot be kept: say who speaks.')
+        bring.room(self.a, 0)
+        i = secrets.token_hex(8)
+        self._meta(i, dict(what=o['what'], by=short(o['by']), person=o.get('person'), ext=SOUND[mime], day=time.strftime('%Y-%m-%d'), marks=[], next=0))
+        open(f'{self.a}/cache/rec/{i}.part', 'wb').close()
+        return dict(rec=i)
+
+    def _meta(self, i, new=None):
+        if not re.fullmatch(r'[0-9a-f]{16}', str(i)):
+            raise Stop('There is no such recording.')
+        f = f'{self.a}/cache/rec/{i}.json'
+        if new is None:
+            try:
+                with open(f, encoding='utf-8') as h:
+                    return json.load(h)
+            except FileNotFoundError:
+                raise Stop('This recording is finished already.')
+        with open(f + '.new', 'w', encoding='utf-8') as h:
+            json.dump(new, h, ensure_ascii=False)
+        os.replace(f + '.new', f)
+
+    def rec_more(self, q, stream, size):
+        with self.lock:
+            m, n = self._meta(q.get('rec')), int(q.get('n') or 0)
+            if n > m['next']:
+                raise Stop('A piece is missing. Please send it again.')
+            b = stream.read(size)
+            if len(b) != size:
+                raise Stop('A piece did not come through to its end.')
+            if n == m['next']:      # an older one was here already: the answer got lost, not the sound
+                with open(f"{self.a}/cache/rec/{q['rec']}.part", 'ab') as f:
+                    f.write(b)
+                self._meta(q['rec'], dict(m, next=n + 1))
+        return dict(next=n + 1)
+
+    def rec_mark(self, o):
+        with self.lock:
+            m = self._meta(o.get('rec'))
+            m['marks'].append(dict(t=round(float(o.get('t') or 0), 1), q=short(o.get('q'), 300) or None, photo=o.get('photo')))
+            self._meta(o['rec'], m)
+        return {}
+
+    def rec_end(self, o):
+        with self.lock:
+            i = self.finish(o.get('rec'), o.get('seconds'))
+        if not i:
+            return dict(item=None)
+        self.dirty.set()
+        if tools.ready('speech'):
+            self.words(dict(item=i))
+        return dict(item=i, words=tools.ready('speech'))
+
+    def finish(self, rec, seconds=None):
+        m, part = self._meta(rec), f'{self.a}/cache/rec/{rec}.part'
+        if not os.path.getsize(part):      # the button was pressed twice, nothing was said
+            os.remove(part)
+            os.remove(f'{self.a}/cache/rec/{rec}.json')
+            return None
+        kind = folder.KINDS[m['ext']]
+        where = f"{'films' if kind == 'film' else 'recordings'}/{'interviews' if m['what'] == 'interview' else 'told'}"
+        os.makedirs(f'{self.a}/originals/{where}', exist_ok=True)
+        path = f"{where}/{bring.free_name(f'{self.a}/originals/{where}', bring.safe(m['day'] + ' ' + m['by']) + m['ext'])}"
+        full = f'{self.a}/originals/{path}'
+        with self.store() as s:
+            photo = next((s.one('SELECT id, title FROM item WHERE id=?', k['photo']) for k in m['marks'] if k.get('photo')), None) if m['what'] == 'told' else None
+            who = s.all("SELECT id FROM person WHERE id=? OR name=?", m.get('person'), m['by'])
+            sha = folder.digest(part)
+            with s.change(f"{m['by']} was recorded") as ch:
+                i = ch.add('item', kind=kind, path=path, sha256=sha, bytes=os.path.getsize(part), date=m['day'], date_from='the recording', seconds=round(float(seconds), 1) if seconds else None,
+                           title=f"{m['by']} about “{photo['title']}”" if photo and photo['title'] else f"{m['by']} about a picture" if photo else f"A talk with {m['by']}")
+                for k in m['marks']:
+                    ch.add('mark', item_id=i, t0=k['t'], question=k.get('q'), about_id=k['photo'] if k.get('photo') and s.one('SELECT 1 FROM item WHERE id=?', k['photo']) else None, said_by=m['by'])
+                if len(who) == 1:
+                    ch.add('item_person', item_id=i, person_id=who[0]['id'], role='speaks', said_by=m['by'])
+                os.replace(part, full)
+        os.remove(f'{self.a}/cache/rec/{rec}.json')
+        return i
+
+    def rescue(self):
+        """recordings that were cut off by a dead battery or a closed lid"""
+        for f in sorted(os.listdir(self.a + '/cache/rec')):
+            if f.endswith('.json'):
+                try:
+                    if self.finish(f[:-5]):
+                        self.say('A recording that was cut off is kept: see "Letters and sound".')
+                        self.dirty.set()
+                except (Stop, OSError, KeyError):
+                    traceback.print_exc()
+
+    def words(self, o):
+        """what was said, written down on this computer, in the background"""
+        i = str(o.get('item'))
+        if self.jobs.get(i, {}).get('state') == 'works':
+            return self.jobs[i]
+        tools.need('speech')
+        self.jobs[i] = dict(state='works')
+
+        def go():
+            s = Store(self.a + '/archive.sqlite')
+            try:
+                words.hear(s, i, say=lambda *_: 0)
+                lines = [(r['t0'], r['text']) for r in s.all('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
+                who = s.one("SELECT p.id, p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=? AND x.role='speaks'", i)
+                names = {r['name']: r['id'] for r in s.all('SELECT id, name FROM person')}
+                by = who['name'] if who else (s.one('SELECT said_by FROM mark WHERE item_id=?', i) or ['somebody'])[0]
+                n = propose.add(s, dict(said_by=by, item=i, proposals=propose.find(lines, who and who['id'], names)))
+                self.jobs[i] = dict(state='done', lines=len(lines), right=n)
+                self.dirty.set()
+            except Exception as e:
+                self.jobs[i] = dict(state='failed', why=str(e) if isinstance(e, Stop) else 'The words could not be written down. The recording is safe.')
+                if not isinstance(e, Stop):
+                    traceback.print_exc()
+            finally:
+                s.db.close()
+        threading.Thread(target=go, daemon=True).start()
+        return self.jobs[i]
+
+    def job(self, o):
+        return self.jobs.get(str(o.get('item')), {})
+
+    # ---- who is this ----
+    def faces(self, o):
+        with self.store() as s:
+            l = faces.waiting(s)
+        return dict(groups=[dict(g, faces=[dict(f, x=self.item(f['item'])) for f in g['faces'] if self.item(f['item'])][:24], n=len(g['faces'])) for g in l[:200]])
+
+    def name(self, o):
+        by = short(o.get('by'))
+        if not by:
+            raise Stop('Say who you are first.')
+        with self.store() as s:
+            if o.get('out'):
+                faces.split(s, o['label'], set(o['out']))
+            if o.get('unknown'):
+                r = [dict(do='nobody knows', about='label', ids=[o['label']])]
+            else:
+                n, r = short(o.get('name')), []
+                p = o.get('person') or (n and next((x['id'] for x in s.all('SELECT id FROM person WHERE name=?', n)), None))
+                if not p:
+                    if not n:
+                        raise Stop('Say a name.')
+                    r, p = [{'do': 'person', 'as': '@new', 'name': n}], '@new'
+                r.append(dict(do='who', label=o['label'], person=p))
+            write.run(s, dict(said_by=by, records=r))
+        self.dirty.set()
+        return {}
+
+    # ---- is this right ----
+    def right(self, o):
+        with self.store() as s:
+            l = propose.waiting(s)
+        return dict(waiting=[dict(p, x=self.item(p['item'])) for p in l])
+
+    def answer(self, o):
+        with self.store() as s:
+            propose.answer(s, o.get('id'), bool(o.get('yes')), short(o.get('by')), o.get('date'), o.get('place'))
+        self.dirty.set()
+        return {}
+
+    # ---- repair ----
+    def repair(self, o):
+        steps = {k: v for k, v in (o.get('steps') or {}).items() if v}
+        t = secrets.token_hex(8)
+        os.makedirs(self.a + '/cache/trial', exist_ok=True)
+        out = f'{self.a}/cache/trial/{t}.jpg'
+        if steps.get('mask'):
+            m = re.fullmatch(r'data:image/png;base64,([A-Za-z0-9+/=]+)', steps['mask'])
+            if not m:
+                raise Stop('The marks on the picture cannot be read.')
+            steps['mask'] = f'{self.a}/cache/trial/{t}-mask.png'
+            with open(steps['mask'], 'wb') as f:
+                f.write(base64.b64decode(m[1]))
+        db = Store(self.a + '/archive.sqlite')
+        try:
+            r, done = repair.make(db, o.get('item'), steps, out)
+        finally:
+            db.db.close()
+            if steps.get('mask') and os.path.exists(steps['mask']):
+                os.remove(steps['mask'])
+        self.trials[t] = (dict(r), done, out)
+        return dict(trial=t, did=done['did'], size=done['size'], faces=done['faces'], color=done['color'])
+
+    def keep(self, o):
+        r, done, out = self.trials.pop(o.get('trial'), (None, None, None))
+        if not r:
+            raise Stop('This copy is not here any more. Please make it again.')
+        with self.store() as s:
+            i = repair.keep(s, r, out, done, short(o.get('by')))
+        self.dirty.set()
+        return dict(item=i)
+
+    def drop(self, o):
+        t = self.trials.pop(o.get('trial'), None)
+        if t and os.path.exists(t[2]):
+            os.remove(t[2])
+        return {}
+
+    # ---- the door for a phone ----
+    def door_open(self, o):
+        self.door_close({})
+        run = self.pictures(o.get('about', 'new'), o.get('value')) if o.get('what') == 'tell' else []
+        self.door = door.Door(self, 'tell' if o.get('what') == 'tell' else 'add', run)
+        return self.door.says()
+
+    def door_alive(self, o):
+        return self.door.alive() if self.door else dict(open=False)
+
+    def door_close(self, o):
+        if self.door:
+            self.door.close()
+            self.door = None
+        return dict(open=False)
+
+
+OPEN = ('state', 'tell', 'questions', 'added', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+
+
+class Asks:
+    """what the handler of this computer and the one of the door have in common"""
+    def words_out(self, code, o, more=()):
+        b = json.dumps(o, ensure_ascii=False).encode()
+        self.send_response(code)
+        for k, v in (('Content-Type', 'application/json; charset=utf-8'), ('Content-Length', str(len(b))), ('Cache-Control', 'no-store'), *more):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(b)
+
+    def ask(self, work, name, may):
+        """one question of a page"""
+        size, q = self.headers.get('Content-Length') or '', dict(urllib.parse.parse_qsl(self.path.partition('?')[2]))
+        try:
+            if name not in may or not size.isdigit():
+                raise Stop('This is not possible here.')
+            size = int(size)
+            if name == 'add':
+                self.connection.settimeout(120)
+                with work.lock:
+                    s = Store(work.a + '/archive.sqlite')
+                try:
+                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''))
+                finally:
+                    s.db.close()
+                return self.words_out(200, dict(path=path, twice=twice))
+            if name == 'rec_more':
+                if size > 1 << 31:
+                    raise Stop('This is too long.')
+                return self.words_out(200, work.rec_more(q, self.rfile, size))
+            if size > 20_000_000:
+                raise Stop('This is too long.')
+            o = json.loads(self.rfile.read(size) or b'{}')
+            if not isinstance(o, dict):
+                raise ValueError
+            return self.words_out(200, getattr(work, name)(o))
+        except Stop as e:
+            code, text = 400, str(e)
+        except (ValueError, KeyError, TypeError):
+            code, text = 400, 'The page sent something that Mementa does not understand.'
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+            return
+        except Exception:
+            traceback.print_exc()
+            code, text = 500, 'Something went wrong here. The window in which Mementa runs says what.'
+        self.close_connection = True      # the rest of a file may still be on its way
+        self.words_out(code, dict(error=text))
+
+
+def handler(work):
+    class H(Asks, serve.handler(work.a + '/site', work.a)):
+        def here(self):
+            return self.headers.get('Host', '').split(':')[0] in ('127.0.0.1', 'localhost')
+
+        def page(self, path, *change):
+            with open(path, encoding='utf-8') as f:
+                t = f.read()
+            for a, b in change:
+                t = t.replace(a, b)
+            b = t.encode()
+            self.send_response(200)
+            for k, v in (('Content-Type', 'text/html; charset=utf-8'), ('Content-Length', str(len(b))), ('Cache-Control', 'no-store'), ('Referrer-Policy', 'no-referrer'), ('Content-Security-Policy', serve.RULES)):
+                self.send_header(k, v)
+            self.end_headers()
+            if self.command != 'HEAD':
+                self.wfile.write(b)
+
+        def do_GET(self):
+            p = self.path.partition('?')[0]
+            if not self.here():
+                return self.no(403)
+            if p in ('/', '/index.html'):
+                return self.page(work.a + '/site/index.html', ('<html lang="en">', '<html lang="en" data-live>'))
+            if p == '/live/':
+                return self.page(PAGES + '/live.html', ('{KEY}', work.key), ('{DOOR}', ''))
+            if p in ('/live/live.js', '/live/live.css'):
+                return self.file(PAGES + p[5:])
+            m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
+            if m:
+                return self.file(work.trials[m[1]][2]) if m[1] in work.trials else self.no(404)
+            super().do_GET()
+
+        def do_POST(self):
+            if not self.here() or not secrets.compare_digest(self.headers.get('X-Mementa') or '', work.key):
+                self.close_connection = True
+                return self.no(403)
+            self.ask(work, self.path.partition('?')[0].removeprefix('/live/'), (*OPEN, 'add', 'rec_more'))
+    return H
+
+
+def run(a, port, add, sample=False):
+    w = Work(a, add, sample)
+    try:
+        serve.run(handler(w), port, begun=w.begin)
+    finally:
+        w.door_close({})

@@ -12,14 +12,14 @@ def waits(db, t, row_id):
     out = []
     person = lambda sql: [out.append(f'{r["name"]} ({r["id"]}){" is living, or may be" if r["living"] != "no" else ""}: no yes yet') for r in q(sql + " AND p.sees<>'public'")]
     if t == 'item':
-        person('SELECT DISTINCT p.* FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?')
-        out += [f'somebody in it is only the label "{r["text"]}": say who it is' for r in q('SELECT l.text FROM item_label x JOIN label l ON l.id=x.label_id WHERE x.item_id=? AND l.person_id IS NULL')]
+        person('SELECT DISTINCT p.* FROM item_person x JOIN person p ON p.id=x.person_id WHERE (x.item_id=?1 OR x.item_id IN (SELECT from_id FROM made WHERE item_id=?1))')
+        out += [f'somebody in it is only the label "{r["text"]}": say who it is' for r in q('SELECT l.text FROM item_label x JOIN label l ON l.id=x.label_id WHERE (x.item_id=?1 OR x.item_id IN (SELECT from_id FROM made WHERE item_id=?1)) AND l.person_id IS NULL')]
     if t == 'fact':
         person('SELECT DISTINCT p.* FROM fact f JOIN person p ON p.id=f.person_id OR p.id=f.other_id WHERE f.id=?')
         out += [f'its source "{r["title"]}" ({r["id"]}): no yes yet' for r in q("SELECT s.* FROM fact f JOIN source s ON s.id=f.source_id WHERE f.id=? AND s.sees<>'public'")]
     if t == 'story':
         person('SELECT DISTINCT p.* FROM story_link x JOIN person p ON p.id=x.person_id WHERE x.story_id=?')
-        person('SELECT DISTINCT p.* FROM story_link x JOIN item_person y ON y.item_id=x.item_id JOIN person p ON p.id=y.person_id WHERE x.story_id=?')
+        person('SELECT DISTINCT p.* FROM story_link x JOIN item_person y ON y.item_id=x.item_id OR y.item_id IN (SELECT from_id FROM made WHERE item_id=x.item_id) JOIN person p ON p.id=y.person_id WHERE x.story_id=?')
     return sorted(set(out))
 
 
@@ -33,7 +33,8 @@ def show(store, row_id):
         lines += ['  This opens the name, and whether the person is living. Each fact, picture and story needs its own yes.']
     if t == 'item':
         lines += ['  words: ' + p['text'] for p in store.all('SELECT text FROM passage WHERE item_id=? ORDER BY n', row_id)]
-        lines += ['  in it: ' + p['name'] for p in store.all('SELECT DISTINCT p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?', row_id)]
+        lines += [f'  it is a copy that a program changed: {r["how"]}' for r in store.all('SELECT how FROM made WHERE item_id=?', row_id)]
+        lines += ['  in it: ' + p['name'] for p in store.all('SELECT DISTINCT p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 OR x.item_id IN (SELECT from_id FROM made WHERE item_id=?1)', row_id)]
     return lines + ['  waits for: ' + w for w in waits(store.db, t, row_id)]
 
 

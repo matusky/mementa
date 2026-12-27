@@ -30,6 +30,30 @@
   </div>
   <p class="sample">This is a sample, made from {PICTURES} public photographs of the Wright family of Dayton, Ohio. They come from the Library of Congress, which knows of no restrictions on them. Mementa has nothing to do with the family or the library. <a class="link" href="demo/index.html#/pictures">See every picture with its credit</a>.</p>
 
+  <section class="split">
+    <h2>Keep the names with the pictures</h2>
+    <div class="read">
+      <p>You may have boxes of photos and a relative who can still name the people in them. The people who know the names will not always be here, so the best time to ask is now.</p>
+      <p>Your other pictures may sit in online accounts. Somebody else runs those accounts and can close or change them. It helps to have your own copy, in a folder you can see and copy.</p>
+      <p>Mementa helps your AI build that folder with you. The pictures stay ordinary files, such as JPEG and MP4, and the records are one SQLite file. The finished pages open in any browser, without Mementa and without the internet.</p>
+      <p>Every fact keeps its source and the name of the person who said it. Someone who opens the folder years from now can see who is in a photo, and also how your family knew.</p>
+    </div>
+  </section>
+
+  <section id="does">
+    <h2>What it does</h2>
+    <div class="cards two">
+      <div class="card"><span class="shot"><img src="pictures/add.webp" alt="The page Add photos, with a place to drop photos or a folder" width="1200" height="900" loading="lazy"></span><b>Add your pictures</b><span>Drag in photos, a folder, or the .zip from Google Takeout or iCloud. Your phone can send pictures over the same Wi-Fi. Repeats are skipped.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/faces.webp" alt="Two childhood portraits side by side, and the question: Who is this?" width="1200" height="900" loading="lazy"></span><b>Put names to faces</b><span>A program on your computer groups faces that look alike. It gives no names. You say who each person is, or “I do not know.”</span></div>
+      <div class="card"><span class="shot"><img src="pictures/tell.webp" alt="A family photograph with two large buttons, Talk and Next picture" width="1200" height="900" loading="lazy"></span><b>Talk about a photo</b><span>You see one photo and one large button, Talk. Your voice is kept with that photo and your name, so nobody has to type.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/interview.webp" alt="A question about a portrait of 1874, with the buttons Record and Next question" width="1200" height="900" loading="lazy"></span><b>Interview a relative</b><span>It asks one question at a time from your family’s photos, dates, and gaps, then follows up. It keeps the whole recording. You can print the questions.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/speech.webp" alt="A speech of 1912 with its words, each line with its time" width="1200" height="900" loading="lazy"></span><b>Find the words in recordings</b><span>It writes down what people say, line by line. Press a line to hear it. It mishears names, so a person confirms every fact.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/repair.webp" alt="A photograph of 1904, half as it is and half without its spots" width="1200" height="900" loading="lazy"></span><b>Repair old pictures</b><span>It fixes dust, scratches, and faded color in a copy. It marks redrawn faces, which may not look like the person, and added color, which is a guess.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/films.webp" alt="A film of 1909 on its page" width="1200" height="900" loading="lazy"></span><b>Read films and letters</b><span>It splits films into scenes and reads the dates in their corners. It reads typed letters and captions, but old handwriting mostly fails.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/tools.webp" alt="The list of repair steps, each with the tool that it needs" width="1200" height="900" loading="lazy"></span><b>Choose your tools</b><span>Faces, speech, and repair are separate tools from their makers. Each is added after your yes and runs on your computer. The largest is about 1.2 GB.</span></div>
+    </div>
+  </section>
+
   <section>
     <h2>Photos, films, letters, recordings, the family tree and its stories, in one place</h2>
     <div class="cards">
@@ -52,35 +76,93 @@
       <li>Tell it what to call your archive. It also asks whether it may look at your pictures, and whether it may read letters and the words of recordings.</li>
       <li>Start with one box or album, about 20 to 100 pictures. Your AI works on copies, and the originals are never moved, changed, or deleted.</li>
       <li>Answer its questions, at most three at a time. “I don’t know” is an answer.</li>
-      <li>Open the link to your finished pages. You can add films, letters, recordings, a GEDCOM file from a family tree program, or a Google Photos export.</li>
+      <li>Open the link to your finished pages. You can add films, letters, recordings, a GEDCOM file from a family tree program, or an export of Google Photos or iCloud.</li>
     </ol>
   </section>
 
-  <section class="split">
-    <h2>Where your family’s things go</h2>
-    <div class="lines">
-      <div><b>What stays on your computer</b><p>The picture files, the records, and the finished pages live in your folder. Mementa has no account, no upload, and no tracking. Nothing is public by itself: each picture or story needs its own yes, and even the copy for others is only a folder on your computer.</p></div>
-      <div><b>What the AI company gets</b><p>It gets what you tell your AI, names and stories included, and the file names and dates your AI reads. It gets the pictures and letters your AI opens, which needs your yes first. If you say no to pictures, your AI works from names, dates, and what you tell it.</p></div>
-      <div><b>What Mementa cannot promise</b><p>Your yes or no is a written instruction that your AI is told to follow. Mementa cannot lock a file away from an AI app. The app’s own permission settings do that.</p></div>
+  <section class="split" id="ours">
+    <h2>How we made ours</h2>
+    <div>
+      <p class="lead">We made our own family’s archive first, mostly with free tools and a lot of questions, in this order.</p>
+      <ol class="lines count">
+      <li>We put copies of the photos, films, and recordings into one folder. The originals stayed as they were.</li>
+      <li>We used <a class="link" href="https://ffmpeg.org">ffmpeg</a> to take still pictures out of the films.</li>
+      <li><a class="link" href="https://developer.apple.com/documentation/vision">Apple’s text reader</a>, which is part of every Mac, read the dates in the corners of the films.</li>
+      <li>YuNet and SFace, two tools from the <a class="link" href="https://github.com/opencv/opencv_zoo">OpenCV Zoo</a>, found the faces and grouped them.</li>
+      <li>We went through the groups and answered two questions about each: who is this, and when?</li>
+      <li><a class="link" href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> wrote down the words of the recordings on our own computer. A person has to check the names.</li>
+      <li>An AI put the answers into records, with who said each one, and wrote the pages. We corrected it many times.</li>
+      </ol>
+      <p class="lead after">Mementa is that way of working, written again from the start for other families, and it holds none of our pictures, names, or files.</p>
+    </div>
+  </section>
+
+  <section id="free">
+    <h2>Free places and programs</h2>
+    <p class="lead">We opened every link here on Dec. 27, 2026, and prices can change.</p>
+    <div class="free">
+      <div><h3>Records</h3><ul>
+        <li><a class="link" href="https://www.familysearch.org/en/united-states/">FamilySearch</a> family history records, free with a free account</li>
+        <li><a class="link" href="https://www.familysearch.org/en/centers/">FamilySearch Centers</a> free help in person; some records open only there</li>
+        <li><a class="link" href="https://1950census.archives.gov/">1950 US census</a> search it by name</li>
+        <li><a class="link" href="https://www.archives.gov/research/census">US censuses, 1790 to 1950</a> a guide to where you can search each one</li>
+        <li><a class="link" href="https://www.archives.gov/veterans/military-service-records">US military records</a> free if service ended less than 62 years ago; older files $25 or $70</li>
+        <li><a class="link" href="https://www.castlegarden.org/">Castle Garden</a> 11 million arrivals in New York, 1820 to 1892</li>
+        <li><a class="link" href="https://arolsen-archives.org/en/">Arolsen Archives</a> over 40 million documents on victims of Nazi persecution; free for relatives</li>
+        <li><a class="link" href="https://data.matricula-online.eu/en/">Matricula</a> scanned church books from parts of Europe</li>
+        <li><a class="link" href="https://www.freebmd.org.uk/">FreeBMD</a> births, marriages, and deaths in England and Wales</li>
+        <li><a class="link" href="https://www.findagrave.com/">Find a Grave</a> a free place to look for graves</li>
+      </ul></div>
+      <div><h3>Old newspapers</h3><ul>
+        <li><a class="link" href="https://trove.nla.gov.au/">Trove</a> old newspapers from Australia</li>
+        <li><a class="link" href="https://anno.onb.ac.at/">ANNO</a> old newspapers from Austria</li>
+      </ul></div>
+      <div><h3>At the library</h3><ul>
+        <li><a class="link" href="https://www.bpl.org/resource/ancestry-library-edition/">Boston Public Library</a> a paid family history site, free inside the building; many libraries do this</li>
+        <li><a class="link" href="https://www.dclibrary.org/using-the-library/digital-preservation-memory-lab">Washington memory lab</a> copy tapes, slides, and photos yourself; library card, three hours at a time</li>
+        <li><a class="link" href="https://lapl.org/memorylab/diy">Los Angeles memory lab</a> a room where you copy old tapes, slides, and photos yourself</li>
+        <li><a class="link" href="https://www.broward.org/library/Services/DigitalMemoryLab">Broward County memory lab</a> the same kind of room, free</li>
+        <li><a class="link" href="https://www.michigan.gov/libraryofmichigan/libraries/digitization/memory-labs">Michigan’s list of memory labs</a> labs across the state, typically free</li>
+      </ul></div>
+      <div><h3>Copying old tapes and keeping things safe</h3><ul>
+        <li><a class="link" href="https://www.dclibrary.org/news/memory-lab-transfer-guides">Memory Lab guides</a> how to copy each kind of tape, step by step</li>
+        <li><a class="link" href="https://www.archives.gov/preservation/formats/video-condition-assessment">National Archives on tape</a> why to copy tapes soon; video tape lasts about 10 to 50 years</li>
+        <li><a class="link" href="https://www.archives.gov/preservation/family-archives">National Archives on family papers</a> how to store photos and letters</li>
+      </ul></div>
+      <div><h3>Getting your own pictures back</h3><ul>
+        <li><a class="link" href="https://support.google.com/accounts/answer/3024190">Google Takeout</a> a copy of your pictures from Google</li>
+        <li><a class="link" href="https://support.apple.com/en-us/102283">Apple</a> a copy of your iCloud Photos</li>
+      </ul></div>
+      <div><h3>Asking and listening</h3><ul>
+        <li><a class="link" href="https://storycorps.org/participate/great-questions/">StoryCorps questions</a> good questions to ask a relative</li>
+        <li><a class="link" href="https://storycorps.org/participate/storycorps-app/">StoryCorps app</a> records an interview and uploads it to the StoryCorps archive</li>
+        <li><a class="link" href="https://oralhistory.org/about/do-oral-history/">Oral History Association</a> how to do an interview well</li>
+      </ul></div>
+      <div><h3>Free programs</h3><ul>
+        <li><a class="link" href="https://www.audacityteam.org/">Audacity</a> record and clean sound</li>
+        <li><a class="link" href="https://handbrake.fr/">HandBrake</a> turn old video files into ones that play everywhere</li>
+        <li><a class="link" href="https://www.videolan.org/vlc/">VLC</a> plays nearly every file</li>
+        <li><a class="link" href="https://www.gimp.org/">GIMP</a> repair photos by hand</li>
+        <li><a class="link" href="https://www.digikam.org/">digiKam</a> sort large photo collections</li>
+        <li><a class="link" href="https://github.com/gramps-project/gramps">Gramps</a> a family tree on your own computer</li>
+        <li><a class="link" href="https://www.transkribus.org/pricing">Transkribus</a> reads old handwriting on its servers; 50 free credits a month, then paid</li>
+      </ul></div>
     </div>
   </section>
 
   <section class="split">
     <h2>What it cannot do yet</h2>
     <ul class="lines">
-      <li>No family has made its own archive with it yet. We have tried it only with samples.</li>
-      <li>We have tried it with Claude on a Mac, never with Codex or on Windows.</li>
-      <li>It needs an AI that can work on your computer, so a normal chat page is not enough.</li>
-      <li>Relatives cannot open your archive on their phones.</li>
-      <li>It does not recognize faces by itself.</li>
-      <li>Turning speech into text takes a separate free program.</li>
+      <li>We have tried it only with samples. No family has made its own archive with it yet.</li>
+      <li>We have tried it with Claude on a Mac, but not with Codex or on Windows.</li>
+      <li>It needs an AI app that can work on your computer. A normal chat page is not enough.</li>
+      <li>The code for a phone or tablet is untested on a real one.</li>
+      <li>Relatives in other houses cannot open it.</li>
     </ul>
   </section>
-
-  <section class="split">
-    <h2>Free to use, change, and pass on</h2>
-    <p>Mementa needs Python 3.9 or later and nothing else. <a class="link" href="{CODE}">The code</a> is free under the <a class="link" href="LICENSE.txt">MIT license</a>.</p>
-  </section>
 </main>
+<footer>
+  <p>Mementa is free under the <a class="link" href="LICENSE.txt">MIT license</a>. Your files stay in a folder on your computer. <a class="link" href="where.html">Where your things go</a>.</p>
+</footer>
 <script src="page.js"></script>
 </html>

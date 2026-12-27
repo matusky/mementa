@@ -1,1 +1,1 @@
-`python3 -m unittest discover -s tests` from the folder of Mementa. Python 3.9 or later and nothing else. ImageMagick or `sips`, and `ffmpeg`, are used when they are there.
+`python3 -m unittest discover -s tests` from the folder of Mementa. Python 3.9 or later and nothing else. ImageMagick or `sips`, and `ffmpeg`, are used when they are there. None of them loads a tool or a model: whether faces, speech and repair really work has to be tried by hand.

@@ -98,6 +98,25 @@ header nav a.on,header a:hover{color:var(--ink)}
 .sound{padding:40px var(--edge);width:min(100%,680px)}.sound audio{width:100%}
 @media(max-width:699px){.step{top:calc(100% + 8px);translate:none;width:44px;height:44px}.step.back{left:auto;right:58px}.step.next{right:10px}.about h1{margin-right:104px;min-height:32px}}
 
+/* a repaired copy, a voice, the scenes of a film */
+.which{display:flex;gap:4px 20px;flex-wrap:wrap;font-weight:500}
+.which a{padding:6px 0;color:var(--soft);border-bottom:2px solid transparent}
+.which a[aria-current]{color:var(--ink);border-color:var(--ink)}
+.changed{background:var(--pale);padding:12px 16px}
+.changed b{font-weight:600}
+.asked{font-weight:600}
+.voices{padding-top:20px}
+.voice{border-top:1px solid var(--line);padding:14px 0}
+.voice audio,.voice video{width:100%;max-width:560px;max-height:50vh;margin:10px 0}
+.scenes{display:flex;gap:var(--gap);overflow-x:auto;margin:var(--gap) calc(-1*var(--edge)) 0;padding:0 var(--edge) 6px}
+.scenes button{position:relative;flex:none}
+.scenes img{height:86px;width:auto}
+.scenes i{position:absolute;right:5px;bottom:3px;color:#fff;font:600 13px/1.2 Schibsted,system-ui,sans-serif;text-shadow:0 0 4px #000}
+.able a,.can a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;font-weight:600}
+.able{display:flex;flex-wrap:wrap;gap:8px 24px}
+.can{display:flex;flex-wrap:wrap;gap:8px 26px;margin:0 0 20px;font-size:clamp(16px,1.2vw,19px);letter-spacing:-.01em}
+.can a:hover,.able a:hover{text-decoration-thickness:2px}
+
 /* a person */
 .head{display:grid;gap:22px;margin:12px 0 44px}
 .grow{max-width:460px;width:100%}

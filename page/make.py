@@ -101,12 +101,14 @@ def main():
         with open(os.path.join(o.out, f), 'w', encoding='utf-8') as h:
             h.write(text)
     write('index.html', page)
+    write('where.html', read('page/where.html').replace('{CODE}', html.escape(o.code)))
     write('_headers', HEADERS)
     for f in ('start', 'start.txt'):      # the same words: one for an AI, one that every browser shows
         write(f, read('START.md').replace('https://mementa.ai', o.address))
     write('LICENSE.txt', read('LICENSE'))
     for f in ('page.css', 'page.js'):
         shutil.copyfile(f'{ROOT}/page/{f}', f'{o.out}/{f}')
+    shutil.copytree(ROOT + '/page/pictures', o.out + '/pictures')
     shutil.copytree(ROOT + '/mementa/web/fonts', o.out + '/fonts')
     shutil.copytree(ROOT + '/demo-archive/site', o.out + '/demo')      # follows the pointers: real files
     os.remove(o.out + '/demo/.made-by-mementa')

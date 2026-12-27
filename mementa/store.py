@@ -1,6 +1,6 @@
 """The only way to write. Every write is part of a change, which keeps each row before and after, and can be undone.
 The database refuses a write that comes another way."""
-import contextlib, json, os, secrets, sqlite3, time
+import contextlib, json, os, re, secrets, sqlite3, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = ('change', 'change_row')
@@ -29,12 +29,19 @@ class Store:
         self.now = None
         self.db.create_function('in_a_change', 0, lambda: 1 if self.now else 0)
         if new:
-            with open(HERE + '/schema.sql', encoding='utf-8') as f:
-                self.db.executescript('BEGIN;' + f.read() + 'PRAGMA user_version=1;COMMIT;')
-            for t in self._tables() + list(LOG):
-                for op in ('INSERT', 'UPDATE', 'DELETE'):
-                    self.db.execute(f"CREATE TRIGGER guard_{t}_{op.lower()} BEFORE {op} ON {t} WHEN in_a_change() IS NOT 1 BEGIN SELECT RAISE(ABORT, 'write through mementa/store.py'); END")
+            self._more('schema.sql', 1)
+        if self.one('PRAGMA user_version')[0] < 2:
+            self._more('schema-2.sql', 2)
         self.cols = {t: [r['name'] for r in self.db.execute(f'PRAGMA table_info({t})')] for t in self._tables()}
+
+    def _more(self, file, version):
+        """new tables, each with its guard"""
+        there = set(self._tables())
+        with open(f'{HERE}/{file}', encoding='utf-8') as f:
+            sql = f.read()
+        guards = ''.join(f"CREATE TRIGGER guard_{t}_{op.lower()} BEFORE {op} ON {t} WHEN in_a_change() IS NOT 1 BEGIN SELECT RAISE(ABORT, 'write through mementa/store.py'); END;"
+                         for t in re.findall(r'CREATE TABLE (\w+)', sql) if t not in there for op in ('INSERT', 'UPDATE', 'DELETE'))
+        self.db.executescript(f'BEGIN;{sql}{guards}PRAGMA user_version={version};COMMIT;')
 
     def _tables(self):
         return [r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'") if r[0] not in LOG]

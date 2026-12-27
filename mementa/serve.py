@@ -1,9 +1,21 @@
-"""The pages on this computer only: http://127.0.0.1. Nobody else in the house or outside can open them."""
-import http.server, mimetypes, os, re, urllib.parse
+"""The pages on this computer only: http://127.0.0.1. Nobody else in the house or outside can open them. (For a phone there is a door of its own: door.py)"""
+import http.server, mimetypes, os, re, sys, urllib.parse
 
 mimetypes.add_type('video/mp4', '.m4v')
 mimetypes.add_type('audio/mp4', '.m4a')
+mimetypes.add_type('audio/webm', '.weba')
 mimetypes.add_type('font/woff2', '.woff2')
+
+
+RULES = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'self'; frame-ancestors 'self'"
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, address):      # a browser that goes away is no error
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, address)
 
 
 def handler(site, inside):
@@ -32,6 +44,9 @@ def handler(site, inside):
             f = os.path.realpath(os.path.join(site, p))
             if os.path.commonpath([f, inside]) != inside or not os.path.isfile(f):
                 return self.no(404)
+            self.file(f)
+
+        def file(self, f, more=()):
             size = os.path.getsize(f)
             a, b, code = 0, size - 1, 200
             m = re.fullmatch(r'bytes=(\d*)-(\d*)', self.headers.get('Range', ''))
@@ -41,14 +56,16 @@ def handler(site, inside):
                     return self.no(416)
                 code = 206
             self.send_response(code)
-            self.send_header('Content-Type', mimetypes.guess_type(p)[0] or 'application/octet-stream')
+            self.send_header('Content-Type', mimetypes.guess_type(f)[0] or 'application/octet-stream')
             self.send_header('Content-Length', str(b - a + 1))
             self.send_header('Accept-Ranges', 'bytes')
             self.send_header('Cache-Control', 'no-store')
-            self.send_header('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'self'; frame-ancestors 'self'")
+            self.send_header('Content-Security-Policy', RULES)
             self.send_header('Referrer-Policy', 'no-referrer')
             if code == 206:
                 self.send_header('Content-Range', f'bytes {a}-{b}/{size}')
+            for k, v in more:
+                self.send_header(k, v)
             self.end_headers()
             if self.command == 'HEAD':
                 return
@@ -64,13 +81,16 @@ def handler(site, inside):
     return H
 
 
-def run(site, inside, port, say=print):
+def run(make, port, say=print, begun=None):
+    """make: the handler for the pages. The first free number from port on."""
     for p in range(port, port + 20):
         try:
-            s = http.server.ThreadingHTTPServer(('127.0.0.1', p), handler(site, inside))
+            s = Server(('127.0.0.1', p), make)
         except OSError:
             continue
         say(f'Open http://127.0.0.1:{p}/   (this computer only; Ctrl-C ends it)', flush=True)
+        if begun:
+            begun()
         try:
             s.serve_forever()
         except KeyboardInterrupt:

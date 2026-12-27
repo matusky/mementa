@@ -1,5 +1,6 @@
 """What a picture file says about itself, a copy that says nothing, and small sizes. Only JPEG and PNG are read here, without any package."""
 import os, shutil, struct, subprocess
+from .tools import program
 
 SCANNERS = ('scan', 'epson', 'canoscan', 'perfection', 'coolscan', 'fujitsu', 'plustek')
 
@@ -152,12 +153,12 @@ def cut(box, ratio):
     return w, h, max(0, min(1 - w, box[0] + box[2] / 2 - w / 2)), max(0, min(1 - h, box[1] + box[3] / 2 - h * .47))
 
 
-def still(film, out):
+def still(film, out, at=1):
     """one picture out of a film, with ffmpeg if it is there"""
-    if not shutil.which('ffmpeg'):
+    if not program('ffmpeg'):
         return False
     new = out + '.new.jpg'
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', '1', '-i', film, '-map_metadata', '-1', '-frames:v', '1', '-vf', "scale='min(960,iw)':-2", '-threads', '2', new], stdin=subprocess.DEVNULL, capture_output=True)
+    r = subprocess.run([program('ffmpeg'), '-v', 'error', '-y', '-ss', str(at), '-i', film, '-map_metadata', '-1', '-frames:v', '1', '-vf', "scale='min(960,iw)':-2", '-threads', '2', new], stdin=subprocess.DEVNULL, capture_output=True)
     if r.returncode or not os.path.exists(new):
         return False
     os.replace(new, out)
@@ -166,7 +167,28 @@ def still(film, out):
 
 def clean_film(src, out):
     """the same film or sound without what the file says about itself: needs ffmpeg"""
-    if not shutil.which('ffmpeg'):
+    if not program('ffmpeg'):
         return False
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', src, '-map', '0:v:0?', '-map', '0:a:0?', '-map_metadata', '-1', '-map_metadata:s', '-1', '-map_chapters', '-1', '-c', 'copy', '-fflags', '+bitexact', out], stdin=subprocess.DEVNULL, capture_output=True)
+    r = subprocess.run([program('ffmpeg'), '-v', 'error', '-y', '-i', src, '-map', '0:v:0?', '-map', '0:a:0?', '-map_metadata', '-1', '-map_metadata:s', '-1', '-map_chapters', '-1', '-c', 'copy', '-fflags', '+bitexact', out], stdin=subprocess.DEVNULL, capture_output=True)
     return r.returncode == 0
+
+
+def plays_everywhere(src, out):
+    """a film as every browser can play it, at most 720 lines high"""
+    return _made([src], out, ['-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-vf', "scale=-2:'min(720,trunc(ih/2)*2)',format=yuv420p", '-c:v', 'libx264', '-crf', '23', '-preset', 'fast', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-f', 'mp4'])
+
+
+def sound_with_length(src, out):
+    """the sound that a browser recorded says nothing about its length; the same sound, put into its box again, does"""
+    return _made([src], out, ['-map', '0:a:0', '-c', 'copy', '-f', 'webm'])
+
+
+def _made(src, out, how):
+    if not program('ffmpeg'):
+        return False
+    new = out + '.new'
+    r = subprocess.run([program('ffmpeg'), '-v', 'error', '-y', '-i', *src, *how, '-threads', '4', new], stdin=subprocess.DEVNULL, capture_output=True)
+    if r.returncode or not os.path.exists(new):
+        return False
+    os.replace(new, out)
+    return True

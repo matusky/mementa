@@ -3,14 +3,24 @@
 
   mementa.py demo                          the sample, a family from public photographs: makes it, and opens it here
   mementa.py new --title "The Examples"    an empty archive with its folders
-  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings)? yes or no, and who said so
+  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces)? yes or no, and who said so
   mementa.py add                           reads the folders. Safe to run again
+  mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
   mementa.py find "max"                    ids of people, files, stories, facts, sources
   mementa.py write file.json               writes down what a person said (write --help shows the form)
-  mementa.py faces file.json               groups of faces from a program of your choice (docs/FACES.md)
-  mementa.py build   |   mementa.py serve      the private pages, and the address to open them
+  mementa.py build   |   mementa.py serve      the private pages, and the address to open them. While serve runs, the pages can also
+                                           add photos, record an interview, let somebody talk about a picture, and ask who a face is
+  mementa.py interview --for Rosa          questions for a talk, to print
+  mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
+  mementa.py tools   |   mementa.py tools get speech --by Rosa       bigger tools: what each does, its size and license. One command each, after a yes
+  mementa.py faces find | forget | file.json   groups of faces: found here, thrown away, or from another program (docs/FACES.md)
+  mementa.py words <file|all>              writes down what is said in recordings and films
+  mementa.py read <file|folder|all>        reads typed letters and printed captions
+  mementa.py dates <film|all>              looks for the date in the corner of a film
+  mementa.py film <film|all>               its scenes, and a copy that every browser plays
+  mementa.py repair <photo> --do edges,color,dust,sharp --by Rosa      a repaired copy beside the original, only when somebody asked
   mementa.py check [--all]                 what is wrong. --all reads every file again
   mementa.py changes   |   mementa.py undo 12  the last changes, and one of them back
   mementa.py backup <folder>               a copy of the archive file (not of the pictures)
@@ -18,15 +28,15 @@
   mementa.py public copy <new folder>      a copy for strangers, checked. It is not sent anywhere
 
 The archive is the folder "Family Archive" in your home folder; -a <folder> says another one.
-Python 3.9 or later. Nothing to install."""
+Python 3.9 or later. Nothing to install: everything above works without the tools, except the lines that need one."""
 import argparse, json, os, sqlite3, sys, time
 
 sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import check, public, questions, serve, site, write
-from mementa.imports import folder, gedcom, takeout
+from mementa import bring, check, faces, film, interview, live, propose, public, questions, repair, site, tools, words, write
+from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
 FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and papers: .txt, .md, .pdf, or scans', recordings='sound: interviews, tapes',
@@ -49,6 +59,7 @@ def new(a, title):
 def add(s, a):
     folder.run(s, a + '/originals')
     takeout.run(s, a + '/originals')
+    icloud.run(s, a + '/originals')
     gedcom.run(s, a + '/originals')
 
 
@@ -68,9 +79,13 @@ def status(s):
     print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM story')} stories")
     for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
         print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
-    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts')):
+    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces')):
         r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
         print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
+    print('  Tools here: ' + (', '.join(t for t in tools.CATALOG if tools.ready(t)) or 'none') + '. mementa.py tools shows them all')
+    n_ = len(propose.waiting(s))
+    if n_:
+        print(f'  {n_} things that somebody said wait for a yes')
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
 
@@ -125,7 +140,7 @@ def demo(port, only_make):
     status(s)
     build(s, a, sample=True)
     if not only_make:
-        serve.run(a + '/site', a, port)
+        live.run(a, port, add, sample=True)
 
 
 def main():
@@ -136,13 +151,21 @@ def main():
     by, port = (('--by',), {}), (('--port',), dict(type=int, default=8870))
     cmd('demo', port, (('--only-make',), dict(action='store_true')))
     cmd('new', (('--title',), {}))
-    cmd('allow', (('what',), dict(choices=('pictures', 'words'))), (('value',), dict(choices=('yes', 'no'))), by)
-    for n in ('add', 'status', 'build', 'changes'):
+    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces'))), (('value',), dict(choices=('yes', 'no'))), by)
+    for n in ('status', 'build', 'changes'):
         cmd(n)
+    cmd('add', (('--from',), dict(dest='src')), (('--scan',), dict(action='store_true')), by)
+    cmd('interview', (('--for',), dict(dest='name', default='')))
+    cmd('tools', (('what',), dict(nargs='?', choices=('get',))), (('name',), dict(nargs='?', choices=tuple(tools.CATALOG))), by)
+    cmd('propose', (('file',), {}), description=propose.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cmd('words', (('item',), {}), (('--language',), dict(help='two letters, when it is not found by itself: en, de, it')))
+    for n in ('read', 'dates', 'film'):
+        cmd(n, (('item',), {}))
+    cmd('repair', (('item',), {}), (('--do',), dict(dest='steps', required=True, help=', '.join(repair.STEPS) + '. turn=90 and straight=-1.5 take a number')), by)
     cmd('questions', (('--number',), dict(type=int, default=5)), (('--ids',), dict(action='store_true')))
     cmd('find', (('text',), {}))
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cmd('faces', (('file',), {}))
+    cmd('faces', (('file',), dict(help='find, forget, or a file')))
     cmd('serve', port)
     cmd('check', (('--all',), dict(action='store_true')))
     cmd('undo', (('number',), dict(type=int)))
@@ -152,6 +175,10 @@ def main():
     a = os.path.abspath(os.path.expanduser(o.archive))
     if o.do == 'demo':
         return demo(o.port, o.only_make)
+    if o.do == 'tools':
+        if o.what and not o.name:
+            raise Stop('Which one? mementa.py tools shows them.')
+        return tools.get(o.name, o.by) if o.what else print(tools.show())
     if o.do == 'new':
         new(a, o.title)
         print(f'A new archive: {a}\nPut things into these folders. They are copies for the archive; nothing here changes them.')
@@ -161,7 +188,14 @@ def main():
         raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
     s = Store(a + '/archive.sqlite')
     if o.do == 'add':
+        there = {r[0] for r in s.all('SELECT id FROM item')}
+        if o.src:
+            bring.folder(s, o.src)
         add(s, a)
+        if o.scan:
+            fresh = [r['id'] for r in s.all("SELECT id FROM item WHERE kind='photo'") if r['id'] not in there]
+            if fresh:
+                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]))
     elif o.do == 'allow':
         allow(s, o.what, o.value, o.by)
     elif o.do == 'status':
@@ -175,6 +209,28 @@ def main():
         find(s, o.text)
     elif o.do == 'write':
         print('Written: ' + ', '.join(f'{n} {k}' for k, n in write.run(s, load(o.file)).items()) + f". Back with: mementa.py undo {s.one('SELECT max(id) FROM change')[0]}")
+    elif o.do == 'faces' and o.file == 'find':
+        faces.find(s)
+    elif o.do == 'faces' and o.file == 'forget':
+        faces.forget(s)
+        print('The measurements and the groups without a name are gone. Names that people gave stay.')
+    elif o.do == 'propose':
+        print(propose.add(s, load(o.file)), 'wait for a yes: mementa.py serve, and there "Is this right?"')
+    elif o.do == 'interview':
+        who = s.all('SELECT id FROM person WHERE name=? OR id=?', o.name, o.name)
+        print(interview.paper(s, who[0]['id'] if len(who) == 1 else None, o.name))
+    elif o.do == 'words':
+        words.hear(s, o.item, o.language)
+    elif o.do == 'read':
+        words.read(s, o.item)
+    elif o.do == 'dates':
+        words.dates(s, o.item)
+    elif o.do == 'film':
+        film.run(s, o.item)
+    elif o.do == 'repair':
+        steps = {k: v or True for k, _, v in (x.strip().partition('=') for x in o.steps.split(','))}
+        i, done = repair.run(s, o.item, steps, o.by)
+        print(f"A repaired copy: {', '.join(done['did'])}. Its id is {i}. The original is as it was. Back with: mementa.py undo {s.one('SELECT max(id) FROM change')[0]}")
     elif o.do == 'faces':
         try:
             print(write.faces(s, load(o.file)), 'faces in groups. mementa.py questions asks who they are.')
@@ -185,7 +241,7 @@ def main():
     elif o.do == 'serve':
         if not os.path.exists(a + '/site'):
             build(s, a)
-        serve.run(a + '/site', a, o.port)
+        live.run(a, o.port, add)
     elif o.do == 'check':
         return report(check.archive(a, o.all) + (check.pages(a, a + '/site') if os.path.exists(a + '/site') else []))
     elif o.do == 'changes':
