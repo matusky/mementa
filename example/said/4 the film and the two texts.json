@@ -1,0 +1,13 @@
+{"said_by": "the record or title page of the film or text",
+ "source": "The National Archives and Project Gutenberg",
+ "records": [
+  {"do": "item", "item": "films/1909 Fort Myer.mp4", "title": "Orville flies for the Army", "date": "1909-07-27", "place": "Fort Myer", "note": "Thirty seconds of a silent film of seven and a half minutes. Lieutenant Frank P. Lahm sits beside Orville. They stayed up for one hour and twelve minutes.", "credit": "National Archives, 24690, a film of the United States Army. A work of the United States government, in the public domain. Taken from the copy at archive.org/details/H-1185.", "link": "https://catalog.archives.gov/id/24690"},
+  {"do": "item", "item": "letters/1908 The bat.txt", "title": "The brothers remember the bat", "date": "1908-09", "credit": "From \"The Wright Brothers' Aeroplane\" by Orville and Wilbur Wright, The Century Magazine, September 1908. In the public domain in the United States. Read in \"The Early History of the Airplane\", Project Gutenberg 25420.", "link": "https://www.gutenberg.org/ebooks/25420"},
+  {"do": "item", "item": "letters/1913 The first flight.txt", "title": "Orville tells the twelve seconds", "date": "1913-12", "credit": "From \"How We Made the First Flight\" by Orville Wright, Flying, December 1913. In the public domain in the United States. Read in \"The Early History of the Airplane\", Project Gutenberg 25420.", "link": "https://www.gutenberg.org/ebooks/25420"},
+  {"do": "in", "item": "films/1909 Fort Myer.mp4", "person": "Orville Wright", "t0": 0},
+  {"do": "in", "item": "letters/1908 The bat.txt", "person": "Orville Wright", "role": "wrote"},
+  {"do": "in", "item": "letters/1908 The bat.txt", "person": "Wilbur Wright", "role": "wrote"},
+  {"do": "in", "item": "letters/1908 The bat.txt", "person": "Milton Wright", "role": "named"},
+  {"do": "in", "item": "letters/1913 The first flight.txt", "person": "Orville Wright", "role": "wrote"},
+  {"do": "in", "item": "letters/1913 The first flight.txt", "person": "Wilbur Wright", "role": "named"}
+ ]}

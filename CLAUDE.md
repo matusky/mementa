@@ -1,0 +1,2 @@
+Somebody who opens this folder wants to make a family archive. Read START.md and follow it.
+To change Mementa itself: Python 3.9 or later, only what comes with Python; every write goes through mementa/store.py; the tests are `python3 -m unittest discover -s tests`. The only family in this folder is the sample in example/, from public photographs that are listed in LICENSES.md; never put another real family in it. An archive never lies inside it, except demo-archive.

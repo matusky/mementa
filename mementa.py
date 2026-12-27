@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""One private archive of a family: photos, films, letters, recordings and the tree, with who said what.
+
+  mementa.py demo                          the sample, a family from public photographs: makes it, and opens it here
+  mementa.py new --title "The Examples"    an empty archive with its folders
+  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings)? yes or no, and who said so
+  mementa.py add                           reads the folders. Safe to run again
+  mementa.py status                        how much there is, and what the AI may look at
+  mementa.py questions                     what is not known yet, the most useful question first
+  mementa.py find "max"                    ids of people, files, stories, facts, sources
+  mementa.py write file.json               writes down what a person said (write --help shows the form)
+  mementa.py faces file.json               groups of faces from a program of your choice (docs/FACES.md)
+  mementa.py build   |   mementa.py serve      the private pages, and the address to open them
+  mementa.py check [--all]                 what is wrong. --all reads every file again
+  mementa.py changes   |   mementa.py undo 12  the last changes, and one of them back
+  mementa.py backup <folder>               a copy of the archive file (not of the pictures)
+  mementa.py public show|yes|no <id> --by Rosa       one thing at a time. Nothing is public before a yes
+  mementa.py public copy <new folder>      a copy for strangers, checked. It is not sent anywhere
+
+The archive is the folder "Family Archive" in your home folder; -a <folder> says another one.
+Python 3.9 or later. Nothing to install."""
+import argparse, json, os, sqlite3, sys, time
+
+sys.dont_write_bytecode = True
+if sys.version_info < (3, 9):
+    sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
+HERE = os.path.dirname(os.path.abspath(__file__))
+from mementa import check, public, questions, serve, site, write
+from mementa.imports import folder, gedcom, takeout
+from mementa.store import Stop, Store, read
+
+FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and papers: .txt, .md, .pdf, or scans', recordings='sound: interviews, tapes',
+               tree='a tree file from any program: .ged (GEDCOM)', takeout='an unpacked Google Takeout of Google Photos')
+
+
+def new(a, title):
+    if os.path.exists(a + '/archive.sqlite'):
+        raise Stop(f'There is an archive in {a} already.')
+    os.makedirs(a, mode=0o700, exist_ok=True)
+    for f, what in FOLDERS.items():
+        os.makedirs(f'{a}/originals/{f}', exist_ok=True)
+    os.umask(0o077)
+    s = Store(a + '/archive.sqlite')
+    with s.change('a new archive') as ch:
+        ch.add('setting', id='title', value=title or 'Our family', said_by='the family')
+    return s
+
+
+def add(s, a):
+    folder.run(s, a + '/originals')
+    takeout.run(s, a + '/originals')
+    gedcom.run(s, a + '/originals')
+
+
+def allow(s, what, value, by):
+    if not by:
+        raise Stop('Say who said so: --by "Name"')
+    with s.change(f'{by} said {value} to {what}') as ch:
+        i = 'may see ' + what
+        if ch.row('setting', i):
+            ch.set('setting', i, value=value, said_by=by)
+        else:
+            ch.add('setting', id=i, value=value, said_by=by)
+
+
+def status(s):
+    n = lambda sql: s.one(sql)[0]
+    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM story')} stories")
+    for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
+        print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
+    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts')):
+        r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
+        print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
+    print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
+
+
+def find(s, text):
+    like = '%' + text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+    for t, show, cols in (('person', "name||' ('||CASE living WHEN 'no' THEN 'not living' WHEN 'yes' THEN 'living' ELSE 'living or not: unknown' END||')'", "name||coalesce((SELECT group_concat(name,' ') FROM other_name WHERE person_id=person.id),'')"),
+                          ('item', "path||coalesce('  '||date,'')||coalesce('  '||title,'')", "path||coalesce(title,'')||coalesce(note,'')||coalesce(place,'')"),
+                          ('story', 'title', 'title||text'), ('source', 'title', 'title'), ('fact', "(SELECT name FROM person WHERE id=person_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=other_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
+                           "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
+        for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\' LIMIT 40", like):
+            print(f"{r['id']}  {t:7} {r['x']}")
+
+
+def build(s, a, sample=False):
+    d = site.build(s.db, a, a + '/site', sample=sample)
+    print(f"Pages: {len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories. {a}/site/index.html")
+    report(check.archive(a) + check.pages(a, a + '/site'))
+
+
+def report(bad):
+    print('\n'.join('NOT RIGHT: ' + b for b in bad[:40]) or 'Checked: all right.')
+    return bool(bad)
+
+
+def load(path):
+    try:
+        with (sys.stdin if path == '-' else open(path, encoding='utf-8-sig')) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        raise Stop(f'There is no file {path}.')
+    except ValueError as e:
+        raise Stop(f'This is not JSON: {e}')
+
+
+def demo(port, only_make):
+    a = os.path.join(HERE, 'demo-archive')
+    if not os.path.exists(a + '/demo-is-ready'):
+        import shutil
+        if os.path.exists(a):
+            shutil.rmtree(a)      # a sample that stopped half way; only copies of example/ are in it
+        s = new(a, 'The Wrights')
+        for f in FOLDERS:
+            if os.path.exists(f'{HERE}/example/{f}'):
+                shutil.copytree(f'{HERE}/example/{f}', f'{a}/originals/{f}', dirs_exist_ok=True)
+        add(s, a)
+        allow(s, 'pictures', 'yes', 'the sample')
+        allow(s, 'words', 'yes', 'the sample')
+        for f in sorted(os.listdir(HERE + '/example/said')):
+            write.run(s, load(f'{HERE}/example/said/{f}'))
+        open(a + '/demo-is-ready', 'w').close()
+    s = Store(a + '/archive.sqlite')
+    status(s)
+    build(s, a, sample=True)
+    if not only_make:
+        serve.run(a + '/site', a, port)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage='mementa.py [-a folder] command')
+    p.add_argument('-a', '--archive', default=os.environ.get('FAMILY_ARCHIVE') or os.path.expanduser('~/Family Archive'))
+    c = p.add_subparsers(dest='do', metavar='command', required=True)
+    cmd = lambda n, *args, **kw: [c.add_parser(n, **kw)] and [c.choices[n].add_argument(*x, **y) for x, y in args]
+    by, port = (('--by',), {}), (('--port',), dict(type=int, default=8870))
+    cmd('demo', port, (('--only-make',), dict(action='store_true')))
+    cmd('new', (('--title',), {}))
+    cmd('allow', (('what',), dict(choices=('pictures', 'words'))), (('value',), dict(choices=('yes', 'no'))), by)
+    for n in ('add', 'status', 'build', 'changes'):
+        cmd(n)
+    cmd('questions', (('--number',), dict(type=int, default=5)), (('--ids',), dict(action='store_true')))
+    cmd('find', (('text',), {}))
+    cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cmd('faces', (('file',), {}))
+    cmd('serve', port)
+    cmd('check', (('--all',), dict(action='store_true')))
+    cmd('undo', (('number',), dict(type=int)))
+    cmd('backup', (('folder',), {}))
+    cmd('public', (('what',), dict(choices=('show', 'yes', 'no', 'copy'))), (('id',), {}), by)
+    o = p.parse_args()
+    a = os.path.abspath(os.path.expanduser(o.archive))
+    if o.do == 'demo':
+        return demo(o.port, o.only_make)
+    if o.do == 'new':
+        new(a, o.title)
+        print(f'A new archive: {a}\nPut things into these folders. They are copies for the archive; nothing here changes them.')
+        print('\n'.join(f'  originals/{f:11} {w}' for f, w in FOLDERS.items()))
+        return
+    if not os.path.exists(a + '/archive.sqlite'):
+        raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
+    s = Store(a + '/archive.sqlite')
+    if o.do == 'add':
+        add(s, a)
+    elif o.do == 'allow':
+        allow(s, o.what, o.value, o.by)
+    elif o.do == 'status':
+        status(s)
+    elif o.do == 'questions':
+        q = questions.ask(s)
+        for _, about, t, ids in q[:o.number]:
+            print(f"- [{about}] {t}\n    {' '.join(ids if o.ids else ids[:6])}{' and ' + str(len(ids) - 6) + ' more (--ids shows them)' if len(ids) > 6 and not o.ids else ''}")
+        print(f'{len(q)} questions in all.')
+    elif o.do == 'find':
+        find(s, o.text)
+    elif o.do == 'write':
+        print('Written: ' + ', '.join(f'{n} {k}' for k, n in write.run(s, load(o.file)).items()) + f". Back with: mementa.py undo {s.one('SELECT max(id) FROM change')[0]}")
+    elif o.do == 'faces':
+        try:
+            print(write.faces(s, load(o.file)), 'faces in groups. mementa.py questions asks who they are.')
+        except (KeyError, TypeError):
+            raise Stop('The form of this file is in docs/FACES.md. Nothing was written.')
+    elif o.do == 'build':
+        build(s, a)
+    elif o.do == 'serve':
+        if not os.path.exists(a + '/site'):
+            build(s, a)
+        serve.run(a + '/site', a, o.port)
+    elif o.do == 'check':
+        return report(check.archive(a, o.all) + (check.pages(a, a + '/site') if os.path.exists(a + '/site') else []))
+    elif o.do == 'changes':
+        for r in s.all('SELECT c.*, (SELECT count(*) FROM change_row WHERE change_id=c.id) n FROM change c ORDER BY id DESC LIMIT 20'):
+            print(f"{r['id']:4}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['at']))}  {r['n']} rows  {r['why']}{'  (undone)' if r['undone_by'] else ''}")
+    elif o.do == 'undo':
+        s.undo(o.number)
+        print('It is as it was before.')
+    elif o.do == 'backup':
+        os.makedirs(o.folder, exist_ok=True)
+        f = os.path.join(o.folder, time.strftime('archive-%Y%m%d-%H%M%S.sqlite'))
+        os.close(os.open(f, os.O_CREAT | os.O_EXCL, 0o600))
+        b = sqlite3.connect(f)
+        s.db.backup(b)
+        b.close()
+        print(f'{f}\nIt holds every name and story in plain form. The pictures are not in it: copy the folder originals too.')
+    elif o.do == 'public':
+        if o.what == 'show':
+            print('\n'.join(public.show(s, o.id)))
+        elif o.what == 'copy':
+            out = os.path.abspath(o.id)
+            if os.path.exists(out):
+                raise Stop(f'{out} is there already. Name a new folder.')
+            d = site.build(read(a + '/archive.sqlite'), a, out, 'public')
+            bad = check.archive(a) + check.pages(a, out)
+            if report(bad):
+                import shutil
+                shutil.rmtree(out)      # made a moment ago by this command
+                print('The copy was thrown away.')
+                return True
+            print(f"{len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories in {out}\nNothing was sent. Let the person open index.html there and look at every page first.")
+        else:
+            for w in public.answer(s, o.id, o.what == 'yes', o.by):
+                print('It stays out of the public copy until: ' + w)
+            print('Written down.')
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(1 if main() else 0)
+    except Stop as e:
+        sys.exit(f'STOP: {e}')
+    except BrokenPipeError:
+        pass

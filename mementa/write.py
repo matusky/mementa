@@ -1,0 +1,251 @@
+"""What an AI writes down for the family: one JSON file with records, each with the person who said it. All of it goes in, or nothing."""
+import json, os, re
+from .imports.folder import digest
+from .imports.takeout import label
+from .store import Stop
+
+HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
+ "source": "Rosa told it, 27 Dec 2026",     where it is known from, for facts and stories. Left out: "Told by Rosa"
+ "link": "https://...",                    the web page of that source, if there is one
+ "records": [
+  {"do": "person", "as": "@max", "name": "Max Example", "living": "no"}      "as" gives a short name for use below in the same file. No name known: say it as they say it, "Rosa's grandfather"
+  {"do": "fact", "person": "@max", "kind": "birth", "date": "1931-04-02", "place": "Bern", "text": "", "sure": "told"}
+        kind: birth, death, home, work, school, war, note, ... ; parent and partner need "other": a person. {"person": child, "kind": "parent", "other": parent}
+        sure: record (a paper says so), told, maybe
+  {"do": "item", "item": "photos/box 1/12.jpg", "title": "", "note": "", "date": "1964-07", "place": "The lake"}      date: 1964, 1964-07, 1964-07-14, about 1964 or 1960 to 1965
+        "credit" and "link": for a picture that is not the family's own, who made or keeps it, and its web page
+  {"do": "item", "folder": "photos/box 1", "scan": true}     these are copies of old prints: the date of the camera is taken off, and the real one is asked
+  {"do": "in", "item": "photos/box 1/12.jpg", "person": "@max", "role": "in", "sure": "told"}      role: in, wrote, speaks, named. sure: told, maybe. "t0": the second in a film. "box": [left, top, width, height] of the face, as parts of the picture
+        item and in also take "items": [..] or "folder": "photos/box 1" instead of "item"
+  {"do": "who", "label": "Oma", "person": "@max"}                          who a label of Google or of a face program is
+  {"do": "portrait", "person": "@max", "item": "photos/box 1/12.jpg"}
+  {"do": "place", "name": "The lake", "lat": 46.7, "lon": 7.7}               for the map
+  {"do": "story", "title": "", "text": "", "date": "1964", "people": ["@max"], "items": ["photos/box 1/12.jpg"], "written_by": "Claude"}
+  {"do": "words", "item": "recordings/tape 1.m4a", "words": [[0, "Hello"], [4.5, "It was cold."]], "by": "whisper", "checked": false}
+  {"do": "question", "text": "Who drove the lorry?"}
+  {"do": "answer", "question": "<id>", "answer": "Uncle Max"}                for a question with [asked]. Without "answer": nobody knows
+  {"do": "nobody knows", "about": "date", "ids": ["<id>"]}     for every other question of mementa.py questions: about is its word in brackets, ids are the numbers under it. It is not asked again
+  {"do": "living", "person": "@max", "value": "no"}      {"do": "name", "person": "@max", "name": "Maxl"}      {"do": "rename", "person": "@max", "name": "Max E. Example"}
+  {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
+  {"do": "same", "keep": "<person>", "gone": "<person>"} two records are one person, and somebody said so
+  {"do": "hold", "id": "<id>"}   {"do": "release", "id": "<id>"}      off the private site too, and back
+  {"do": "wrong", "id": "<id>"}                          take out one fact, one "in", one story. Never a file. undo brings it back
+ ]}
+A person or a file is named by its id, by "@short", by a full name that only one person has, or by the path of the file."""
+
+TABLES = ('person', 'fact', 'source', 'item', 'story', 'item_person', 'question')
+
+
+def where(db, row_id, tables=TABLES):
+    for t in tables:
+        if db.execute(f'SELECT 1 FROM {t} WHERE id=?', (row_id,)).fetchone():
+            return t
+    raise Stop(f'There is no record with the id {row_id}.')
+
+
+class Writer:
+    def __init__(self, store, ch, said_by, source, link=None):
+        self.store, self.ch, self.by, self.source_title, self.link, self.short, self.made = store, ch, said_by, source, link, {}, {}
+
+    def person(self, x):
+        if x in self.short:
+            return self.short[x]
+        if not x or str(x).startswith('@'):
+            raise Stop(f'No person has the short name {x} in this file.')
+        r = self.store.all('SELECT DISTINCT p.id FROM person p LEFT JOIN other_name o ON o.person_id=p.id WHERE p.id=? OR p.name=? OR o.name=?', x, x, x)
+        if len(r) != 1:
+            raise Stop(f'{len(r)} people are called "{x}". Use the id: mementa.py find "{x}"')
+        return r[0][0]
+
+    def items(self, o):
+        if 'folder' in o:
+            f = o['folder'].strip('/') + '/'
+            r = [x['id'] for x in self.store.all('SELECT id, path FROM item ORDER BY path') if x['path'].startswith(f)]
+            if not r:
+                raise Stop(f'There is no file in the folder {f}')
+            return r
+        out = []
+        for x in o.get('items') or [o.get('item')]:
+            r = self.store.one('SELECT id FROM item WHERE id=? OR path=?', x, x)
+            f = os.path.join(self.store.folder, 'originals', str(x))
+            if not r and os.path.isfile(f):      # the second of two equal files
+                r = self.store.one('SELECT id FROM item WHERE sha256=?', digest(f))
+                if not r:
+                    raise Stop(f'{x} is in the folder, but not in the archive yet. Run mementa.py add first.')
+            if not r:
+                raise Stop(f'There is no file {x}. The path starts with photos/, films/, letters/ or recordings/.')
+            out.append(r[0])
+        return out
+
+    def source(self, title):
+        r = self.store.one('SELECT id FROM source WHERE id=? OR title=?', title, title)
+        return r[0] if r else self.ch.add('source', title=title, link=self.link if title == self.source_title else None)
+
+    def do(self, o):
+        o = dict(o)
+        what, by, ch = o.pop('do', None), o.pop('said_by', self.by), self.ch
+        if not by:
+            raise Stop('Every record needs "said_by": the person who said it.')
+        short, need = o.pop('as', None), lambda k: o[k] if o.get(k) not in (None, '') else self._need(what, k)
+        some = lambda *ks: {k: o[k] for k in ks if k in o}
+        i = None
+        if what == 'person':
+            if self.store.one('SELECT 1 FROM person WHERE name=?', need('name')) and not o.get('another'):
+                raise Stop(f'There is a {o["name"]} already. Use that one, or add "another": true when it is a different person.')
+            i = ch.add('person', name=o['name'], said_by=by, **some('living'))
+        elif what == 'fact':
+            src = self.source(o.get('source') or self.source_title or f'Told by {by}')
+            other = self.person(o['other']) if o.get('other') else None
+            who = self.person(need('person'))
+            if (o.get('kind') in ('parent', 'partner')) != bool(other) or other == who:
+                raise Stop('"parent" and "partner" need "other": another person. No other kind has it.')
+            i = ch.add('fact', person_id=who, other_id=other, kind=need('kind'), source_id=src, said_by=by, **some('date', 'place', 'text', 'sure'))
+        elif what == 'item':
+            f = some('title', 'note', 'date', 'place', 'credit', 'link')
+            if f.get('date'):
+                if not re.fullmatch(r'(about )?\d{4}(-\d\d(-\d\d)?)?|\d{4} to \d{4}', f['date']):
+                    raise Stop(f'The date of a file is 1987, 1987-07, 1987-07-14, about 1987 or 1985 to 1990, not "{f["date"]}". Put other words into "note".')
+                f['date_from'] = f'told by {by}'
+            if f.get('place'):
+                f['place_from'] = f'told by {by}'
+            for x in self.items(o):
+                scan = dict(date=None, date_from='scan') if o.get('scan') and not str(ch.row('item', x)['date_from']).startswith('told') else {}
+                ch.set('item', x, **{**scan, **f})
+        elif what == 'in':
+            who, role = self.person(need('person')), o.get('role', 'in')
+            new = dict(said_by=by, **some('t0', 'sure'), **({'box': json.dumps(o['box'])} if o.get('box') else {}))
+            for x in self.items(o):
+                r = self.store.one('SELECT id FROM item_person WHERE item_id=? AND person_id=? AND role=?', x, who, role)
+                if r:
+                    ch.set('item_person', r[0], **new)
+                else:
+                    i = ch.add('item_person', item_id=x, person_id=who, role=role, **new)
+        elif what == 'who':
+            r = self.store.all('SELECT * FROM label WHERE id=? OR text=?', need('label'), o['label'])
+            if len(r) != 1:
+                raise Stop(f'{len(r)} labels are called "{o["label"]}". Use the id: mementa.py questions')
+            who = self.person(need('person'))
+            ch.set('label', r[0]['id'], person_id=who, said_by=by)
+            for x in self.store.all('SELECT * FROM item_label WHERE label_id=?', r[0]['id']):
+                if not self.store.one("SELECT 1 FROM item_person WHERE item_id=? AND person_id=? AND role='in'", x['item_id'], who):
+                    ch.add('item_person', item_id=x['item_id'], person_id=who, box=x['box'], said_by=by)
+        elif what == 'portrait':
+            ch.set('person', self.person(need('person')), portrait=self.items(o)[0])
+        elif what == 'place':
+            r = self.store.one('SELECT id FROM place WHERE name=?', need('name'))
+            if r:
+                ch.set('place', r[0], lat=float(need('lat')), lon=float(need('lon')), said_by=by)
+            else:
+                i = ch.add('place', name=o['name'], lat=float(need('lat')), lon=float(need('lon')), said_by=by)
+        elif what == 'story':
+            src = o.get('source') or self.source_title
+            i = ch.add('story', title=need('title'), text=need('text'), said_by=by, source_id=self.source(src) if src else None, **some('date', 'written_by'))
+            for p in o.get('people', []):
+                ch.add('story_link', story_id=i, person_id=self.person(p))
+            for x in (self.items(o) if o.get('items') or o.get('folder') else []):
+                ch.add('story_link', story_id=i, item_id=x)
+        elif what == 'words':
+            for x in self.items(o):
+                for r in self.store.all('SELECT id FROM passage WHERE item_id=?', x):
+                    ch.take_out('passage', r[0])
+                for n, w in enumerate(need('words')):
+                    t, s = w if isinstance(w, list) else (None, w)
+                    ch.add('passage', item_id=x, n=n, t0=t, text=s, by=o.get('by') or by, checked=int(bool(o.get('checked'))))
+        elif what == 'question':
+            i = ch.add('question', text=need('text'))
+        elif what == 'answer':
+            ch.set('question', need('question'), said_by=by, state='answered' if o.get('answer') else 'nobody knows', answer=o.get('answer'))
+        elif what == 'nobody knows':
+            for x in need('ids'):
+                if not self.store.one('SELECT 1 FROM unknown WHERE row_id=? AND about=?', x, need('about')):
+                    ch.add('unknown', row_id=x, about=o['about'], said_by=by)
+        elif what == 'living':
+            ch.set('person', self.person(need('person')), living=need('value'))
+        elif what == 'name':
+            i = ch.add('other_name', person_id=self.person(need('person')), name=need('name'), said_by=by)
+        elif what == 'rename':
+            p = self.person(need('person'))
+            ch.add('other_name', person_id=p, name=ch.row('person', p)['name'], said_by=by)
+            ch.set('person', p, name=need('name'))
+        elif what == 'pick':
+            f = ch.row('fact', need('fact')) or self._need(what, 'fact')
+            for r in self.store.all('SELECT id FROM fact WHERE person_id=? AND kind=?', f['person_id'], f['kind']):
+                ch.set('fact', r[0], picked=int(r[0] == f['id']))
+        elif what == 'same':
+            self.same(self.person(need('keep')), self.person(need('gone')), by)
+        elif what in ('hold', 'release'):
+            t = where(ch.db, need('id'), TABLES[:5])
+            ch.set(t, o['id'], sees='held' if what == 'hold' else 'family')
+        elif what == 'wrong':
+            t = where(ch.db, need('id'), ('fact', 'item_person', 'story', 'question'))
+            if t == 'story':
+                for r in self.store.all('SELECT id FROM story_link WHERE story_id=?', o['id']):
+                    ch.take_out('story_link', r[0])
+            ch.take_out(t, o['id'])
+        else:
+            raise Stop(f'There is no "do": "{what}". See: mementa.py write --help')
+        if short:
+            if not i:
+                raise Stop('"as" goes only with a new person.')
+            self.short[short] = i
+        self.made[what] = self.made.get(what, 0) + 1
+
+    def _need(self, what, k):
+        raise Stop(f'"{what}" needs "{k}".')
+
+    def same(self, keep, gone, by):
+        if keep == gone:
+            raise Stop('That is one record already.')
+        ch, g = self.ch, self.ch.row('person', gone)
+        for r in self.store.all('SELECT * FROM item_person WHERE person_id=?', gone):
+            if self.store.one('SELECT 1 FROM item_person WHERE item_id=? AND person_id=? AND role=?', r['item_id'], keep, r['role']):
+                ch.take_out('item_person', r['id'])
+            else:
+                ch.set('item_person', r['id'], person_id=keep)
+        for t, c in (('fact', 'person_id'), ('fact', 'other_id'), ('other_name', 'person_id'), ('label', 'person_id'), ('story_link', 'person_id')):
+            for r in self.store.all(f'SELECT id FROM {t} WHERE {c}=?', gone):
+                ch.set(t, r[0], **{c: keep})
+        for r in self.store.all('SELECT id FROM fact WHERE person_id=other_id'):
+            raise Stop('One of them is the parent or partner of the other. Ask again who they are.')
+        for r in self.store.all("SELECT id FROM ref WHERE tbl='person' AND row_id=?", gone):
+            ch.set('ref', r[0], row_id=keep)
+        k = ch.row('person', keep)
+        if g['name'] != k['name']:
+            ch.add('other_name', person_id=keep, name=g['name'], said_by=by)
+        if k['living'] == 'unknown' or 'held' in (k['sees'], g['sees']) or k['sees'] != g['sees']:
+            ch.set('person', keep, living=g['living'] if k['living'] == 'unknown' else k['living'], sees='held' if 'held' in (k['sees'], g['sees']) else 'family')
+        ch.take_out('person', gone)
+
+
+def run(store, data):
+    if isinstance(data, list):
+        data = dict(records=data)
+    if not isinstance(data, dict) or not isinstance(data.get('records'), list):
+        raise Stop('The file is {"said_by": "...", "records": [...]}. See: mementa.py write --help')
+    n = 0
+    with store.change(f"written down for {data.get('said_by') or 'the family'}") as ch:
+        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'))
+        for n, o in enumerate(data['records'], 1):
+            try:
+                w.do(o)
+            except Stop as e:
+                raise Stop(f'Record {n}: {e} Nothing was written.')
+            except (TypeError, ValueError, KeyError, AttributeError) as e:
+                raise Stop(f'Record {n} has a wrong shape ({type(e).__name__}). See: mementa.py write --help. Nothing was written.')
+            except Exception as e:
+                if type(e).__name__ != 'IntegrityError':
+                    raise
+                raise Stop(f'Record {n}: the archive does not take this value ({e}). Nothing was written.')
+        w.made['rows changed'] = ch.seq
+    return w.made
+
+
+def faces(store, data):
+    """the answer of a face program: {"program": "name", "faces": [{"item": path, "group": "1", "box": [l, t, w, h]}]}. Groups, never names."""
+    with store.change('add groups of faces') as ch:
+        for f in data['faces']:
+            r = store.one('SELECT id FROM item WHERE path=? OR id=?', f['item'], f['item'])
+            if not r:
+                raise Stop(f'There is no file {f["item"]}. Nothing was written.')
+            label(ch, data['program'], f'group {f["group"]}', r[0], json.dumps(f['box']))
+    return len(data['faces'])

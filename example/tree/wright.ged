@@ -1,0 +1,255 @@
+0 HEAD
+1 SOUR MEMENTA-EXAMPLE
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 NOTE The Wright family of Dayton, from public pages of the Library of Congress.
+0 @S1@ SOUR
+1 TITL Wright Family Tree, Library of Congress
+1 PUBL https://www.loc.gov/collections/wilbur-and-orville-wright-papers/articles-and-essays/wright-family-tree/
+0 @S2@ SOUR
+1 TITL Timeline of Wilbur and Orville Wright, Library of Congress
+1 PUBL https://www.loc.gov/collections/wilbur-and-orville-wright-papers/articles-and-essays/the-wilbur-and-orville-wright-timeline-1846-to-1948/
+0 @I1@ INDI
+1 NAME Milton /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1828
+2 SOUR @S1@
+1 OCCU Bishop
+2 SOUR @S2@
+1 DEAT
+2 DATE 3 APR 1917
+2 PLAC Dayton
+2 SOUR @S2@
+0 @I2@ INDI
+1 NAME Susan Catherine /Koerner/
+1 SEX F
+1 BIRT
+2 DATE 1831
+2 SOUR @S1@
+1 DEAT
+2 DATE 4 JUL 1889
+2 SOUR @S2@
+0 @I3@ INDI
+1 NAME Reuchlin /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1861
+2 SOUR @S1@
+1 DEAT
+2 DATE 23 MAY 1920
+2 PLAC Kansas City
+2 SOUR @S2@
+0 @I4@ INDI
+1 NAME Lulu /Bilheimer/
+1 SEX F
+1 BIRT
+2 DATE 1865
+2 SOUR @S1@
+1 DEAT
+2 DATE 1951
+2 SOUR @S1@
+0 @I5@ INDI
+1 NAME Lorin /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1862
+2 SOUR @S1@
+1 DEAT
+2 DATE 1 DEC 1939
+2 PLAC Dayton
+2 SOUR @S2@
+0 @I6@ INDI
+1 NAME Ivonette /Stokes/
+1 SEX F
+1 BIRT
+2 DATE 1865
+2 SOUR @S1@
+1 DEAT
+2 DATE 1940
+2 SOUR @S1@
+0 @I7@ INDI
+1 NAME Wilbur /Wright/
+1 SEX M
+1 BIRT
+2 DATE 16 APR 1867
+2 PLAC Millville
+2 SOUR @S2@
+1 OCCU The Wright Cycle Company, with Orville
+2 DATE FROM 1892 TO 1907
+2 PLAC Dayton
+2 SOUR @S2@
+1 DEAT
+2 DATE 30 MAY 1912
+2 PLAC Dayton
+2 SOUR @S2@
+0 @I8@ INDI
+1 NAME Otis /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1870
+2 SOUR @S1@
+1 DEAT Y
+2 NOTE Died young.
+2 SOUR @S1@
+0 @I9@ INDI
+1 NAME Ida /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1870
+2 SOUR @S1@
+1 DEAT Y
+2 NOTE Died young.
+2 SOUR @S1@
+0 @I10@ INDI
+1 NAME Orville /Wright/
+1 SEX M
+1 BIRT
+2 DATE 19 AUG 1871
+2 SOUR @S2@
+1 OCCU Printer and publisher of the West Side News
+2 DATE MAR 1889
+2 PLAC Dayton
+2 SOUR @S2@
+1 OCCU The Wright Cycle Company, with Wilbur
+2 DATE FROM 1892 TO 1907
+2 PLAC Dayton
+2 SOUR @S2@
+1 DEAT
+2 DATE 30 JAN 1948
+2 PLAC Dayton
+2 SOUR @S2@
+0 @I11@ INDI
+1 NAME Katharine /Wright/
+1 SEX F
+1 BIRT
+2 DATE 19 AUG 1874
+2 SOUR @S2@
+1 DEAT
+2 DATE 3 MAR 1929
+2 PLAC Kansas City
+2 SOUR @S2@
+0 @I12@ INDI
+1 NAME Henry /Haskell/
+1 SEX M
+1 BIRT
+2 DATE 1874
+2 SOUR @S1@
+1 DEAT
+2 DATE 1952
+2 SOUR @S1@
+0 @I13@ INDI
+1 NAME Catherine /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1887
+2 SOUR @S1@
+1 DEAT
+2 DATE 1892
+2 SOUR @S1@
+0 @I14@ INDI
+1 NAME Helen /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1889
+2 SOUR @S1@
+1 DEAT
+2 DATE 1972
+2 SOUR @S1@
+0 @I15@ INDI
+1 NAME Herbert /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1893
+2 SOUR @S1@
+1 DEAT
+2 DATE 1960
+2 SOUR @S1@
+0 @I16@ INDI
+1 NAME Bertha /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1896
+2 SOUR @S1@
+1 DEAT
+2 DATE 1977
+2 SOUR @S1@
+0 @I17@ INDI
+1 NAME Milton /Wright, Lorin's son/
+1 SEX M
+1 BIRT
+2 DATE 1892
+2 SOUR @S1@
+1 DEAT
+2 DATE 1961
+2 SOUR @S1@
+0 @I18@ INDI
+1 NAME Ivonette /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1896
+2 SOUR @S1@
+1 DEAT
+2 DATE 1995
+2 SOUR @S1@
+0 @I19@ INDI
+1 NAME Leontine /Wright/
+1 SEX F
+1 BIRT
+2 DATE 1898
+2 SOUR @S1@
+1 DEAT
+2 DATE 1977
+2 SOUR @S1@
+0 @I20@ INDI
+1 NAME Horace /Wright/
+1 SEX M
+1 BIRT
+2 DATE 1901
+2 SOUR @S1@
+1 DEAT
+2 DATE 1988
+2 SOUR @S1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 CHIL @I5@
+1 CHIL @I7@
+1 CHIL @I8@
+1 CHIL @I9@
+1 CHIL @I10@
+1 CHIL @I11@
+1 SOUR @S1@
+1 MARR
+2 SOUR @S1@
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I4@
+1 CHIL @I13@
+1 CHIL @I14@
+1 CHIL @I15@
+1 CHIL @I16@
+1 SOUR @S1@
+1 MARR
+2 SOUR @S1@
+0 @F3@ FAM
+1 HUSB @I5@
+1 WIFE @I6@
+1 CHIL @I17@
+1 CHIL @I18@
+1 CHIL @I19@
+1 CHIL @I20@
+1 SOUR @S1@
+1 MARR
+2 SOUR @S1@
+0 @F4@ FAM
+1 HUSB @I12@
+1 WIFE @I11@
+1 SOUR @S1@
+1 MARR
+2 DATE 20 NOV 1926
+2 SOUR @S2@
+0 TRLR

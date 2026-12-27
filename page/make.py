@@ -1,0 +1,125 @@
+"""Makes the web page of Mementa in a new folder: the page, the instructions for an AI, the download, and the sample archive.
+
+  python3 page/make.py <new folder> [--address https://mementa.ai] [--code <address of the repository>]
+
+It sends nothing anywhere. The faces and stories on the page come out of the sample itself."""
+import argparse, html, json, os, re, shutil, subprocess, sys, zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from mementa.picture import cut
+LINE = 'Read the instructions at {}/start, help me make our family archive on this computer, and give me the link that opens it.'
+STORIES = 'The toy their father brought home', 'Everybody sits for a portrait', 'Where the stains come from'
+FACTS = ('Orville Wright', 'birth', 'born'), ('Wilbur Wright', 'death', 'died')
+KIND = 'webp' if shutil.which('magick') else 'jpg'
+MONTHS = 'January February March April May June July August September October November December'.split()
+HEADERS = '''/*
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+/start
+  Content-Type: text/plain; charset=utf-8
+'''
+
+
+def brief(date):
+    """a date as the front of the archive writes it"""
+    y = re.search(r'\d{4}', date or '')
+    if not y:
+        return ''
+    return date.replace(' to ', '–') if re.fullmatch(r'\d{4} to \d{4}', date) else ('about ' if date.startswith('about') else '') + y[0]
+
+
+def place(box, ratio):
+    """the whole picture, laid so that its frame shows only the face"""
+    w, h, x, y = cut(box, ratio)
+    return f'width:{100 / w:.2f}%;height:{100 / h:.2f}%;left:{-100 * x / w:.2f}%;top:{-100 * y / h:.2f}%'
+
+
+def parts(family):
+    """the pieces of the page that come from the sample"""
+    e, people, items = html.escape, family['people'], family['items']
+    born = lambda i: next((re.search(r'\d{4}', f['date'])[0] for f in people[i]['facts'] if f['kind'] == 'birth' and f.get('date')), '9999')
+    faces = []
+    for i in sorted(people, key=born):
+        looks = [(x['id'], w['px'], f'faces/{x["id"]}.{KIND}', place(w['box'], x['r']), brief(x.get('date')), ('Maybe ' if w['sure'] == 'maybe' else '') + people[i]['name'])
+                 for x in ({'id': k, **v} for k, v in items.items()) for w in x.get('who') or [] if w['id'] == i and w.get('px', 0) >= 140]
+        if not looks:
+            continue
+        looks.sort(key=lambda l: (re.findall(r'\d{4}', l[4]) or ['9999'])[0] + ('' if l[4].isdigit() else ' '))
+        at = next((n for n, l in enumerate(looks) if l[0] == people[i].get('portrait')), max(range(len(looks)), key=lambda n: looks[n][1]))
+        _, _, src, where, year, name = looks[at]
+        faces.append((-len(looks), len(faces), f'    <a class="face" href="demo/index.html#/person/{i}" aria-label="{e(name)}" data-at="{at}" data-looks="{e(json.dumps([l[2:] for l in looks], ensure_ascii=False))}">'
+                     f'<span class="cut"><img src="{src}" alt="" style="{where}"{{lazy}}></span><i>{year}</i><span class="tip">{e(name)}</span></a>'))
+    faces = [f.replace('{lazy}', '') if n < 6 else f.replace('{lazy}', ' loading="lazy"') for n, (_, _, f) in enumerate(sorted(faces))]      # who has the most years comes first
+    used = sorted({s for f in faces for s in re.findall(r'faces/(\w+)\.', f)})
+    left = lambda c: c - len(faces) % c
+    stories = []
+    for s in (next(s for s in family['stories'] if s['title'] == t) for t in STORIES):
+        x = next(items[i] for i in s['items'] if items[i].get('s'))
+        first = re.split(r'(?<=[.?!])\s', s['text'])[0]
+        stories.append(f'      <a class="card" href="demo/index.html#/story/{s["id"]}"><span class="pic"><img src="demo/m/{x["s"]}" alt="" loading="lazy"></span><b>{e(s["title"])}</b><span>{e(first)}</span></a>')
+    facts = []
+    for who, kind, word in FACTS:
+        i = next(i for i, p in people.items() if p['name'] == who)
+        f = next(f for f in people[i]['facts'] if f['kind'] == kind and f.get('source'))
+        facts.append(f'      <p><b>{e(who)}</b>, {word} {long(f.get("date"))}{", " + e(f["place"]) if f.get("place") else ""}<span class="from">Source: {e(f["source"])}. Said by {e(f["by"])}.</span></p>')
+    return used, dict(FACES='\n'.join(faces), STORIES='\n'.join(stories), FACTS='\n'.join(facts), SPANS=f'--c2:{left(2)};--c3:{left(3)};--c5:{left(5)}',
+                PICTURES=str(sum(x['kind'] == 'photo' for x in items.values())), QUESTION=e(next(q for q in family['asked'] if 'daughter' in q)))
+
+
+def long(date):
+    m = re.fullmatch(r'(\d{4})-(\d\d)-(\d\d)', date or '')
+    return f'{int(m[3])} {MONTHS[int(m[2]) - 1]} {m[1]}' if m else html.escape(date or '')
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('out')
+    p.add_argument('--address', default='https://mementa.ai')
+    p.add_argument('--code', default='mementa.zip')
+    o = p.parse_args()
+    line = LINE.format(o.address)
+    if len(line) > 160:
+        sys.exit('The line to paste is longer than 160 characters.')
+    subprocess.run([sys.executable, ROOT + '/mementa.py', 'demo', '--only-make'], check=True, stdout=subprocess.DEVNULL)
+    os.makedirs(o.out)
+    read = lambda f: open(os.path.join(ROOT, f), encoding='utf-8').read()
+    data = read('demo-archive/site/data.js')
+    family = json.loads(data[len('window.FAMILY='):].rstrip().rstrip(';'))
+    page = read('page/index.html')
+    used, pieces = parts(family)
+    os.makedirs(o.out + '/faces')
+    for i in used:      # the same whole pictures as in the sample, lighter for a phone when ImageMagick is here
+        src, to = f"{ROOT}/demo-archive/site/m/{family['items'][i]['m']}", f'{o.out}/faces/{i}.{KIND}'
+        subprocess.run(['magick', src, '-resize', '1000x1000>', '-strip', '-quality', '58', to], check=True) if KIND == 'webp' else shutil.copyfile(src, to)
+    for k, v in dict(pieces, CODE=html.escape(o.code), LINE=html.escape(line)).items():
+        page = page.replace('{' + k + '}', v)
+
+    def write(f, text):
+        with open(os.path.join(o.out, f), 'w', encoding='utf-8') as h:
+            h.write(text)
+    write('index.html', page)
+    write('_headers', HEADERS)
+    for f in ('start', 'start.txt'):      # the same words: one for an AI, one that every browser shows
+        write(f, read('START.md').replace('https://mementa.ai', o.address))
+    write('LICENSE.txt', read('LICENSE'))
+    for f in ('page.css', 'page.js'):
+        shutil.copyfile(f'{ROOT}/page/{f}', f'{o.out}/{f}')
+    shutil.copytree(ROOT + '/mementa/web/fonts', o.out + '/fonts')
+    shutil.copytree(ROOT + '/demo-archive/site', o.out + '/demo')      # follows the pointers: real files
+    os.remove(o.out + '/demo/.made-by-mementa')
+    demo = read('demo-archive/site/index.html')
+    write('demo/index.html', demo.replace('<footer id="foot"></footer>', '<footer id="foot"><a href="../index.html">About Mementa</a></footer>'))
+    files = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout.split('\0')
+    with zipfile.ZipFile(o.out + '/mementa.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(x for x in files if x and not x.startswith(('page/', '.github/'))):
+            i = zipfile.ZipInfo('mementa/' + f, (2026, 1, 1, 0, 0, 0))
+            i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            with open(os.path.join(ROOT, f), 'rb') as h:
+                z.writestr(i, h.read())
+    print(f'{o.out}/index.html\n{line}')
+
+
+if __name__ == '__main__':
+    main()

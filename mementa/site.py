@@ -1,0 +1,160 @@
+"""The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
+import concurrent.futures, json, os, shutil
+from . import picture, public
+from .store import Stop
+
+WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
+SHOWS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
+
+
+def collect(db, who):
+    """everything that `who` ('family' or 'public') may see. It starts with nothing and adds only what is open."""
+    pub = who == 'public'
+    if pub:
+        ok = lambda t, r: r['sees'] == 'public' and not public.waits(db, t, r['id'])
+    else:
+        ok = lambda t, r: r['sees'] != 'held'
+    q = lambda sql, *a: db.execute(sql, a).fetchall()
+    P = {r['id']: r for r in q('SELECT * FROM person ORDER BY rowid') if ok('person', r)}
+    names = {r['name'] for r in P.values()}
+    by = lambda s: s if not pub or s in names else 'the family'      # who said it is a name too
+    S = {r['id']: r for r in q('SELECT * FROM source') if ok('source', r)}
+    I = {r['id']: r for r in q("SELECT * FROM item WHERE missing=0 ORDER BY date IS NULL, replace(date, 'about ', ''), path") if ok('item', r)}
+    items, people, stories = {}, {}, []
+    for i, r in I.items():
+        x = {k: r[k] for k in ('kind', 'title', 'note', 'date', 'place', 'seconds', 'credit', 'link') if r[k]}
+        if not pub:
+            x.update(date_from=r['date_from'], file=r['path'], at=[r['lat'], r['lon']] if r['lat'] is not None else None)
+        x['who'] = [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
+                    for w in q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i) if w['person_id'] in P]
+        x['words'] = [[w['t0'], w['text']] for w in q('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
+        h = q('SELECT by, checked FROM passage WHERE item_id=? LIMIT 1', i)
+        if h and x['words']:
+            x['words_by'] = 'the family' if pub else h[0]['by']
+            x['checked'] = h[0]['checked']
+        if not pub:
+            x['labels'] = [w[0] for w in q('SELECT l.text FROM item_label y JOIN label l ON l.id=y.label_id WHERE y.item_id=? AND l.person_id IS NULL', i)]
+        items[i] = {k: v for k, v in x.items() if v not in (None, [], '')}
+    for i, r in P.items():
+        facts = []
+        for f in q('SELECT * FROM fact WHERE person_id=? OR other_id=? ORDER BY date IS NULL, date, rowid', i, i):
+            if ok('fact', f) and f['source_id'] in S and f['person_id'] in P and (not f['other_id'] or f['other_id'] in P):
+                s = S[f['source_id']]
+                back = f['other_id'] == i
+                kind = 'child' if back and f['kind'] == 'parent' else f['kind']
+                facts.append({k: v for k, v in dict(id=f['id'], kind=kind, other=(f['person_id'] if back else f['other_id']), date=f['date'], place=f['place'], text=f['text'], sure=f['sure'], source=s['title'],
+                                                    item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by']), picked=f['picked'] or None).items() if v is not None})
+        people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
+                                           also=[] if pub else [o[0] for o in q('SELECT name FROM other_name WHERE person_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
+    for r in q('SELECT * FROM story ORDER BY date IS NULL, date, rowid'):
+        if ok('story', r):
+            l = q('SELECT * FROM story_link WHERE story_id=? ORDER BY rowid', r['id'])
+            stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=[x['item_id'] for x in l if x['item_id'] in I]))
+    used = {x.get('place') for x in items.values()} | {f.get('place') for p in people.values() for f in p['facts']} if pub else None
+    places = {r['name']: [round(r['lat'], 1 if pub else 4), round(r['lon'], 1 if pub else 4)] for r in q('SELECT * FROM place') if not pub or r['name'] in used}
+    title = (q("SELECT value FROM setting WHERE id='title'") or [['Our family']])[0][0]
+    out = dict(title=title, public=pub, people=people, items=items, stories=stories, places=places)
+    if not pub:
+        out['asked'] = [r['text'] for r in q("SELECT text FROM question WHERE state='open' ORDER BY rowid")]
+        out['open'] = [r['text'] for r in q("SELECT text FROM question WHERE state='nobody knows' ORDER BY rowid")]
+    return out, {i: I[i]['path'] for i in items}
+
+
+def media(job):
+    """the files of one item. -> (id, what the page needs to know, its faces: {person: how many points wide the cut is}) """
+    i, path, kind, originals, cache, out, pub, boxes = job
+    src, ext = os.path.join(originals, path), os.path.splitext(path)[1].lower()
+    put = f'{out}/m/{i}'
+    said, faces = {}, {}
+
+    def cached(name, make):
+        f = f'{cache}/{name}'
+        return f if os.path.exists(f) or make(f) else None
+
+    def give(f, to):
+        """a clean copy for strangers; for the family a pointer to the file, so that it is not there twice"""
+        if not pub:
+            try:
+                os.symlink(os.path.relpath(os.path.realpath(f), os.path.realpath(os.path.dirname(to))), to)
+            except OSError:      # Windows
+                shutil.copyfile(f, to)
+            return True
+        with open(f, 'rb') as h:
+            b = picture.clean(h.read())
+        if b is None:
+            return False
+        with open(to, 'wb') as h:
+            h.write(b)
+        return True
+    is_picture = kind == 'photo' or kind == 'letter' and ext not in ('.txt', '.md', '.pdf')
+    if is_picture:
+        small = cached(f'{i}-s.jpg', lambda f: picture.smaller(src, f, 640))
+        big = src if ext in SHOWS and not (pub and ext not in ('.jpg', '.jpeg', '.png')) else cached(f'{i}-b.jpg', lambda f: picture.smaller(src, f, 2000))
+        if big and give(big, put + (e := os.path.splitext(big)[1].lower())):
+            said['m'] = i + e
+        if small and give(small, f'{out}/m/{i}-s.jpg'):
+            said['s'] = f'{i}-s.jpg'
+        elif 'm' in said:
+            said['s'] = said['m']
+        # the pages show a face as a part of the whole picture: no cut picture is ever saved
+        size = boxes and big and picture.shape(big)
+        if size and max(size) > 2400:      # a big one goes to the faces in a smaller size
+            large = cached(f'{i}-l.jpg', lambda f: picture.smaller(src, f, 1800))
+            if large and give(large, f'{out}/m/{i}-l.jpg'):
+                said['l'], size = f'{i}-l.jpg', picture.shape(large)
+        for who, box in boxes if size else ():
+            faces[who] = round(picture.cut(box, size[0] / size[1])[0] * size[0])
+    elif kind in ('film', 'recording'):
+        if (picture.clean_film(src, put + ext) if pub else give(src, put + ext)):
+            said['m'] = i + ext
+        if kind == 'film':
+            s = cached(f'{i}-f.jpg', lambda f: picture.still(src, f))
+            if s and give(s, f'{out}/m/{i}-s.jpg'):
+                said['s'] = f'{i}-s.jpg'
+    elif ext == '.pdf' and not pub and give(src, put + ext):
+        said['m'] = i + ext
+    if 'm' not in said and ext not in ('.txt', '.md'):
+        said['cannot'] = 1
+    size = 's' in said and picture.shape(f"{out}/m/{said['s']}")
+    if size:
+        said['r'] = round(size[0] / size[1], 3)
+    return i, said, faces
+
+
+def build(db, folder, out, who='family', say=print, sample=False):
+    data, paths = collect(db, who)
+    if sample:
+        data['sample'] = True
+    originals, cache = folder + '/originals', folder + '/cache'
+    os.makedirs(cache, exist_ok=True)
+    new = out + '.new'
+    if os.path.lexists(new):
+        shutil.rmtree(new)
+    if os.path.exists(out) and not os.path.exists(out + '/.made-by-mementa'):
+        raise Stop(f'{out} is there already and was not made by Mementa. Choose another folder.')
+    shutil.copytree(WEB, new)
+    os.makedirs(new + '/m')
+    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')]) for i, p in paths.items()]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        for n, (i, said, faces) in enumerate(pool.map(media, jobs), 1):
+            data['items'][i].update(said)
+            for w in data['items'][i].get('who', []):
+                if w['id'] in faces:
+                    w['px'] = faces[w['id']]
+            if n % 500 == 0:
+                say(f'{n} of {len(jobs)} files')
+    if who == 'public':
+        dead = [i for i, x in data['items'].items() if 'cannot' in x]
+        if dead:
+            shutil.rmtree(new)
+            raise Stop(f'{len(dead)} files cannot be cleaned of their hidden place and date on this computer: {", ".join(paths[i] for i in dead[:5])}. Films need ffmpeg; HEIC, WebP and TIFF need ImageMagick; a PDF cannot go out, its words can. No public copy was made.')
+    with open(new + '/data.js', 'w', encoding='utf-8') as f:
+        f.write('window.FAMILY=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('\u2028', ' ').replace('\u2029', ' ') + ';\n')
+    open(new + '/.made-by-mementa', 'w').close()
+    if os.path.exists(out):
+        shutil.rmtree(out)      # made by Mementa; no original lies in it, only pointers
+    os.rename(new, out)
+    n = sum('cannot' in x for x in data['items'].values())
+    if n:
+        say(f'{n} files have no picture on the pages: this computer has no program that can read them (docs/READING.md).')
+    return data

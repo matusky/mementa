@@ -1,0 +1,139 @@
+"""originals/photos, films, letters, recordings -> one item for each file. The files stay as they are.
+
+A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
+import hashlib, json, os, re, shutil, subprocess
+from .. import picture
+
+KINDS = {'photo': '.jpg .jpeg .png .webp .gif .heic .heif .tif .tiff .avif', 'film': '.mp4 .mov .m4v .webm .avi .mkv .mpg .mpeg .3gp .mts',
+         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac', 'letter': '.txt .md .pdf'}
+KINDS = {e: k for k, v in KINDS.items() for e in v.split()}
+WORDS = ('.vtt', '.srt')
+NAMED = re.compile(r'(?<!\d)(19[0-9]{2}|20[0-4]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)')
+
+
+def files(root, sub=''):
+    for d, dirs, names in os.walk(os.path.join(root, sub)):
+        dirs[:] = sorted(x for x in dirs if not x.startswith('.'))
+        for n in sorted(names):
+            if not n.startswith('.') and not os.path.islink(os.path.join(d, n)):
+                yield os.path.relpath(os.path.join(d, n), root).replace(os.sep, '/')
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        while b := f.read(1 << 20):
+            h.update(b)
+    return h.hexdigest()
+
+
+def film_says(path):
+    """length, and the day and place that a phone wrote. Not the day on which an old tape was copied."""
+    if not shutil.which('ffprobe'):
+        return {}
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:format_tags', '-of', 'json', path], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    try:
+        f = json.loads(r.stdout)['format']
+    except (ValueError, KeyError):
+        return {}
+    t = {k.lower(): v for k, v in f.get('tags', {}).items()}
+    out = dict(seconds=round(float(f['duration']), 1)) if 'duration' in f else {}
+    d = t.get('com.apple.quicktime.creationdate', '')[:10]
+    if re.fullmatch(r'\d{4}-\d\d-\d\d', d):
+        out.update(date=d, date_from='camera')
+    m = re.match(r'([+-]\d+\.\d+)([+-]\d+\.\d+)', t.get('com.apple.quicktime.location.iso6709', ''))
+    if m:
+        out.update(lat=float(m[1]), lon=float(m[2]), place_from='camera')
+    return out
+
+
+def cues(text):
+    """WebVTT or SRT -> [(second, words)]"""
+    out = []
+    for block in re.split(r'\n\s*\n', text.replace('\r\n', '\n').replace('\r', '\n')):
+        m = re.search(r'(?:(\d+):)?(\d\d?):(\d\d)[.,](\d+)\s*-->.*\n([\s\S]+)', block)
+        if m:
+            said = ' '.join(re.sub(r'<[^>]*>', '', m[5]).split())
+            if said:
+                out.append((int(m[1] or 0) * 3600 + int(m[2]) * 60 + int(m[3]) + float('0.' + m[4]), said))
+    return out
+
+
+def text_of(path):
+    with open(path, 'rb') as f:
+        b = f.read()
+    try:
+        return b.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        return b.decode('cp1252', 'replace')
+
+
+def words(ch, item, passages, by):
+    if not ch.db.execute('SELECT 1 FROM passage WHERE item_id=?', (item,)).fetchone():
+        for n, (t, s) in enumerate(passages):
+            ch.add('passage', item_id=item, n=n, t0=t, text=s, by=by)
+
+
+def run(store, originals, say=print):
+    count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
+    seen, here = {}, []
+    for sub in ('photos', 'films', 'letters', 'recordings', 'takeout'):
+        here += list(files(originals, sub))
+    old = {r['path']: r for r in store.all('SELECT * FROM item')}
+    here.sort(key=lambda p: (p not in old, len(os.path.basename(p)), p))      # of two equal files the known one counts, then the one with the short name: not "12 copy.jpg"
+    with store.change('add the files in the folders') as ch:
+        by_sum = {r['sha256']: r for r in store.all('SELECT * FROM item')}
+        for p in here:
+            ext = os.path.splitext(p)[1].lower()
+            kind = KINDS.get(ext)
+            if p.startswith('letters/') and kind == 'photo':
+                kind = 'letter'      # a scan of a letter
+            if p.startswith('takeout/') and kind == 'letter' or ext in WORDS or ext == '.json':
+                continue
+            if not kind:
+                count['not_read'] += 1
+                continue
+            full = os.path.join(originals, p)
+            s = digest(full)
+            if s in seen:
+                count['twice'] += 1
+                continue
+            seen[s] = p
+            r = by_sum.get(s)
+            if r:
+                count['known' if r['path'] == p else 'moved'] += 1
+                if r['path'] != p:
+                    other = ch.db.execute('SELECT id, path FROM item WHERE path=? AND id<>?', (p, r['id'])).fetchone()
+                    if other:      # two files changed places
+                        ch.set('item', other['id'], path=other['path'] + '#' + other['id'])
+                ch.set('item', r['id'], path=p, missing=0)
+                continue
+            if p in old:      # another file under a known name: the known item keeps its words, under a name of its own
+                ch.set('item', old[p]['id'], path=p + '#' + old[p]['id'], missing=1)
+            row = dict(kind=kind, path=p, sha256=s, bytes=os.path.getsize(full))
+            if kind == 'photo':
+                a = picture.about(full)
+                row.update(lat=a['lat'], lon=a['lon'], place_from='camera' if a['lat'] is not None else None)
+                if a['date']:
+                    row.update(date=a['date'], date_from='camera')
+                m = NAMED.search(os.path.basename(p))
+                if not a['date'] and m and not a['scanned']:
+                    row.update(date='-'.join(m.groups()), date_from='file name')
+            elif kind in ('film', 'recording'):
+                row.update(film_says(full))
+            i = ch.add('item', **row)
+            count['new'] += 1
+            base = os.path.splitext(full)[0]
+            if kind == 'letter' and ext in ('.txt', '.md'):
+                words(ch, i, [(None, ' '.join(x.split())) for x in re.split(r'\n\s*\n', text_of(full).replace('\r\n', '\n')) if x.strip()], 'the file')
+            for e in WORDS:
+                if kind in ('film', 'recording') and os.path.exists(base + e):
+                    words(ch, i, cues(text_of(base + e)), 'the file')
+                    break
+        for r in store.all('SELECT id, sha256 FROM item WHERE missing=0'):
+            if r['sha256'] not in seen:
+                ch.set('item', r['id'], missing=1)
+    say(f"Files: {count['new']} new, {count['known']} known, {count['moved']} moved, {count['twice']} the same picture twice, {count['not_read']} of a kind that is not read.")
+    lost = store.one('SELECT count(*) FROM item WHERE missing=1')[0]
+    if lost:
+        say(f'{lost} files that were here before are gone. Their names and stories are kept. Ask the person where the files went.')
