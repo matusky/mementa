@@ -93,7 +93,7 @@ def media(job):
         with open(to, 'wb') as h:
             h.write(b)
         return True
-    is_picture = kind == 'photo' or kind == 'letter' and ext not in ('.txt', '.md', '.pdf')
+    is_picture = kind == 'photo' or kind == 'letter' and ext not in ('.txt', '.md', '.pdf', '.docx')
     if is_picture:
         small = cached(f'{i}-s.jpg', lambda f: picture.smaller(src, f, 640))
         big = src if ext in SHOWS and not (pub and ext not in ('.jpg', '.jpeg', '.png')) else cached(f'{i}-b.jpg', lambda f: picture.smaller(src, f, 2000))
@@ -130,9 +130,9 @@ def media(job):
                 s = cached(f'{i}-c{t}.jpg', lambda f: picture.still(src, f, t))
                 if s and give(s, f'{out}/m/{i}-c{t}.jpg'):
                     said.setdefault('scenes', []).append([t, f'{i}-c{t}.jpg'])
-    elif ext == '.pdf' and not pub and give(src, put + ext):
+    elif ext in ('.pdf', '.docx') and not pub and give(src, put + ext):
         said['m'] = i + ext
-    if 'm' not in said and ext not in ('.txt', '.md'):
+    if 'm' not in said and ext not in ('.txt', '.md', '.docx'):
         said['cannot'] = 1
     size = 's' in said and picture.shape(f"{out}/m/{said['s']}")
     if size:

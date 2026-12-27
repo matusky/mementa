@@ -48,6 +48,27 @@ class Adding(Archive):
         with self.assertRaises(Stop): self.send('a.jpg', b'half', size=100)
         self.assertEqual(os.listdir(self.a + '/cache/coming'), []); self.assertFalse(os.path.exists(self.a + '/originals/photos/a.jpg'))
 
+    def test_a_picture_of_a_document_goes_to_the_documents(self):
+        path, _ = bring.receive(self.s, io.BytesIO(PHOTO.read_bytes()), PHOTO.stat().st_size, 'deed.jpg', 'papers', True); self.assertEqual(path, 'letters/papers/deed.jpg'); self.read()
+        self.assertEqual(self.s.one('SELECT kind FROM item WHERE path=?', path)[0], 'letter'); self.assertEqual(bring.receive(self.s, io.BytesIO(b'x'), 1, 'film.mp4', '', True)[0].split('/')[0], 'films')
+
+    def word(self, body):
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, 'w') as z: z.writestr('word/document.xml', body)
+        return b.getvalue()
+
+    def test_a_word_file(self):
+        w = self.word('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Dear </w:t></w:r><w:r><w:t>Max,</w:t><w:tab/><w:t>come home.</w:t></w:r></w:p><w:p/><w:p><w:r><w:t>Rosa</w:t></w:r></w:p></w:body></w:document>')
+        path, _ = self.send('letter.docx', w); self.assertTrue(path.startswith('letters/')); self.read(); i = self.id(path); self.assertEqual([r[0] for r in self.s.all('SELECT text FROM passage WHERE item_id=? ORDER BY n', i)], ['Dear Max, come home.', 'Rosa'])
+        with quiet(): self.assertEqual(site.build(self.s.db, self.a, self.a + '/site')['items'][i]['m'], i + '.docx')
+        self.assertEqual(pathlib.Path(self.a, 'site/m', i + '.docx').read_bytes(), w); self.say({'do': 'item', 'item': i, 'title': 'A letter'}); public.answer(self.s, i, True, 'Rosa')
+        with quiet(): d = site.build(self.s.db, self.a, self.t + '/open', 'public')      # the file itself, with what Word hides in it, never goes out
+        self.assertNotIn('m', d['items'][i]); self.assertEqual(d['items'][i]['words'][0][1], 'Dear Max, come home.'); self.assertEqual(os.listdir(self.t + '/open/m'), [])
+
+    def test_a_damaged_word_file_is_kept_without_words(self):
+        for n, b in (('a.docx', b'no zip'), ('b.docx', self.word('<w:p')), ('c.docx', self.word('<!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>'))):
+            i = self.put('letters/' + n, b); self.assertFalse(self.s.one('SELECT 1 FROM passage WHERE item_id=?', i), n)
+
     def test_a_program_has_no_place(self):
         with self.assertRaises(Stop): self.send('tool.exe', b'MZ')
 
@@ -231,6 +252,19 @@ class Pages(Archive):
     def test_adding_on_the_page(self):
         st, r = self.post('add?name=b.jpg&folder=', OTHER.read_bytes()); self.assertEqual((st, r['twice']), (200, False)); self.assertEqual(self.post('added', dict(paths=[r['path']], scan=True, by='Rosa'))[1], {'new': 1}); self.assertEqual(self.s.one('SELECT date_from FROM item WHERE path=?', r['path'])[0], 'scan')
 
+    def test_a_place_from_one_press_on_the_map(self):
+        w = lambda **k: self.post('where', dict(item=self.photo, by='Rosa', **k)); self.assertEqual(self.post('spot', dict(item=self.photo))[1]['x']['id'], self.photo)
+        self.assertEqual(w(date='July 1964', place='The lake', at=[46.70001, 7.7])[0], 200); r = self.s.one('SELECT * FROM item WHERE id=?', self.photo); self.assertEqual((r['date'], r['place'], r['place_from']), ('1964-07', 'The lake', 'told by Rosa'))
+        self.assertEqual([tuple(x) for x in self.s.all('SELECT name, lat, lon, said_by FROM place')], [('The lake', 46.7, 7.7, 'Rosa')]); self.assertEqual(site.collect(self.s.db, 'family')[0]['places'], {'The lake': [46.7, 7.7]})
+        self.assertEqual(w(place='the LAKE')[0], 200); self.assertEqual(self.s.one('SELECT place FROM item WHERE id=?', self.photo)[0], 'The lake')      # one place, not two
+
+    def test_a_place_that_cannot_be(self):
+        for k in (dict(place='x', at=[99, 0]), dict(place='x', at=['nan', 0]), dict(at=[1, 1]), dict(), dict(date='long ago'), dict(place='x', at=[1])): self.assertEqual(self.post('where', dict(item=self.photo, by='Rosa', **k))[0], 400, k)
+        self.assertEqual(self.post('where', dict(item=self.photo, place='x'))[0], 400); self.assertEqual(self.post('where', dict(item='nothing', by='Rosa', place='x'))[0], 400); self.assertFalse(self.s.all('SELECT * FROM place')); self.assertIsNone(self.s.one('SELECT place FROM item WHERE id=?', self.photo)[0])
+
+    def test_a_document_on_the_page(self):
+        st, r = self.post('add?name=deed.jpg&folder=&paper=1', OTHER.read_bytes()); self.assertEqual(st, 200); self.assertTrue(r['path'].startswith('letters/'))
+
     def door(self, what):
         d = door.Door(self.w, what, self.w.pictures('new') if what == 'tell' else [], ip='127.0.0.1'); self.addCleanup(d.close); return d
     def knock(self, d, name, body=b'{}', cookie=None, secret=None, method='POST'):
@@ -240,7 +274,7 @@ class Pages(Archive):
         d = self.door('add'); self.assertEqual(self.knock(d, '', method='GET')[0], 200); self.assertEqual(self.knock(d, '', secret='wrong-secret-1234', method='GET')[0], 404); self.assertEqual(self.knock(d, 'add?name=b.jpg', b'x')[0], 403)
         st, _, h = self.knock(d, 'hello'); c = h['Set-Cookie'].split(';')[0]; self.assertEqual(st, 200); self.assertEqual(self.knock(d, 'hello')[0], 403); self.assertEqual(self.knock(d, 'hello', cookie=c)[0], 200)
         self.assertEqual(self.knock(d, 'add?name=b.jpg&folder=', OTHER.read_bytes(), c)[0], 200)
-        for n in ('state', 'tell', 'faces', 'answer', 'door_open', 'rec_begin'): self.assertEqual(self.knock(d, n, cookie=c)[0], 404, n)
+        for n in ('state', 'tell', 'where', 'spot', 'faces', 'answer', 'door_open', 'rec_begin'): self.assertEqual(self.knock(d, n, cookie=c)[0], 404, n)
         for p in ('data.js', 'index.html', 'm/' + self.w.data['items'][self.photo]['s'], '../archive.sqlite'): self.assertEqual(self.knock(d, p, cookie=c, method='GET')[0], 404, p)
         d.close(); self.assertRaises(OSError, self.knock, d, 'hello')
 

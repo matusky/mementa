@@ -134,6 +134,8 @@ header nav a.on,header a:hover{color:var(--ink)}
 .lines li,.lines>div{border-top:1px solid var(--line);padding:13px 0}
 .lines b{font-weight:600}
 .from{display:block;font-size:14px;color:var(--soft);margin-top:3px}
+.seen{display:grid;grid-template-columns:96px 1fr;gap:0 16px;align-content:center}
+.seen .small{grid-row:span 2}.seen .small img{width:96px;height:68px;object-fit:cover}.seen>a:not(.small){align-self:end}
 .maybe{border:1px solid var(--border);border-radius:20px;padding:0 9px 1px;font-size:14px;color:var(--soft)}
 .kids{display:grid;grid-template-columns:repeat(3,1fr);gap:18px var(--gap)}
 .kids b{display:block;font-weight:500;line-height:1.25;margin-top:7px}

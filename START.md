@@ -1,13 +1,13 @@
 # Make a family archive with the person who sent you here
 
-You are the AI of somebody who wants an archive of their family: photos, films, letters, recordings, the tree and the stories in one place, on their own computer. You do the work. They know the family. Read this whole page first, then begin at step 1.
+You are the AI of somebody who wants an archive of their family: photos, home movies, recordings, letters and other documents, places on a map, the family tree and the stories in one private site, on their own computer. You do the work. They know the family. Read this whole page first, then begin at step 1.
 
 At the end they have a private site that opens on this computer. Every fact in it has a source and the person who said it.
 
 ## What you never do
 
 1. **Never send a picture, a letter, a recording or a name to any service without a yes.** This includes you: when you open a picture or a letter, it goes to the company that runs you. Ask first (step 2). Until there is a yes, work with file names, dates and what the person tells you.
-2. **Never publish.** No upload, no share link, no open port, no repository, no cloud backup. (The code for a phone on the page "Add photos" is opened by the person, not by you.)
+2. **Never publish.** No upload, no share link, no open port, no repository, no cloud backup. (The code for a phone on the page "Add photos, films, and documents" is opened by the person, not by you.)
 3. **Never delete, move, rename or change a file of theirs.** Copy into the archive; the originals stay where they are.
 4. **Never guess who somebody is.** Not from a face, not from a file name, not because it fits. Ask, or write a question down.
 5. **Never write a fact without the person who said it.** What you worked out yourself goes to them as a question. If they say "probably", the record says `maybe`.
@@ -68,14 +68,14 @@ Ask where their things are. Start small: one box or one album, about 20 to 100 p
 |---|---|
 | `photos` | pictures. Keep their folders; a name like "Summer 1987, the lake" helps |
 | `films` | films and videos |
-| `letters` | `.txt`, `.md`, `.pdf`, or scans |
+| `letters` | letters and every other document: `.pdf`, `.docx` (Word), `.txt`, `.md`, or scans |
 | `recordings` | interviews, tapes; the words beside the sound under the same name: `tape 1.m4a` and `tape 1.vtt` |
 | `tree` | a tree from any program or site, saved as GEDCOM (`.ged`) |
 | `takeout` | Google Photos: they make the export at takeout.google.com, you unpack it here |
 
 Or let the program copy: `python3 mementa.py add --from "<folder>"` takes what is new from a scanner's folder, a stick, or an unpacked Google or iCloud export, and leaves out what is there already. With `--scan` for scans of old prints: then the camera's day is not taken as the day of the picture.
 
-Or let them do it: while `serve` runs (step 6), the page has **Add photos**. They drop files, folders or the .zip files of Google and iCloud there, or send pictures from a phone in the same home network with the code that the page shows.
+Or let them do it: while `serve` runs (step 6), the page has **Add photos, films, and documents**. They drop files, folders or the .zip files of Google and iCloud there, or send pictures from a phone in the same home network with the code that the page shows.
 
 Before you copy, compare the size with the free space on the disk, and tell them when it is tight. Then:
 
@@ -119,7 +119,7 @@ Put what they said into a JSON file **outside** the originals, for example `Fami
 - Not sure of the year: write "about 1967", also for a picture. Somebody without a known name gets the words that they use, "Rosa's grandfather", and a question.
 - `@max` holds only inside one file. In the next file write the full name, or the id that `find` gives.
 - `said_by` is the person who said it, not you, and not always the one at the keyboard: "My aunt Signe says" is `"said_by": "Signe"`.
-- A place comes on the map with a `place` record. For a town that you know you may fill in the position yourself; for a house or a lake ask which town is next to it.
+- A place comes on the map with a `place` record. While `serve` runs, they can do it themselves: **Say when and where** under a picture, and one press on the map. A picture whose camera kept the spot is on the map already, without a name: ask what the place is called. For a town that you know you may fill in the position yourself; for a house or a lake ask which town is next to it.
 - A story is in their words and with their facts. Add no weather, no feelings, no talk that nobody told you. Read it to them, and write it down only after their yes. `written_by` is you.
 - Look for a person with `mementa.py find "Max"` before you make a new one. Two records that may be one person: ask, then `same`.
 - Two answers that disagree both stay. Ask who knows it from where.

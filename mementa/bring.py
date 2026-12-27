@@ -33,10 +33,13 @@ def free_name(folder, name):
     return name
 
 
-def receive(store, stream, size, name, sub=''):
-    """one file from the page -> (its path in originals or None, is it here already). Read in pieces; nothing stays when the line breaks."""
+def receive(store, stream, size, name, sub='', paper=False):
+    """one file from the page -> (its path in originals or None, is it here already). Read in pieces; nothing stays when the line breaks.
+    paper: the picture shows a letter or another document"""
     a, name = store.folder, safe(name)
     where = place(name)
+    if paper and where == 'photos':
+        where = 'letters'
     is_zip = name.lower().endswith('.zip')
     if not where and not is_zip:
         raise Stop(f'{name}: this kind of file has no place in the archive.')

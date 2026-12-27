@@ -11,7 +11,7 @@
   mementa.py find "max"                    ids of people, files, stories, facts, sources
   mementa.py write file.json               writes down what a person said (write --help shows the form)
   mementa.py build   |   mementa.py serve      the private pages, and the address to open them. While serve runs, the pages can also
-                                           add photos, record an interview, let somebody talk about a picture, and ask who a face is
+                                           add files, say when and where, record an interview, let somebody talk about a picture, and ask who a face is
   mementa.py interview --for Rosa          questions for a talk, to print
   mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
   mementa.py tools   |   mementa.py tools get speech --by Rosa       bigger tools: what each does, its size and license. One command each, after a yes
@@ -39,7 +39,7 @@ from mementa import bring, check, faces, film, interview, live, propose, public,
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
-FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and papers: .txt, .md, .pdf, or scans', recordings='sound: interviews, tapes',
+FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and other documents: .pdf, .docx (Word), .txt, .md, or scans', recordings='sound: interviews, tapes',
                tree='a tree file from any program: .ged (GEDCOM)', takeout='an unpacked Google Takeout of Google Photos')
 
 

@@ -1,20 +1,23 @@
 # Mementa
 
-A private family archive that your AI builds on your own computer. Photos, films, letters, recordings and the family tree go in one place, with who said what.
+Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. The site stays on your computer, and your own AI app builds it with you.
 
 ![The first page of the sample archive: faces of the Wright family from edge to edge](docs/sample.jpg)
 
 *The sample. It is made from public photographs of the Wright family of Dayton. They come from the Library of Congress, which knows of no restrictions on them. Mementa has nothing to do with the family or the library.*
 
-## Keep the names with the pictures
+## What it does
 
-You may have boxes of photos and a relative who can still name the people in them. The people who know the names will not always be here, so the best time to ask is now.
-
-Your other pictures may sit in online accounts. Somebody else runs those accounts and can close or change them. It helps to have your own copy, in a folder you can see and copy.
-
-Mementa helps your AI build that folder with you. The pictures stay ordinary files, such as JPEG and MP4, and the records are one SQLite file. The finished pages open in any browser, without Mementa and without the internet.
-
-Every fact keeps its source and the name of the person who said it. Someone who opens the folder years from now can see who is in a photo, and also how your family knew.
+- **Photos.** See who is in each one, and watch a person grow up through the years.
+- **Home movies.** Play your films, with who is in them, when, and where.
+- **Places.** See your photos on a map, and add a place with one press.
+- **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
+- **Family tree.** Bring one from another program, or build it as you talk.
+- **Stories.** Each story opens with its people, photos, and films.
+- **Interviews.** Get one good question at a time, and record the answer.
+- **Talk about a photo.** Look at a photo and press Talk. Your voice stays with it.
+- **Repair old photos.** Fix dust, scratches, and faded color in a copy.
+- **Words from sound and paper.** Turn recordings and typed letters into text.
 
 ## Start
 
@@ -36,6 +39,16 @@ python3 mementa.py demo
 
 The core needs Python 3.9 or later and nothing else. The sample opens at an address on your own computer.
 
+## Why a family should have this
+
+A family’s history is usually in many places: prints in a box, tapes in a closet, videos on phones, papers in a drawer. Here, a photo leads you to the people in it, and from them to their films, letters, and stories.
+
+Some of your pictures may sit in online accounts. The company that runs an account can change it or close it. This is your own copy, in a folder you can see and back up.
+
+The photos and films stay ordinary files, such as JPEG and MP4, and the records are one SQLite file. The finished site opens in any browser, without Mementa and without the internet, so it does not depend on us.
+
+Start while the people who remember can still tell you. They can say who is in a picture, where it was, and what happened that day.
+
 ## What you can count on
 
 - **It says who said so.** Each fact has its source and the person who told it. When your aunts disagree, both are right until you decide.
@@ -44,26 +57,27 @@ The core needs Python 3.9 or later and nothing else. The sample opens at an addr
 - **Nothing is public by itself.** One picture, one yes. A second program checks that nothing else got into a copy for others.
 - **Nothing gets lost.** Your files are never changed, and every step can be taken back.
 
-## What it does
+## How you use it
 
-- **Add your pictures.** Drag in photos, a folder, or the .zip from Google Takeout or iCloud. Your phone can send pictures over the same Wi-Fi. Repeats are skipped.
-- **Put names to faces.** A program on your computer groups faces that look alike. It gives no names. You say who each person is, or "I do not know."
-- **Talk about a photo.** You see one photo and one large button, Talk. Your voice is kept with that photo and your name, so nobody has to type.
-- **Interview a relative.** It asks one question at a time from your family's photos, dates, and gaps, then follows up. It keeps the whole recording. You can print the questions.
-- **Find the words in recordings.** It writes down what people say, line by line. Press a line to hear it. It mishears names, so a person confirms every fact.
-- **Repair old pictures.** It fixes dust, scratches, and faded color in a copy. It marks redrawn faces, which may not look like the person, and added color, which is a guess.
-- **Read films and letters.** It splits films into scenes and reads the dates in their corners. It reads typed letters and captions, but old handwriting mostly fails.
-- **Choose your tools.** Faces, speech, and repair are separate tools from their makers. Each is added after your yes and runs on your computer. The largest is about 1.2 GB.
+- **Add files.** Drag in files, a folder, or the .zip from Google Takeout or iCloud. Your phone can send photos and videos over the same Wi-Fi. Repeats are skipped.
+- **Say who it is.** A program on your computer can group faces that look alike. It gives no names. You say who each person is, or "I do not know."
+- **Say when and where.** Type a place and press the map. If a phone saved the location with a photo, the photo is on the map already.
+- **Interviews.** The questions come from your family's own photos, dates, and gaps. The whole recording is kept. You can also print the questions.
+- **Words.** The program that writes down speech mishears names, so a person confirms every fact. Typed letters read well. Old handwriting mostly fails.
+- **Movies.** A tool can split a film into scenes and read the dates in its corner. It can also copy an old format into one that plays in every browser.
+- **Repairs.** A repair is always a copy beside the original. Redrawn faces may not look like the person, and added color is a guess. The copy says so.
+- **Extra tools.** Faces, speech, reading, film, and repair need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.
 
 The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Free places and programs](docs/FREE.md).
 
 ## What it cannot do yet
 
-- We have tried it only with samples. No family has made its own archive with it yet.
+- We have tried it only with samples. No other family has made its own site with it yet.
 - We have tried it with Claude on a Mac, but not with Codex or on Windows.
 - It needs an AI app that can work on your computer. A normal chat page is not enough.
 - The code for a phone or tablet is untested on a real one.
 - Relatives in other houses cannot open it.
+- The site has no search box. Your AI can search it for you.
 
 ## Help to make it better
 

@@ -2,14 +2,24 @@
 
   python3 page/make.py <new folder> [--address https://mementa.ai] [--code <address of the repository>]
 
-It sends nothing anywhere. The faces and stories on the page come out of the sample itself."""
+It sends nothing anywhere. The faces and most pictures on the page come out of the sample itself."""
 import argparse, html, json, os, re, shutil, subprocess, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from mementa.picture import cut
 LINE = 'Read the instructions at {}/start, help me make our family archive on this computer, and give me the link that opens it.'
-STORIES = 'The toy their father brought home', 'Everybody sits for a portrait', 'Where the stains come from'
+# what it does: the title, one line, the picture (a title in the sample, or a file in page/pictures), and where it opens in the sample
+DOES = (('Photos', 'See who is in each one, and watch a person grow up through the years.', 'Lorin with three children', '#/pictures'),
+        ('Home movies', 'Play your films, with who is in them, when, and where.', 'Orville flies for the Army', ''),
+        ('Places', 'See your photos on a map, and add a place with one press.', 'map.webp', '#/places'),
+        ('Letters and documents', 'Add PDFs, Word files, and scans, and link them to people.', 'The telegram home', ''),
+        ('Family tree', 'Bring one from another program, or build it as you talk.', 'tree.webp', '#/tree'),
+        ('Stories', 'Each story opens with its people, photos, and films.', 'The first flight', 'Twelve seconds'),
+        ('Interviews', 'Get one good question at a time, and record the answer.', 'interview.webp', None),
+        ('Talk about a photo', 'Look at a photo and press Talk. Your voice stays with it.', 'tell.webp', None),
+        ('Repair old photos', 'Fix dust, scratches, and faded color in a copy.', 'repair.webp', None),
+        ('Words from sound and paper', 'Turn recordings and typed letters into text.', 'words.webp', None))
 FACTS = ('Orville Wright', 'birth', 'born'), ('Wilbur Wright', 'death', 'died')
 KIND = 'webp' if shutil.which('magick') else 'jpg'
 MONTHS = 'January February March April May June July August September October November December'.split()
@@ -55,17 +65,25 @@ def parts(family):
     faces = [f.replace('{lazy}', '') if n < 6 else f.replace('{lazy}', ' loading="lazy"') for n, (_, _, f) in enumerate(sorted(faces))]      # who has the most years comes first
     used = sorted({s for f in faces for s in re.findall(r'faces/(\w+)\.', f)})
     left = lambda c: c - len(faces) % c
-    stories = []
-    for s in (next(s for s in family['stories'] if s['title'] == t) for t in STORIES):
-        x = next(items[i] for i in s['items'] if items[i].get('s'))
-        first = re.split(r'(?<=[.?!])\s', s['text'])[0]
-        stories.append(f'      <a class="card" href="demo/index.html#/story/{s["id"]}"><span class="pic"><img src="demo/m/{x["s"]}" alt="" loading="lazy"></span><b>{e(s["title"])}</b><span>{e(first)}</span></a>')
+    does = []
+    for title, line, see, to in DOES:
+        i = next((i for i, x in items.items() if x.get('title') == see), None)
+        if i is None and not see.endswith('.webp'):
+            sys.exit(f'The sample has nothing with the title "{see}".')
+        if to == '':
+            to = '#/item/' + i
+        elif to and not to.startswith('#'):
+            to = '#/story/' + next(s['id'] for s in family['stories'] if s['title'] == to)
+        tag, at = ('a', f' href="demo/index.html{to}"') if to else ('div', '')
+        kind = ' page' if i is None else ' play' if items[i]['kind'] == 'film' else ''
+        src = f'demo/m/{items[i]["s"]}' if i else 'pictures/' + see
+        does.append(f'    <{tag} class="do"{at}><span class="look{kind}"><img src="{src}" alt=""></span><b>{e(title)}</b><span class="say">{e(line)}</span></{tag}>')
     facts = []
     for who, kind, word in FACTS:
         i = next(i for i, p in people.items() if p['name'] == who)
         f = next(f for f in people[i]['facts'] if f['kind'] == kind and f.get('source'))
         facts.append(f'      <p><b>{e(who)}</b>, {word} {long(f.get("date"))}{", " + e(f["place"]) if f.get("place") else ""}<span class="from">Source: {e(f["source"])}. Said by {e(f["by"])}.</span></p>')
-    return used, dict(FACES='\n'.join(faces), STORIES='\n'.join(stories), FACTS='\n'.join(facts), SPANS=f'--c2:{left(2)};--c3:{left(3)};--c5:{left(5)}',
+    return used, dict(FACES='\n'.join(faces), DOES='\n'.join(does), FACTS='\n'.join(facts), SPANS=f'--c2:{left(2)};--c3:{left(3)};--c5:{left(5)}',
                 PICTURES=str(sum(x['kind'] == 'photo' for x in items.values())), QUESTION=e(next(q for q in family['asked'] if 'daughter' in q)))
 
 

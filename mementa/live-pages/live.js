@@ -2,7 +2,7 @@
 'use strict';
 const KEY = document.documentElement.dataset.key, DOOR = document.documentElement.dataset.door, $ = document.getElementById.bind(document), M = DOOR ? '' : '../';
 function h(tag, at, ...kids) {      // words are always words, never HTML
-  const svg = /^(svg|path)$/.test(tag), e = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  const svg = /^(svg|path|g)$/.test(tag), e = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(at || {})) if (v != null && v !== false) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v === true ? '' : v);
   for (const k of kids.flat(9)) if (k != null && k !== false && k !== '') e.append(k);
   return e;
@@ -75,14 +75,14 @@ const V = {
   // ---- the start ----
   async ''() {
     top_(); const w = S.waits || {}, a = (to, t, s) => h('a', { href: '#' + to }, h('b', {}, t), h('span', { class: 'soft' }, s));
-    show(h('h1', {}, 'What would you like to do?'), h('div', { class: 'doors' }, a('add', 'Add photos', 'From this computer, a phone, a scanner, Google or iCloud.'), a('tell', 'Tell me about this one', 'Look at one picture after the other and say what you know.'),
+    show(h('h1', {}, 'What would you like to do?'), h('div', { class: 'doors' }, a('add', 'Add photos, films, and documents', 'From this computer, a phone, a scanner, Google or iCloud.'), a('tell', 'Tell me about this one', 'Look at one picture after the other and say what you know.'),
       a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.')));
   },
 
   // ---- add photos ----
   add() {
-    top_('Add photos'); let scan = false, busy = false; const say = h('div', { role: 'status', class: 'gap' }), result = { new: 0, twice: 0, no: [], paths: [], zips: [] };
-    const send = (f, folder) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('POST', `add?name=${encodeURIComponent(f.name)}&folder=${encodeURIComponent(folder)}`); for (const k in head) x.setRequestHeader(k, head[k]); x.upload.onprogress = e => send.part(e.loaded); x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* below */ } x.status === 200 ? ok(j) : no(Error(j.error || 'This did not work.')); }; x.onerror = () => no(Error('LOST')); x.send(f); });
+    top_('Add'); let scan = false, paper = false, busy = false; const say = h('div', { role: 'status', class: 'gap' }), result = { new: 0, twice: 0, no: [], paths: [], zips: [] };
+    const send = (f, folder) => new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open('POST', `add?name=${encodeURIComponent(f.name)}&folder=${encodeURIComponent(folder)}${paper ? '&paper=1' : ''}`); for (const k in head) x.setRequestHeader(k, head[k]); x.upload.onprogress = e => send.part(e.loaded); x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* below */ } x.status === 200 ? ok(j) : no(Error(j.error || 'This did not work.')); }; x.onerror = () => no(Error('LOST')); x.send(f); });
     async function take(l) {
       l = l.filter(([f]) => !/^(\.|Thumbs\.db|desktop\.ini)/.test(f.name)); if (!l.length || busy) return; busy = true; const all = l.reduce((s, [f]) => s + f.size, 0) || 1; let done = 0; const bar = h('progress', { max: 1, value: 0 }), t = h('p'); put(say, t, bar);
       Object.assign(result, { new: 0, twice: 0, no: [], paths: [], zips: [] });
@@ -98,13 +98,13 @@ const V = {
     const plain = l => [...l].map(f => [f, (f.webkitRelativePath || '').split('/').slice(0, -1).join('/')]), pick = at => { const i = h('input', { type: 'file', multiple: true, hidden: true, ...at, onchange: () => { take(plain(i.files)); i.value = ''; } }); return i; };
     const files = pick(DOOR ? { accept: 'image/*,video/*' } : {}), folder = pick({ webkitdirectory: true });
     const walk = async (e, at, out) => { if (e.isFile) out.push([await new Promise((ok, no) => e.file(ok, no)), at]); else { const r = e.createReader(); for (let l; (l = await new Promise((ok, no) => r.readEntries(ok, no))).length;) for (const c of l) await walk(c, (at ? at + '/' : '') + e.name, out); } return out; };
-    const old = h('label', { class: 'line' }, h('input', { type: 'checkbox', onchange: e => { scan = e.target.checked; } }), h('span', {}, 'These are scans, or photos of old prints. ', h('span', { class: 'soft' }, 'Then the day of the camera does not count, and Mementa asks for the real one.')));
-    if (DOOR) return show(h('div', { class: 'gap narrow' }, h('h1', {}, 'Add photos from this phone'), h('p', {}, 'They go to the computer in the house and nowhere else.'), files, h('button', { class: 'main', style: 'width:100%;min-height:84px;font-size:24px', onclick: () => files.click() }, 'Choose photos'), old, say));
-    const drop = h('div', { class: 'drop' }, h('strong', {}, 'Drop photos or a folder here'), h('p', { class: 'soft' }, 'Films, recordings and letters too. Your files are copied, never moved or changed.'), h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'main', onclick: () => files.click() }, 'Choose photos'), h('button', { onclick: () => folder.click() }, 'Choose a folder')), files, folder);
+    const old = h('label', { class: 'line' }, h('input', { type: 'checkbox', onchange: e => { scan = e.target.checked; } }), h('span', {}, 'These are scans, or photos of old prints. ', h('span', { class: 'soft' }, 'Then the day of the camera does not count, and Mementa asks for the real one.'))), papers = h('label', { class: 'line' }, h('input', { type: 'checkbox', onchange: e => { paper = e.target.checked; } }), h('span', {}, 'These are pictures of letters or other documents. ', h('span', { class: 'soft' }, 'Then they go to the documents, not among the photos.')));
+    if (DOOR) return show(h('div', { class: 'gap narrow' }, h('h1', {}, 'Add photos from this phone'), h('p', {}, 'They go to the computer in the house and nowhere else.'), files, h('button', { class: 'main', style: 'width:100%;min-height:84px;font-size:24px', onclick: () => files.click() }, 'Choose photos'), old, papers, say));
+    const drop = h('div', { class: 'drop' }, h('strong', {}, 'Drop files or a folder here'), h('p', { class: 'soft' }, 'Photos, films, recordings, PDF and Word files, and a family tree (.ged). Your files are copied, never moved or changed.'), h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'main', onclick: () => files.click() }, 'Choose files'), h('button', { onclick: () => folder.click() }, 'Choose a folder')), files, folder);
     for (const k of ['dragover', 'dragenter']) drop.addEventListener(k, e => { e.preventDefault(); drop.classList.add('over'); }); drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', safely(async e => { e.preventDefault(); drop.classList.remove('over'); const l = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean), out = []; if (!l.length) return take(plain(e.dataTransfer.files)); for (const x of l) await walk(x, '', out); take(out); }));
     const out = (u, t) => h('a', { href: u, target: '_blank', rel: 'noreferrer' }, t);
-    show(h('h1', {}, 'Add photos'), h('div', { class: 'two' }, h('div', { class: 'gap' }, drop, old, say), h('div', { class: 'gap' }, phone('add'), h('div', { class: 'lines' },
+    show(h('h1', {}, 'Add photos, films, and documents'), h('div', { class: 'two' }, h('div', { class: 'gap' }, drop, old, papers, say), h('div', { class: 'gap' }, phone('add'), h('div', { class: 'lines' },
       h('div', {}, h('b', {}, 'From Google Photos'), h('p', { class: 'soft' }, 'Order a copy at ', out('https://takeout.google.com', 'takeout.google.com'), '. Drop the .zip files here as they come. Days, places and names come along.')),
       h('div', {}, h('b', {}, 'From iCloud'), h('p', { class: 'soft' }, 'Ask for a copy of iCloud Photos at ', out('https://privacy.apple.com', 'privacy.apple.com'), '. Drop the .zip files here.')),
       h('div', {}, h('b', {}, 'From a scanner'), h('p', { class: 'soft' }, 'Let it save into one folder and drop that folder here, as often as you like. Only what is new is taken.'))))));
@@ -131,6 +131,25 @@ const V = {
       show(h('div', { class: 'talk tell' }, h('div', { class: 'see' }, h('img', { src: M + 'm/' + (x.l || x.m || x.s), alt: x.title || 'A picture of the family' })), h('h1', {}, 'Who is this, and what was going on?'), !canRecord() && h('p', { class: 'soft' }, 'Your camera opens. Film yourself or the picture while you talk, then choose “Use”.'), h('div', { class: 'bar' }, b, next, time), done, film));
       clearInterval(step.t); step.t = setInterval(() => { time.textContent = talk.on ? clock(talk.time) : ''; }, 300);
     }; leave.push(() => clearInterval(step.t)); step();
+  },
+
+  // ---- when and where: the day of a picture, and its spot on the map ----
+  async where(id) {
+    if (!by.get()) return who('Who knows when and where?', () => V.where(id)); top_('When and where'); const { x, at, places: P } = await ask('spot', { item: id }); if (!x) return show(h('h1', {}, 'This is not here.'));
+    if (!window.LAND) await new Promise((ok, no) => document.head.append(h('script', { src: '../map.js', onload: ok, onerror: () => no(Error('The map is not here.')) })));
+    const my = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, back = y => (Math.atan(Math.exp(-y * Math.PI / 180)) * 360 / Math.PI) - 90, key = n => Object.keys(P).find(k => k.toLowerCase() === n.trim().toLowerCase()), all = Object.values(P);
+    const when = h('input', { type: 'text', maxlength: 60, value: x.date || '', placeholder: '1964, July 1964, about 1964' }), where = h('input', { type: 'text', list: 'places', maxlength: 60, value: x.place || '', placeholder: 'The lake, Dayton, Grandma’s house', oninput: () => { const k = key(where.value); if (k) { spot = null; aim(P[k]); } put_(); } });
+    let spot = null, s = 60, cx, cy, d = null; const g = h('g', {}, h('path', { d: window.LAND, class: 'land', 'vector-effect': 'non-scaling-stroke' })), svg = h('svg', { role: 'img', 'aria-label': 'Map. Press the spot.' }, g), pin = h('span', { class: 'pin' }), dots = Object.entries(P).map(([n, p]) => [p, h('span', { class: 'dot' }, n)]), say = h('p', { class: 'soft', role: 'status' });
+    const box = h('div', { class: 'map' }, svg, dots.map(q => q[1]), pin, h('div', { class: 'zoom' }, h('button', { 'aria-label': 'Nearer', onclick: () => { s = Math.max(.2, s / 2); put_(); } }, '+'), h('button', { 'aria-label': 'Farther', onclick: () => { s = Math.min(360, s * 2); put_(); } }, '−')));
+    const aim = (p, w) => { cx = p[1]; cy = my(p[0]); if (w) s = w; }, now = () => spot || P[key(where.value)];
+    function put_() { const W = box.clientWidth, H = box.clientHeight, k = W / s, set = (e, p) => { e.style.transform = `translate(${W / 2 + (p[1] - cx) * k}px,${H / 2 + (my(p[0]) - cy) * k}px)`; }; if (!W) return; g.setAttribute('transform', `translate(${W / 2 - cx * k} ${H / 2 - cy * k}) scale(${k})`); for (const [p, e] of dots) set(e, p); const p = now(); pin.hidden = !p; if (p) set(pin, p); say.textContent = spot ? 'The pin is where you pressed.' : p ? 'This place is on the map already. Press another spot to move it.' : 'Press the map where it was. The nearest town is enough.'; }
+    if (P[key(where.value)]) aim(P[key(where.value)], 24); else if (at) { spot = where.value ? null : at; aim(at, 12); } else if (all.length) aim(all[0], 60); else aim([25, 0], 360);
+    svg.addEventListener('pointerdown', e => { d = [e.clientX, e.clientY, 0]; svg.setPointerCapture(e.pointerId); }); svg.addEventListener('pointercancel', () => { d = null; });
+    svg.addEventListener('pointermove', e => { if (!d) return; const k = box.clientWidth / s, a = e.clientX - d[0], b = e.clientY - d[1]; if (!d[2] && Math.hypot(a, b) < 6) return; cx -= a / k; cy -= b / k; d = [e.clientX, e.clientY, 1]; put_(); });
+    svg.addEventListener('pointerup', e => { if (d && !d[2]) { const r = box.getBoundingClientRect(), k = r.width / s; spot = [back(cy + (e.clientY - r.top - r.height / 2) / k), cx + (e.clientX - r.left - r.width / 2) / k]; put_(); } d = null; });
+    const keep = safely(async e => { e.preventDefault(); await ask('where', { item: id, by: by.get(), date: when.value.trim() === (x.date || '') ? '' : when.value.trim(), place: where.value.trim(), at: spot }); show(h('div', { class: 'gap narrow' }, h('h1', {}, 'Written down.'), h('p', {}, `It says that ${by.get()} said so.`), h('div', { class: 'row' }, h('a', { class: 'button main', href: '../index.html#/item/' + id }, 'Back to it'), h('a', { class: 'button', href: '../index.html#/places' }, 'See the map')))); });
+    show(h('div', { class: 'two when' }, h('form', { class: 'gap', onsubmit: keep }, h('h1', {}, 'When and where was this?'), x.s && h('img', { class: 'this', src: M + 'm/' + x.s, alt: x.title || 'The picture in question' }), h('label', {}, h('b', {}, 'When'), when), h('label', {}, h('b', {}, 'Where'), where), h('datalist', { id: 'places' }, Object.keys(P).map(n => h('option', { value: n }))), h('button', { class: 'main' }, 'Keep it')), h('div', { class: 'gap' }, box, say)));
+    const o = new ResizeObserver(put_); o.observe(box); leave.push(() => o.disconnect());
   },
 
   // ---- an interview ----

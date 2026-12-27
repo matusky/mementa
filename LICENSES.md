@@ -85,14 +85,15 @@ The library's titles and dates are here as the records give them. The titles in 
 | `glass plates/1921-02 00740.jpg` | [Orville with Scipio, a St. Bernard dog he acquired in March, 1917](https://www.loc.gov/item/2001696668/) | [1921 Feb.] | No known restrictions. |
 | `prints/1928 3a46870.jpg` | [Orville Wright, bust portrait, facing left](https://www.loc.gov/item/2005687268/) | 1928 | No known restrictions on publication. |
 
-## The film and the two texts
+## The film, the telegram and the two texts
 
 | File in `example/` | What it is | Rights |
 |---|---|---|
 | `1909 Fort Myer.mp4` in `films/` | Thirty silent seconds of [a film of the United States Army](https://catalog.archives.gov/id/24690), 27 July 1909, National Archives 24690, taken from the copy at archive.org/details/H-1185 | a work of the United States government, in the public domain |
+| `1903 The telegram.jpg` in `letters/` | [Telegram, Orville Wright to Bishop Milton Wright announcing the first successful powered flight, 17 December [1903]](https://www.loc.gov/item/mcc.061/), Library of Congress, Manuscript Division, Wright Brothers Papers. Only made smaller | the library says that the rights to the unpublished writings of Orville and Wilbur Wright in this collection [have been dedicated to the public](https://www.loc.gov/collections/wilbur-and-orville-wright-papers/about-this-collection/rights-and-access/) |
 | `1908 The bat.txt` in `letters/` | A part of "The Wright Brothers' Aeroplane" by Orville and Wilbur Wright, The Century Magazine, September 1908, read in [Project Gutenberg 25420](https://www.gutenberg.org/ebooks/25420) | printed before 1931: in the public domain in the United States |
 | `1913 The first flight.txt` in `letters/` | A part of "How We Made the First Flight" by Orville Wright, Flying, December 1913, read in [Project Gutenberg 25420](https://www.gutenberg.org/ebooks/25420) | printed before 1931: in the public domain in the United States |
 
 ## On the web page only
 
-`page/pictures/` holds pictures of Mementa itself at work on the sample. `speech.webp` shows a part of [a speech by Theodore Roosevelt, recorded in 1912](https://www.loc.gov/item/99391604/), Library of Congress, in the public domain, with the words as the program heard them. The recording is not part of the sample and has nothing to do with the Wright family.
+`page/pictures/` holds pictures of Mementa itself at work on the sample. `words.webp` shows a part of [a speech by Theodore Roosevelt, recorded in 1912](https://www.loc.gov/item/99391604/), Library of Congress, in the public domain, with the words as the program heard them. The recording is not part of the sample and has nothing to do with the Wright family.

@@ -223,6 +223,16 @@ class Family(unittest.TestCase):
                 if w.get('box'): self.assertGreater(w['px'], 0)
         self.assertFalse([n for n in os.listdir(self.a + '/site/m') if not re.fullmatch(r'\w+(-s|-l)?\.\w+', n)])      # no cut picture is saved
 
+    def test_the_sample_shows_what_the_first_page_names(self):
+        with contextlib.redirect_stdout(io.StringIO()): d = site.build(self.s.db, self.a, self.a + '/site')
+        self.assertTrue(d['places']); self.assertTrue(d['stories']); kinds = [x['kind'] for x in d['items'].values()]; self.assertIn('film', kinds)
+        t = d['items'][self.item('The telegram.jpg')]; self.assertEqual(t['kind'], 'letter'); self.assertIn('m', t); self.assertTrue(any('Success four flights' in w[1] for w in t['words'])); self.assertFalse(t.get('checked'))
+
+    def test_the_camera_s_spot_reaches_the_map(self):
+        i = self.phone(); x = site.collect(self.s.db, 'family')[0]['items'][i]; self.assertAlmostEqual(x['at'][0], 54.4856, 3); self.assertNotIn('place', x)
+        for t, n in (('person', self.id('Helen Wright')), ('item', i)): public.answer(self.s, n, True, 'Ines')
+        self.assertNotIn('at', site.collect(self.s.db, 'public')[0]['items'].get(i, {}))
+
     def test_dates_that_are_a_span(self):
         i = self.item('1899 00474.jpg'); write.run(self.s, {'said_by': 'Pia', 'records': [{'do': 'item', 'item': i, 'date': '1985 to 1990'}]})
         self.assertEqual(self.s.one('SELECT date FROM item WHERE id=?', i)[0], '1985 to 1990')

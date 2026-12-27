@@ -2,62 +2,52 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A private family archive that your AI builds on your own computer. Free and open source.">
+<meta name="description" content="One private family site on your own computer: photos, home movies, recordings, documents, places, the family tree, and stories. Your own AI builds it with you. Free and open source.">
 <meta name="referrer" content="no-referrer">
-<title>Mementa: a family archive that your AI builds on your own computer</title>
+<title>Mementa: a private family site on your own computer</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="page.css">
 <header>
   <a class="home" href="index.html">Mementa</a>
-  <nav><a href="demo/index.html">Sample</a><a href="{CODE}">Code</a></nav>
+  <nav><a href="#start">Start</a><a href="demo/index.html">Sample</a><a href="{CODE}">Code</a></nav>
 </header>
 <main>
   <section class="first">
-    <h1>A private family archive that your AI builds on your own computer</h1>
+    <h1>A private family site on your own computer</h1>
+    <p class="what">Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. The site stays on your computer, and your own AI app builds it with you.</p>
+  </section>
+
+  <div class="does">
+{DOES}
+  </div>
+
+  <section class="start" id="start">
+    <div>
+      <h2>Start with one line</h2>
+      <p class="soft">Mementa is free. It is for Claude Code, Codex, and other AI apps that can work on your computer. <a class="link" href="start.txt">Read what your AI will read</a>.</p>
+    </div>
     <div>
       <p id="label">Paste this line into the AI app on your computer.</p>
       <div class="slip">
         <p id="line">{LINE}</p>
         <button id="copy" type="button" aria-describedby="label">Copy the line</button>
       </div>
-      <p class="soft">For Claude Code, Codex, and other AI apps that can work on your computer. <a class="link" href="start.txt">Read what your AI will read</a>.</p>
     </div>
   </section>
 
   <div class="faces" id="faces">
 {FACES}
-    <a class="everyone" style="{SPANS}" href="demo/index.html">Open the sample archive</a>
+    <a class="everyone" style="{SPANS}" href="demo/index.html">Open the sample site</a>
   </div>
   <p class="sample">This is a sample, made from {PICTURES} public photographs of the Wright family of Dayton, Ohio. They come from the Library of Congress, which knows of no restrictions on them. Mementa has nothing to do with the family or the library. <a class="link" href="demo/index.html#/pictures">See every picture with its credit</a>.</p>
 
   <section class="split">
-    <h2>Keep the names with the pictures</h2>
+    <h2>Why a family should have this</h2>
     <div class="read">
-      <p>You may have boxes of photos and a relative who can still name the people in them. The people who know the names will not always be here, so the best time to ask is now.</p>
-      <p>Your other pictures may sit in online accounts. Somebody else runs those accounts and can close or change them. It helps to have your own copy, in a folder you can see and copy.</p>
-      <p>Mementa helps your AI build that folder with you. The pictures stay ordinary files, such as JPEG and MP4, and the records are one SQLite file. The finished pages open in any browser, without Mementa and without the internet.</p>
-      <p>Every fact keeps its source and the name of the person who said it. Someone who opens the folder years from now can see who is in a photo, and also how your family knew.</p>
-    </div>
-  </section>
-
-  <section id="does">
-    <h2>What it does</h2>
-    <div class="cards two">
-      <div class="card"><span class="shot"><img src="pictures/add.webp" alt="The page Add photos, with a place to drop photos or a folder" width="1200" height="900" loading="lazy"></span><b>Add your pictures</b><span>Drag in photos, a folder, or the .zip from Google Takeout or iCloud. Your phone can send pictures over the same Wi-Fi. Repeats are skipped.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/faces.webp" alt="Two childhood portraits side by side, and the question: Who is this?" width="1200" height="900" loading="lazy"></span><b>Put names to faces</b><span>A program on your computer groups faces that look alike. It gives no names. You say who each person is, or “I do not know.”</span></div>
-      <div class="card"><span class="shot"><img src="pictures/tell.webp" alt="A family photograph with two large buttons, Talk and Next picture" width="1200" height="900" loading="lazy"></span><b>Talk about a photo</b><span>You see one photo and one large button, Talk. Your voice is kept with that photo and your name, so nobody has to type.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/interview.webp" alt="A question about a portrait of 1874, with the buttons Record and Next question" width="1200" height="900" loading="lazy"></span><b>Interview a relative</b><span>It asks one question at a time from your family’s photos, dates, and gaps, then follows up. It keeps the whole recording. You can print the questions.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/speech.webp" alt="A speech of 1912 with its words, each line with its time" width="1200" height="900" loading="lazy"></span><b>Find the words in recordings</b><span>It writes down what people say, line by line. Press a line to hear it. It mishears names, so a person confirms every fact.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/repair.webp" alt="A photograph of 1904, half as it is and half without its spots" width="1200" height="900" loading="lazy"></span><b>Repair old pictures</b><span>It fixes dust, scratches, and faded color in a copy. It marks redrawn faces, which may not look like the person, and added color, which is a guess.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/films.webp" alt="A film of 1909 on its page" width="1200" height="900" loading="lazy"></span><b>Read films and letters</b><span>It splits films into scenes and reads the dates in their corners. It reads typed letters and captions, but old handwriting mostly fails.</span></div>
-      <div class="card"><span class="shot"><img src="pictures/tools.webp" alt="The list of repair steps, each with the tool that it needs" width="1200" height="900" loading="lazy"></span><b>Choose your tools</b><span>Faces, speech, and repair are separate tools from their makers. Each is added after your yes and runs on your computer. The largest is about 1.2 GB.</span></div>
-    </div>
-  </section>
-
-  <section>
-    <h2>Photos, films, letters, recordings, the family tree and its stories, in one place</h2>
-    <div class="cards">
-{STORIES}
+      <p>A family’s history is usually in many places: prints in a box, tapes in a closet, videos on phones, papers in a drawer. Here, a photo leads you to the people in it, and from them to their films, letters, and stories.</p>
+      <p>Some of your pictures may sit in online accounts. The company that runs an account can change it or close it. This is your own copy, in a folder you can see and back up.</p>
+      <p>The photos and films stay ordinary files, such as JPEG and MP4. The finished site opens in any browser, without Mementa and without the internet, so it does not depend on us.</p>
+      <p>Start while the people who remember can still tell you. They can say who is in a picture, where it was, and what happened that day.</p>
     </div>
   </section>
 
@@ -73,17 +63,33 @@
     <h2>How it works</h2>
     <ol class="lines">
       <li>Paste the line. Your AI loads Mementa from mementa.ai into a folder on your computer and shows you the sample.</li>
-      <li>Tell it what to call your archive. It also asks whether it may look at your pictures, and whether it may read letters and the words of recordings.</li>
+      <li>Tell it what to call your site. It also asks whether it may look at your pictures, and whether it may read letters and the words of recordings.</li>
       <li>Start with one box or album, about 20 to 100 pictures. Your AI works on copies, and the originals are never moved, changed, or deleted.</li>
       <li>Answer its questions, at most three at a time. “I don’t know” is an answer.</li>
-      <li>Open the link to your finished pages. You can add films, letters, recordings, a GEDCOM file from a family tree program, or an export of Google Photos or iCloud.</li>
+      <li>Open the link to your site. Then add more whenever you like: films, documents, recordings, places, or a GEDCOM file from a family tree program.</li>
     </ol>
+  </section>
+
+  <section>
+    <h2>How you use it</h2>
+    <div class="cards">
+      <div class="card"><span class="shot"><img src="pictures/add.webp" alt="The page for adding files, with a place to drop files or a folder" width="1200" height="900" loading="lazy"></span><b>Add files</b><span>Drag in files, a folder, or the .zip from Google Takeout or iCloud. Your phone can send photos and videos over the same Wi-Fi. Repeats are skipped.</span></div>
+      <div class="card"><span class="shot"><img src="pictures/faces.webp" alt="Two childhood portraits side by side, and the question: Who is this?" width="1200" height="900" loading="lazy"></span><b>Say who it is</b><span>A program on your computer can group faces that look alike. It gives no names. You say who each person is, or “I do not know.”</span></div>
+      <div class="card"><span class="shot"><img src="pictures/where.webp" alt="A photograph of a house, the name Hawthorn Hill, and a red pin on a map" width="1200" height="900" loading="lazy"></span><b>Say when and where</b><span>Type a place and press the map. If a phone saved the location with a photo, the photo is on the map already.</span></div>
+    </div>
+    <div class="lines facts">
+      <div><b>Interviews.</b> The questions come from your family’s own photos, dates, and gaps. The whole recording is kept. You can also print the questions.</div>
+      <div><b>Words.</b> The program that writes down speech mishears names, so a person confirms every fact. Typed letters read well. Old handwriting mostly fails.</div>
+      <div><b>Movies.</b> A tool can split a film into scenes and read the dates in its corner. It can also copy an old format into one that plays in every browser.</div>
+      <div><b>Repairs.</b> A repair is always a copy beside the original. Redrawn faces may not look like the person, and added color is a guess. The copy says so.</div>
+      <div><b>Extra tools.</b> Faces, speech, reading, film, and repair need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.</div>
+    </div>
   </section>
 
   <section class="split" id="ours">
     <h2>How we made ours</h2>
     <div>
-      <p class="lead">We made our own family’s archive first, mostly with free tools and a lot of questions, in this order.</p>
+      <p class="lead">We made our own family’s site first, mostly with free tools and a lot of questions, in this order.</p>
       <ol class="lines count">
       <li>We put copies of the photos, films, and recordings into one folder. The originals stayed as they were.</li>
       <li>We used <a class="link" href="https://ffmpeg.org">ffmpeg</a> to take still pictures out of the films.</li>
@@ -153,11 +159,12 @@
   <section class="split">
     <h2>What it cannot do yet</h2>
     <ul class="lines">
-      <li>We have tried it only with samples. No family has made its own archive with it yet.</li>
+      <li>We have tried it only with samples. No other family has made its own site with it yet.</li>
       <li>We have tried it with Claude on a Mac, but not with Codex or on Windows.</li>
       <li>It needs an AI app that can work on your computer. A normal chat page is not enough.</li>
       <li>The code for a phone or tablet is untested on a real one.</li>
       <li>Relatives in other houses cannot open it.</li>
+      <li>The site has no search box. Your AI can search it for you.</li>
     </ul>
   </section>
 </main>

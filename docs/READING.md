@@ -15,6 +15,8 @@ First look at `mementa.py status`: what may you look at, and what may you read? 
 
 **Typed letters and printed captions.** `python3 mementa.py tools get reading --by "Rosa"`, then `python3 mementa.py read all`. On a Mac it is Apple's own reader, elsewhere [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0). Print and typewriters work well. When it is not sure, it leaves the picture out.
 
+**PDF and Word files.** They go into `originals/letters` and open from their page. Mementa reads the words of a Word file (`.docx`) by itself. For a PDF, read it with a yes and write its words with the record `words`. An old `.doc` file has to be saved as `.docx` or PDF first.
+
 **A letter by hand.** The programs above mostly fail with old handwriting. [Transkribus](https://www.transkribus.org/) is made for it, but your pages go to its servers. An AI can try too: with a yes, read the scan and write the words with the record `words`. Write `[?]` for a word that you cannot read. Never fill it in. Read it to the person once.
 
 **A date in the corner of a film.** With the tools `film` and `reading`: `python3 mementa.py dates all`. It looks at stills through the film; a date counts only when two of them agree. Then it waits for a person, because the clocks of old cameras were often wrong: ask whether the season fits. A tape that was copied to a disc has the day of the copy in the file; Mementa does not use it.

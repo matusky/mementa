@@ -98,7 +98,7 @@ const paras = t => t.split(/\n\s*\n/).map(p => h('p', {}, p));
 const stories = l => h('div', { class: 'cards' }, l.map(s => { const x = s.items.map(i => items[i]).find(x => x.s); return h('a', { class: 'card', href: '#/story/' + s.id }, x && h('span', { class: 'pic' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('b', {}, s.title), h('span', { class: 'say' }, s.text.split(/(?<=[.?!])\s/)[0])); }));
 const web = (u, t) => /^https?:/.test(u || '') ? h('a', { class: 'link', href: u, rel: 'noreferrer' }, t) : t;
 const by = f => ['Source: ', f.item ? h('a', { class: 'link', href: '#/item/' + f.item }, f.source) : web(f.link, f.source), f.source === f.by ? '.' : '. Said by ' + f.by + '.'];
-const papersList = l => h('div', { class: 'lines' }, l.map(x => h('div', {}, h('a', { href: '#/item/' + x.id }, h('b', {}, name(x))), h('span', { class: 'from' }, [say(x.date), x.place].filter(Boolean).join(', ')))));
+const papersList = l => h('div', { class: 'lines' }, l.map(x => h('div', { class: x.s && 'seen' }, x.s && h('a', { class: 'small', href: '#/item/' + x.id, tabindex: -1, 'aria-hidden': 'true' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('a', { href: '#/item/' + x.id }, h('b', {}, name(x))), h('span', { class: 'from' }, [say(x.date), x.place].filter(Boolean).join(', ')))));
 
 let trail = [];      // the row somebody came along: the arrows go on in it
 addEventListener('click', e => { const a = e.target.closest && e.target.closest('.rows a[href^="#/item/"]'); if (a) trail = [...a.closest('.rows').querySelectorAll('a[href^="#/item/"]')].map(q => q.hash.slice(7)); });
@@ -108,7 +108,7 @@ const V = {
     const all = byBirth(Object.keys(P)), front = all.filter(id => looks(id).length).slice(0, 40), films = pictures.filter(x => x.kind === 'film' && x.s), rest = c => front.length % c ? c - front.length % c : c;
     const T = front.map((id, n) => changing(id, h('a', { class: 'face', href: '#/person/' + id }), n > 5)); let k = 0;
     if (!still && T.length) timers.push(setInterval(() => { if (document.hidden) return; T[(k += 3) % T.length].next(); if (k % T.length === 0) k++; }, 1300));
-    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['right', 'Is this right?']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
+    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['right', 'Is this right?']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
     return [h('h1', { class: T.length ? 'gone' : null }, F.title), can,
       T.length > 0 && h('div', { class: 'faces' }, T, h('a', { class: 'everyone', href: '#/people', style: `--c2:${rest(2)};--c3:${rest(3)};--c5:${rest(5)}` }, 'Everyone')),
       !T.length && all.length > 0 && part('', people(all)),
@@ -117,7 +117,7 @@ const V = {
   },
   pictures: () => [h('h1', {}, 'Through the years'), rows(pictures, true)],
   stories: () => [h('h1', {}, 'Stories'), stories(F.stories)],
-  letters: () => [h('h1', {}, 'Letters and sound'), papersList(papers)],
+  letters: () => [h('h1', {}, 'Documents and sound'), papersList(papers)],
   questions: () => [h('h1', {}, 'What we do not know yet'), h('ul', { class: 'ask' }, [...F.asked || [], ...F.open || []].map(q => h('li', {}, q)))],
   people() { const all = byBirth(Object.keys(P)), w = all.filter(id => best(id)), no = all.filter(id => !best(id)); return [h('h1', {}, 'Everyone'), part('', h('div', { class: 'kids' }, w.map(id => h('div', {}, face(id), h('b', {}, called(id, best(id))), h('small', {}, years(id)))))), no.length > 0 && part('No picture yet', people(no))]; },
   story(id) {
@@ -135,7 +135,7 @@ const V = {
     const cues = [...(x.words || []).map(([t, w]) => [t, h('p', {}, t != null && h('button', { onclick: () => jump(t) }, clock(t)), w)]), ...(x.marks || []).filter(q => q[2]).map(([t, , q]) => [t - .01, h('p', { class: 'asked' }, h('button', { onclick: () => jump(t) }, clock(t)), q)])].sort((a, b) => (a[0] || 0) - (b[0] || 0)).map(c => c[1]), whole = (e, r) => h('div', { class: 'whole', style: '--r:' + (r || 1.33) }, e);
     if (x.kind === 'film' && x.m) see = whole(m = h('video', { src: 'm/' + x.m, poster: x.s && 'm/' + x.s, controls: true, playsinline: true, preload: 'metadata' }), x.r);
     else if (x.kind === 'recording' && x.m) see = h('div', { class: 'sound' }, m = h('audio', { src: 'm/' + x.m, controls: true, preload: 'metadata' }));
-    else if (x.m && x.m.endsWith('.pdf')) see = h('p', {}, h('a', { class: 'link', href: 'm/' + x.m }, 'Open the paper (PDF)'));
+    else if (x.m && /\.(pdf|docx)$/.test(x.m)) see = h('p', {}, h('a', { class: 'link', href: 'm/' + x.m }, x.m.endsWith('.pdf') ? 'Open the document (PDF)' : 'Open the document (Word)'));
     else if (x.m || x.s) { const i = h('img', { src: 'm/' + (x.m || x.s), alt: name(x) }); see = whole([i, who.filter(w => w.box).map(w => h('a', { class: 'spot-face', href: '#/person/' + w.id, 'aria-label': P[w.id].name, style: ['left', 'top', 'width', 'height'].map((k, q) => `${k}:${w.box[q] * 100}%`).join(';') }, h('span', { class: 'tip' }, (w.sure === 'maybe' ? 'Maybe ' : '') + P[w.id].name)))], x.r); i.onload = () => { if (!x.r) see.style.setProperty('--r', i.naturalWidth / i.naturalHeight); see.style.maxWidth = i.naturalWidth * 1.6 + 'px'; }; }
     else if (x.cannot) see = h('p', { class: 'soft' }, 'This computer has no program that can show this file. It is safe in the archive.');
     const tales = F.stories.filter(s => s.items.includes(id)), stage = see && h('div', { class: 'stage' }, see, step(-1, 'back', '←', 'Before'), step(1, 'next', '→', 'Next'));
@@ -143,7 +143,7 @@ const V = {
     const voices = list.filter(q => (q.marks || []).some(k => k[1] === id)).map(q => { const k = q.marks.find(k => k[1] === id), a = q.m && h(q.kind === 'film' ? 'video' : 'audio', { src: 'm/' + q.m + (k[0] ? '#t=' + k[0] : ''), controls: true, preload: 'metadata', playsinline: true }), end = q.marks.map(k => k[0]).filter(t => t > k[0])[0] ?? 1e9; return h('div', { class: 'voice' }, h('b', {}, k[3]), h('span', { class: 'soft' }, ', ' + say(q.date)), a, (q.words || []).filter(w => w[0] == null || w[0] >= k[0] - 1 && w[0] < end).map(w => h('p', {}, w[1])), h('p', { class: 'from' }, h('a', { class: 'link', href: '#/item/' + q.id }, 'The whole recording'))); });
     const switcher = (of || copies.length > 0) && h('p', { class: 'which' }, h('a', { href: '#/item/' + (of || x).id, 'aria-current': of ? null : 'true' }, 'As it is'), (of ? list.filter(q => copyOf(q) === of) : copies).map((q, k, l) => h('a', { href: '#/item/' + q.id, 'aria-current': q.id === id ? 'true' : null }, 'Repaired copy' + (l.length > 1 ? ' ' + (k + 1) : ''))));
     const changed = x.made && h('p', { class: 'changed' }, h('b', {}, 'A copy that was changed. '), x.made.how, x.made.faces && ' A program drew the faces: they may not look like the person.', x.made.color && ' The colors are a guess.');
-    const able = LIVE && x.kind === 'photo' && !of && h('p', { class: 'able' }, h('a', { href: 'live/#tell/item/' + id }, 'Tell about this one'), h('a', { href: 'live/#repair/' + id }, 'Make a repaired copy'));
+    const able = LIVE && !of && h('p', { class: 'able' }, x.kind === 'photo' && h('a', { href: 'live/#tell/item/' + id }, 'Tell about this one'), h('a', { href: 'live/#where/' + id }, 'Say when and where'), x.kind === 'photo' && h('a', { href: 'live/#repair/' + id }, 'Make a repaired copy'));
     const parts = (x.scenes || []).length > 1 && h('div', { class: 'scenes' }, x.scenes.map(([t, s]) => h('button', { onclick: () => jump(t), 'aria-label': 'Go to ' + clock(t) }, h('img', { src: 'm/' + s, alt: '', loading: 'lazy' }), h('i', {}, clock(t)))));
     return [stage, parts, h('div', { class: 'about', style: stage ? null : 'position:relative' }, h('h1', {}, name(x)), h('p', { class: 'soft' }, [say(x.date), x.place].filter(Boolean).join(', ') || 'When and where: not known.'), switcher, changed, of && (of.who || []).length > 0 && people(of.who.filter(w => has(P, w.id))),
       ['in', 'wrote', 'speaks', 'named'].map(r => { const l = who.filter(w => w.role === r); return l.length > 0 && h('div', {}, role[r] && h('p', { class: 'soft', style: 'margin-bottom:6px' }, role[r]), people(l)); }),
@@ -166,7 +166,7 @@ const V = {
     return [h('div', { class: 'head' }, grow, h('div', {}, h('h1', {}, p.name), h('p', { class: 'soft', style: 'font-size:18px' }, [years(id), (p.also || []).length > 0 && 'also ' + p.also.join(', ')].filter(Boolean).join('; ')), near.length > 0 && h('dl', { class: 'kin' }, near.map(([t, l]) => [h('dt', {}, t), h('dd', {}, people(l))])), near.length > 0 && links(id))),
       tales.length > 0 && part('Stories', stories(tales)), pics.length > 0 && part('Through the years', rows(pics, true)),
       facts.length > 0 && part('What we know, and from whom', h('div', { class: 'lines' }, facts.map(row))),
-      other.length > 0 && part('Letters and sound', papersList(other)), near.length > 0 && part('', h('p', { style: 'font-weight:600' }, h('a', { class: 'more', href: '#/tree/' + id }, 'The tree round ' + p.name.split(' ')[0])))];
+      other.length > 0 && part('Documents and sound', papersList(other)), near.length > 0 && part('', h('p', { style: 'font-weight:600' }, h('a', { class: 'more', href: '#/tree/' + id }, 'The tree round ' + p.name.split(' ')[0])))];
   },
   tree(id) {
     // without a name: the person with the most people round them, two steps far
@@ -176,7 +176,7 @@ const V = {
   },
   places() {
     const my = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, all = Object.keys(F.places);
-    const pts = all.map(n => ({ n, id: 'p-' + all.indexOf(n), x: F.places[n][1], y: my(F.places[n][0]), l: list.filter(x => x.place === n) })).sort((a, b) => b.l.length - a.l.length);
+    const pts = [...all.map(n => ({ n, at: F.places[n], l: list.filter(x => x.place === n) })), ...unnamed()].map((p, k) => ({ ...p, id: 'p-' + k, x: p.at[1], y: my(p.at[0]) })).sort((a, b) => b.l.length - a.l.length);
     if (!pts.length) return [h('h1', {}, 'Places'), h('p', { class: 'soft' }, 'No place is on the map yet.')];
     const X = pts.map(p => p.x), Y = pts.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
     let s = Math.min(350, Math.max(6, (x1 - x0) * 1.35, (y1 - y0) * 2.6)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, d = null;      // s: degrees from left to right
@@ -188,9 +188,15 @@ const V = {
     svg.addEventListener('pointerdown', e => { d = [e.clientX, e.clientY]; svg.setPointerCapture(e.pointerId); }); svg.addEventListener('pointerup', () => { d = null; }); svg.addEventListener('pointercancel', () => { d = null; });
     svg.addEventListener('pointermove', e => { if (!d) return; const k = box.clientWidth / s; cx -= (e.clientX - d[0]) / k; cy -= (e.clientY - d[1]) / k; d = [e.clientX, e.clientY]; put(); });
     new ResizeObserver(put).observe(box);
-    return [h('h1', { class: 'gone' }, 'Places'), box, pts.map(p => h('section', { id: p.id }, h('h2', {}, p.n), p.l.length ? rows(p.l) : h('p', { class: 'soft' }, 'Known from the tree; no picture yet.')))];
+    return [h('h1', { class: 'gone' }, 'Places'), box, pts.map(p => h('section', { id: p.id }, h('h2', {}, p.n), p.camera && h('p', { class: 'soft', style: 'margin-bottom:14px' }, 'The camera kept this spot. Nobody has given it a name yet.'), p.l.length ? rows(p.l) : h('p', { class: 'soft' }, 'Known from the tree; no picture yet.')))];
   },
 };
+/** pictures whose camera kept the spot, while nobody has named the place: those close together are one point on the map */
+function unnamed() {
+  const g = {}, km = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111;
+  for (const x of list) if (x.at && !x.place && !copyOf(x)) (g[x.at.map(v => Math.round(v * 5)).join()] ||= []).push(x);
+  return Object.values(g).map(l => { const n = Object.keys(F.places).map(n => [km(l[0].at, F.places[n]), n]).sort((a, b) => a[0] - b[0])[0]; return { n: n && n[0] < 30 ? 'Near ' + n[1] : 'No name yet', at: l[0].at, l, camera: true }; });
+}
 function stepTo(d) { const m = /^#\/item\/(.+)/.exec(location.hash), n = m ? trail.indexOf(m[1]) : -1; if (n >= 0) location.replace('#/item/' + trail[(n + d + trail.length) % trail.length]); }
 // grandparents, parents, the person with partners, brothers and sisters, children, grandchildren
 function tree(id) {
@@ -208,8 +214,8 @@ function links(...ids) {
   const all = new Map(); for (const id of ids) for (const f of P[id].facts) if (['parent', 'child', 'partner'].includes(f.kind)) all.set(f.source + f.by, f);
   return all.size > 0 && h('p', { class: 'credit', style: 'margin-top:18px' }, 'Family links: ', [...all.values()].map((f, k) => [k > 0 && ' ', ...by(f).slice(1)]));
 }
-const there = l => l.filter(x => x[2]), NAV = there([['pictures', 'Years', pictures.length], ['tree', 'Tree', Object.keys(P).length], ['stories', 'Stories', F.stories.length], ['places', 'Places', Object.keys(F.places).length]]);
-const MORE = there([['people', 'Everyone', Object.keys(P).length], ['letters', 'Letters and sound', papers.length], ['questions', 'What we do not know yet', (F.asked || []).length + (F.open || []).length]]);
+const there = l => l.filter(x => x[2]), NAV = there([['pictures', 'Years', pictures.length], ['tree', 'Tree', Object.keys(P).length], ['stories', 'Stories', F.stories.length], ['places', 'Places', Object.keys(F.places).length + unnamed().length]]);
+const MORE = there([['people', 'Everyone', Object.keys(P).length], ['letters', 'Documents and sound', papers.length], ['questions', 'What we do not know yet', (F.asked || []).length + (F.open || []).length]]);
 const where = {};
 let now = null;
 function go() {

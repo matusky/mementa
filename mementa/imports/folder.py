@@ -1,11 +1,12 @@
 """originals/photos, films, letters, recordings -> one item for each file. The files stay as they are.
 
 A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
-import hashlib, json, os, re, shutil, subprocess
+import hashlib, json, os, re, shutil, subprocess, zipfile, zlib
+import xml.etree.ElementTree as xml
 from .. import picture, tools
 
 KINDS = {'photo': '.jpg .jpeg .png .webp .gif .heic .heif .tif .tiff .avif', 'film': '.mp4 .mov .m4v .webm .avi .mkv .mpg .mpeg .3gp .mts',
-         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac .weba', 'letter': '.txt .md .pdf'}
+         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac .weba', 'letter': '.txt .md .pdf .docx'}
 KINDS = {e: k for k, v in KINDS.items() for e in v.split()}
 WORDS = ('.vtt', '.srt')
 NAMED = re.compile(r'(?<!\d)(19[0-9]{2}|20[0-4]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)')
@@ -97,6 +98,23 @@ def text_of(path):
         return b.decode('cp1252', 'replace')
 
 
+def word_file(path):
+    """the paragraphs of a Word document (.docx). One that is damaged has none; the file itself stays as it is."""
+    w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    try:
+        with zipfile.ZipFile(path) as z:
+            if z.getinfo('word/document.xml').file_size > 50_000_000:
+                return []
+            b = z.read('word/document.xml')
+        if b'<!DOCTYPE' in b or b'<!ENTITY' in b:      # Word writes neither: they could make a small file swell without end
+            return []
+        tree = xml.fromstring(b)
+    except (zipfile.BadZipFile, KeyError, xml.ParseError, OSError, RuntimeError, NotImplementedError, zlib.error):
+        return []
+    out = (' '.join(''.join((e.text or '') if e.tag == w + 't' else ' ' if e.tag in (w + 'tab', w + 'br') else '' for e in p.iter()).split()) for p in tree.iter(w + 'p'))
+    return [x for x in out if x]
+
+
 def words(ch, item, passages, by):
     if not ch.db.execute('SELECT 1 FROM passage WHERE item_id=?', (item,)).fetchone():
         for n, (t, s) in enumerate(passages):
@@ -155,6 +173,8 @@ def run(store, originals, say=print):
             base = os.path.splitext(full)[0]
             if kind == 'letter' and ext in ('.txt', '.md'):
                 words(ch, i, [(None, ' '.join(x.split())) for x in re.split(r'\n\s*\n', text_of(full).replace('\r\n', '\n')) if x.strip()], 'the file')
+            if ext == '.docx':
+                words(ch, i, [(None, x) for x in word_file(full)], 'the file')
             for e in WORDS:
                 if kind in ('film', 'recording') and os.path.exists(base + e):
                     words(ch, i, cues(text_of(base + e)), 'the file')

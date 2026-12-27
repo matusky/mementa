@@ -77,7 +77,7 @@ def reader(paths, dates=False):
 def read(store, what, say=print):
     """typed letters and printed captions -> words"""
     tools.need('reading')
-    rows = [r for r in wanted(store, what, ('letter', 'photo')) if not r['path'].lower().endswith(('.txt', '.md', '.pdf'))]
+    rows = [r for r in wanted(store, what, ('letter', 'photo')) if not r['path'].lower().endswith(('.txt', '.md', '.pdf', '.docx'))]
     n = weak = 0
     for k in range(0, len(rows), 40):
         there = {f"{store.folder}/originals/{r['path']}": r for r in rows[k:k + 40]}

@@ -1,6 +1,6 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
-import base64, contextlib, json, os, re, secrets, threading, time, traceback, urllib.parse
+import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
 from . import bring, door, faces, interview, propose, repair, serve, site, tools, words, write
 from .imports import folder
 from .store import Stop, Store, read
@@ -100,6 +100,36 @@ class Work:
         self.dirty.set()
         return dict(new=n)
 
+    # ---- when and where: a person writes the day of a picture, and presses the map ----
+    def spot(self, o):
+        x = self.data.get('items', {}).get(str(o.get('item')))
+        return dict(x=self.item(o['item']) if x else None, at=x and x.get('at'), places=self.data.get('places', {}))
+
+    def where(self, o):
+        by, i, date, name = short(o.get('by')), str(o.get('item')), short(o.get('date')), short(o.get('place'))
+        if not by:
+            raise Stop('Say who you are first.')
+        with self.store() as s:
+            if not s.one("SELECT 1 FROM item WHERE id=? AND sees<>'held'", i):
+                raise Stop('This is not here.')
+            old = next((r['name'] for r in s.all('SELECT name FROM place') if r['name'].lower() == name.lower()), None)
+            name, r = old or name, []
+            if o.get('at') is not None:
+                lat, lon = (float(v) for v in o['at'])
+                if not name:
+                    raise Stop('Give the place a name first.')
+                if not (math.isfinite(lat) and math.isfinite(lon) and abs(lat) <= 85 and abs(lon) <= 180):
+                    raise Stop('This spot is not on the map.')
+                r.append(dict(do='place', name=name, lat=round(lat, 4), lon=round(lon, 4)))
+            new = {k: v for k, v in (('date', date), ('place', name)) if v}
+            if new:
+                r.append(dict(do='item', item=i, **new))
+            if not r:
+                raise Stop('Write when or where first.')
+            write.run(s, dict(said_by=by, records=r))
+        self.dirty.set()
+        return {}
+
     # ---- recording: every few seconds a piece comes, so that nothing is lost when a battery ends ----
     def rec_begin(self, o):
         mime = short(o.get('mime')).split(';')[0].lower()
@@ -188,7 +218,7 @@ class Work:
             if f.endswith('.json'):
                 try:
                     if self.finish(f[:-5]):
-                        self.say('A recording that was cut off is kept: see "Letters and sound".')
+                        self.say('A recording that was cut off is kept: see "Documents and sound".')
                         self.dirty.set()
                 except (Stop, OSError, KeyError):
                     traceback.print_exc()
@@ -318,7 +348,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:
@@ -343,7 +373,7 @@ class Asks:
                 with work.lock:
                     s = Store(work.a + '/archive.sqlite')
                 try:
-                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''))
+                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1')
                 finally:
                     s.db.close()
                 return self.words_out(200, dict(path=path, twice=twice))
