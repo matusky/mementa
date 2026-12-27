@@ -15,6 +15,7 @@ KIND = 'webp' if shutil.which('magick') else 'jpg'
 MONTHS = 'January February March April May June July August September October November December'.split()
 HEADERS = '''/*
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
 /start
