@@ -189,6 +189,49 @@ class Family(unittest.TestCase):
         with open(self.a + '/originals/photos/prints/1874 08396.jpg', 'r+b') as f: f.seek(900); f.write(b'x')
         self.assertTrue(any('was changed' in b for b in check.archive(self.a, True)))
 
+    def host(self, *more, to='/web'): return run('-a', self.a, 'host', self.t + to, *more)
+
+    def test_the_copy_for_a_web_host_holds_real_files(self):
+        i = self.phone(); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said); self.assertIn('Lock the place first', said); w = pathlib.Path(self.t, 'web')
+        self.assertFalse([f for f in w.rglob('*') if f.is_symlink()]); self.assertEqual((w / 'm' / (i + '.jpg')).read_bytes(), pathlib.Path(self.a, 'originals/photos/IMG_0412.jpg').read_bytes())
+        d = json.loads((w / 'data.js').read_text('utf-8')[len('window.FAMILY='):].rstrip().rstrip(';')); self.assertRegex(d['host'], r'^\d{4}-\d\d-\d\d$'); self.assertFalse(d['public'])
+        for x in d['items'].values():
+            for k in ('m', 's', 'l'):
+                if k in x: self.assertTrue((w / 'm' / x[k]).is_file(), x[k])
+        for f in ('index.html', 'site.js', 'icon.svg', 'icon-32.png', 'icon-180.png', '_headers'): self.assertTrue((w / f).is_file(), f)
+        self.assertEqual(self.s.one("SELECT said_by FROM setting WHERE id='web copy'")[0], 'Ines')
+        with contextlib.redirect_stdout(io.StringIO()): command.build(self.s, self.a)
+        self.assertNotIn('"host"', pathlib.Path(self.a, 'site/data.js').read_text('utf-8')[-400:])
+
+    def test_the_copy_for_a_web_host_needs_a_name(self):
+        with self.assertRaises(Stop): self.host()
+        self.assertFalse(os.path.exists(self.t + '/web'))
+
+    def test_what_is_held_is_not_in_the_copy_for_a_web_host(self):
+        i = self.item('1901-01 00481.jpg'); write.run(self.s, {'said_by': 'Pia', 'records': [{'do': 'hold', 'id': i}]}); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said)
+        self.assertNotIn(i, pathlib.Path(self.t, 'web/data.js').read_text('utf-8')); self.assertFalse([n for n in os.listdir(self.t + '/web/m') if i in n])
+
+    def test_the_copy_for_a_web_host_can_be_renewed(self):
+        self.host('--by', 'Ines'); pathlib.Path(self.t, 'web/old.txt').write_text('x'); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said); self.assertFalse(os.path.exists(self.t + '/web/old.txt'))
+
+    def test_the_copy_for_a_web_host_takes_no_other_folder(self):
+        self.copy(); os.makedirs(self.t + '/mine'); pathlib.Path(self.t, 'mine/a.txt').write_text('x'); before = pathlib.Path(self.t, 'out/data.js').read_bytes()
+        for to in ('/out', '/mine', '/archive', '/archive/web', '/archive/site', ''):      # a copy for strangers, somebody's folder, the archive, and the folder around it
+            with self.assertRaises(Stop, msg=to): self.host('--by', 'Ines', to=to)
+        self.assertEqual(pathlib.Path(self.t, 'out/data.js').read_bytes(), before); self.assertEqual(pathlib.Path(self.t, 'mine/a.txt').read_text(), 'x'); self.assertTrue(os.path.exists(self.a + '/archive.sqlite'))
+
+    def test_a_pointer_in_the_copy_for_a_web_host_is_found(self):
+        self.host('--by', 'Ines'); os.symlink(self.a + '/archive.sqlite', self.t + '/web/m/x.jpg'); self.assertTrue(any('only a pointer' in b for b in check.pages(self.a, self.t + '/web')))
+
+    def test_large_files_are_named(self):
+        with open(self.a + '/originals/recordings/long talk.mp3', 'wb') as f: f.write(b'ID3'); f.truncate(26 * 1024 * 1024 + 1)
+        with contextlib.redirect_stdout(io.StringIO()): command.add(self.s, self.a)
+        _, said = self.host('--by', 'Ines'); self.assertIn('1 is larger than 25 MiB', said); self.assertIn('long talk.mp3', said)
+
+    def test_the_mark_is_the_same_everywhere(self):
+        d = re.search(r' d="(M16[^"]+)"', (ROOT / 'mementa/web/icon.svg').read_text())[1]
+        for f in ('mementa/web/site.js', 'mementa/live-pages/live.html') + (('page/index.html', 'page/where.html') if (ROOT / 'page').exists() else ()): self.assertIn(d, (ROOT / f).read_text('utf-8'), f)
+
     def test_the_server(self):
         with contextlib.redirect_stdout(io.StringIO()): command.build(self.s, self.a)
         s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.handler(self.a + '/site', self.a)); threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown)

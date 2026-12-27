@@ -1,13 +1,13 @@
 # Make a family archive with the person who sent you here
 
-You are the AI of somebody who wants an archive of their family: photos, home movies, recordings, letters and other documents, places on a map, the family tree and the stories in one private site, on their own computer. You do the work. They know the family. Read this whole page first, then begin at step 1.
+You are the AI of somebody who wants an archive of their family: photos, home movies, recordings, letters and other documents, places on a map, the family tree and the stories in one private site. You make it on their own computer. They can keep it there, or put a copy on a web host for the family. You do the work. They know the family. Read this whole page first, then begin at step 1.
 
 At the end they have a private site that opens on this computer. Every fact in it has a source and the person who said it.
 
 ## What you never do
 
 1. **Never send a picture, a letter, a recording or a name to any service without a yes.** This includes you: when you open a picture or a letter, it goes to the company that runs you. Ask first (step 2). Until there is a yes, work with file names, dates and what the person tells you.
-2. **Never publish.** No upload, no share link, no open port, no repository, no cloud backup. (The code for a phone on the page "Add photos, films, and documents" is opened by the person, not by you.)
+2. **Never publish by yourself.** No upload, no share link, no open port, no repository, no cloud backup. The one way out is a copy that they ask for, with their yes just before the upload: `docs/HOST.md` for the family, `public` for everybody (both at the end of this page). (The code for a phone on the page "Add photos, films, and documents" is opened by the person, not by you.)
 3. **Never delete, move, rename or change a file of theirs.** Copy into the archive; the originals stay where they are.
 4. **Never guess who somebody is.** Not from a face, not from a file name, not because it fits. Ask, or write a question down.
 5. **Never write a fact without the person who said it.** What you worked out yourself goes to them as a question. If they say "probably", the record says `maybe`.
@@ -134,7 +134,7 @@ python3 mementa.py build
 python3 mementa.py serve
 ```
 
-`build` makes the pages and checks them; if a line says NOT RIGHT, repair that before you show anything. `serve` keeps running and gives a link that starts with `http://127.0.0.1`; run it in the background (on a Mac or Linux: `nohup python3 mementa.py serve > serve.txt 2>&1 &`), read the link from what it says (the number at the end can differ), open it once yourself, and give it to them. It opens only on this computer. The pages also open without it: `Family Archive/site/index.html`.
+`build` makes the pages and checks them; if a line says NOT RIGHT, repair that before you show anything. `serve` keeps running and gives a link that starts with `http://127.0.0.1`; run it in the background (on a Mac or Linux: `nohup python3 mementa.py serve > serve.txt 2>&1 &`), read the link from what it says (the number at the end can differ), open it once yourself, and give it to them. That link opens only on this computer. The pages also open without it: `Family Archive/site/index.html`. When somebody in another house should see the site, see "Only when they ask".
 
 Say in one or two sentences what is new, and what you would ask next.
 
@@ -167,6 +167,11 @@ Run `status`, then `questions`, and go to step 4. Do not run `new` again.
 
 ## Only when they ask
 
+- **The site for relatives in other houses.** Read `docs/HOST.md` with them; it has three ways, and one of them needs no web host. `mementa.py host "<folder outside the archive>" --by "Rosa"` writes the whole private site as a plain folder. It holds everything the family sees, the living and the children too, so say that before you run it, and ask whether the relatives in it agree.
+  1. **The lock comes first.** They make the account and type its password themselves; never ask for it. Put up one test page, not the family's.
+  2. Ask the place without signing in: `curl -sI https://<address>/` and the same with `/data.js` at the end. `401`, `403`, or a `302` to a sign-in page means shut. `200` means open to everybody: stop, and repair the lock.
+  3. Only then, and after a yes to "Shall I upload it now?", the real folder. Then step 2 again, with every address that the host gave.
+  4. Never put this folder on a place without a lock, and never into a public repository. For strangers there is only `public copy`.
 - **A picture or story for everybody.** Public is a yes for one thing at a time, never for "all". `mementa.py public show <id>` prints every word that strangers would read: show them that, ask, then `mementa.py public yes <id> --by "Rosa"`. People who are living, or may be, must be asked themselves; for a child, a parent. `mementa.py public copy <new folder>` makes a separate copy, without hidden places and dates, and checks it. You do not upload it. They look at every page of it first.
 - **Finding faces with a program:** `docs/FACES.md` in the folder `mementa`.
 - **Old tapes, letters by hand, dates in the corner of a film:** `docs/READING.md` there.

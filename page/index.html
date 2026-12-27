@@ -2,19 +2,32 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="One private family site on your own computer: photos, home movies, recordings, documents, places, the family tree, and stories. Your own AI builds it with you. Free and open source.">
+<meta name="description" content="One private family site for photos, home movies, recordings, documents, places, the family tree, and stories. Build it on your own computer with your own AI app, and host it anywhere. Free and open source.">
 <meta name="referrer" content="no-referrer">
-<title>Mementa: a private family site on your own computer</title>
-<link rel="icon" href="data:,">
+<title>Mementa: a private family site you can host anywhere</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mementa">
+<meta property="og:title" content="A private family site you can host anywhere">
+<meta property="og:description" content="Photos, home movies, letters, stories, and the family tree in one place. Free and open source.">
+<meta property="og:url" content="{ADDRESS}/">
+<meta property="og:image" content="{ADDRESS}/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A coat button, the name Mementa, and the words: A private family site you can host anywhere">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-32.png" sizes="32x32">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="page.css">
 <header>
-  <a class="home" href="index.html">Mementa</a>
+  <a class="home" href="index.html"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M16 1a15 15 0 1 0 0 30a15 15 0 1 0 0-30zM12 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM12 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6z"/></svg>Mementa</a>
   <nav><a href="#start">Start</a><a href="demo/index.html">Sample</a><a href="{CODE}">Code</a></nav>
 </header>
 <main>
   <section class="first">
-    <h1>A private family site on your own computer</h1>
-    <p class="what">Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. The site stays on your computer, and your own AI app builds it with you.</p>
+    <h1>A private family site you can host anywhere</h1>
+    <p class="what">Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. It is free and <a class="link" href="{CODE}">open source</a>.</p>
+    <p class="what">You build the site on your own computer with your own AI app. Then you can keep it at home, or put it on <a class="link" href="host.html">any web host</a> for the whole family.</p>
   </section>
 
   <div class="does">
@@ -24,7 +37,7 @@
   <section class="start" id="start">
     <div>
       <h2>Start with one line</h2>
-      <p class="soft">Mementa is free. It is for Claude Code, Codex, and other AI apps that can work on your computer. <a class="link" href="start.txt">Read what your AI will read</a>.</p>
+      <p class="soft">It is for Claude Code, Codex, and other AI apps that can work on your computer. <a class="link" href="start.txt">Read what your AI will read</a>.</p>
     </div>
     <div>
       <p id="label">Paste this line into the AI app on your computer.</p>
@@ -67,6 +80,7 @@
       <li>Start with one box or album, about 20 to 100 pictures. Your AI works on copies, and the originals are never moved, changed, or deleted.</li>
       <li>Answer its questions, at most three at a time. “I don’t know” is an answer.</li>
       <li>Open the link to your site. Then add more whenever you like: films, documents, recordings, places, or a GEDCOM file from a family tree program.</li>
+      <li>Keep the site at home, or put a copy on a web host with a lock, so that relatives in other houses can open it. <a class="link" href="host.html">Where your site can live</a>.</li>
     </ol>
   </section>
 
@@ -163,13 +177,14 @@
       <li>We have tried it with Claude on a Mac, but not with Codex or on Windows.</li>
       <li>It needs an AI app that can work on your computer. A normal chat page is not enough.</li>
       <li>The code for a phone or tablet is untested on a real one.</li>
-      <li>Relatives in other houses cannot open it.</li>
+      <li>The copy on a web host is only for looking. New photos, names, and interviews are added on your own computer, and then you upload the copy again.</li>
+      <li>We have not yet put a family’s site on a web host behind a lock. The steps come from the hosts’ own guides.</li>
       <li>The site has no search box. Your AI can search it for you.</li>
     </ul>
   </section>
 </main>
 <footer>
-  <p>Mementa is free under the <a class="link" href="LICENSE.txt">MIT license</a>. Your files stay in a folder on your computer. <a class="link" href="where.html">Where your things go</a>.</p>
+  <p>Mementa is free under the <a class="link" href="LICENSE.txt">MIT license</a>. Your files stay in your own folder, and you choose where the site lives. <a class="link" href="where.html">Where your things go</a>.</p>
 </footer>
 <script src="page.js"></script>
 </html>

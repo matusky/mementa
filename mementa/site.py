@@ -1,5 +1,5 @@
 """The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
-import concurrent.futures, json, os, shutil
+import concurrent.futures, json, os, shutil, time
 from . import picture, public
 from .store import Stop
 
@@ -69,7 +69,7 @@ def collect(db, who):
 
 def media(job):
     """the files of one item. -> (id, what the page needs to know, its faces: {person: how many points wide the cut is}) """
-    i, path, kind, originals, cache, out, pub, boxes, scenes = job
+    i, path, kind, originals, cache, out, pub, real, boxes, scenes = job
     src, ext = os.path.join(originals, path), os.path.splitext(path)[1].lower()
     put = f'{out}/m/{i}'
     said, faces = {}, {}
@@ -79,7 +79,10 @@ def media(job):
         return f if os.path.exists(f) or make(f) else None
 
     def give(f, to):
-        """a clean copy for strangers; for the family a pointer to the file, so that it is not there twice"""
+        """a clean copy for strangers; the file itself for a web host; at home only a pointer to it, so that it is not there twice"""
+        if real:
+            shutil.copyfile(f, to)
+            return True
         if not pub:
             try:
                 os.symlink(os.path.relpath(os.path.realpath(f), os.path.realpath(os.path.dirname(to))), to)
@@ -140,8 +143,11 @@ def media(job):
     return i, said, faces
 
 
-def build(db, folder, out, who='family', say=print, sample=False):
+def build(db, folder, out, who='family', say=print, sample=False, host=False):
+    """host: the pages of the family with real files in place of pointers, for a web host"""
     data, paths = collect(db, who)
+    if host:
+        data['host'] = time.strftime('%Y-%m-%d')
     if sample:
         data['sample'] = True
     originals, cache = folder + '/originals', folder + '/cache'
@@ -153,7 +159,7 @@ def build(db, folder, out, who='family', say=print, sample=False):
         raise Stop(f'{out} is there already and was not made by Mementa. Choose another folder.')
     shutil.copytree(WEB, new)
     os.makedirs(new + '/m')
-    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')], [m[0] for m in data['items'][i].get('marks', []) if not m[1] and not m[2]]) for i, p in paths.items()]
+    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', host, [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')], [m[0] for m in data['items'][i].get('marks', []) if not m[1] and not m[2]]) for i, p in paths.items()]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for n, (i, said, faces) in enumerate(pool.map(media, jobs), 1):
             data['items'][i].update(said)
@@ -169,7 +175,11 @@ def build(db, folder, out, who='family', say=print, sample=False):
             raise Stop(f'{len(dead)} files cannot be cleaned of their hidden place and date on this computer: {", ".join(paths[i] for i in dead[:5])}. Films need ffmpeg; HEIC, WebP and TIFF need ImageMagick; a PDF cannot go out, its words can. No public copy was made.')
     with open(new + '/data.js', 'w', encoding='utf-8') as f:
         f.write('window.FAMILY=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('\u2028', ' ').replace('\u2029', ' ') + ';\n')
-    open(new + '/.made-by-mementa', 'w').close()
+    if host:
+        with open(new + '/_headers', 'w', encoding='utf-8') as f:      # some hosts read this file; the others let it lie
+            f.write('/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n')
+    with open(new + '/.made-by-mementa', 'w', encoding='utf-8') as f:
+        f.write('host' if host else who)
     if os.path.exists(out):
         shutil.rmtree(out)      # made by Mementa; no original lies in it, only pointers
     os.rename(new, out)

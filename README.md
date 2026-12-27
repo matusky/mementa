@@ -1,6 +1,10 @@
+<img src="mementa/web/icon.svg" alt="" width="56" height="56">
+
 # Mementa
 
-Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. The site stays on your computer, and your own AI app builds it with you.
+Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. It is free and open source.
+
+You build the site on your own computer with your own AI app. Then you can keep it at home, or put it on any web host for the whole family: [Where your site can live](docs/HOST.md).
 
 ![The first page of the sample archive: faces of the Wright family from edge to edge](docs/sample.jpg)
 
@@ -53,7 +57,7 @@ Start while the people who remember can still tell you. They can say who is in a
 
 - **It says who said so.** Each fact has its source and the person who told it. When your aunts disagree, both are right until you decide.
 - **It does not guess.** A face without a name is a question, not a name.
-- **Files and pages stay on your computer.** No account, no upload, no tracking. The company of your AI gets what you tell it and what it opens; it is told to ask you first. [Where your things go](https://mementa.ai/where.html).
+- **You choose where it lives.** Files and pages stay on your computer until you put a copy somewhere else. Mementa has no account and no tracking, and it uploads nothing. The company of your AI gets what you tell it and what it opens; it is told to ask you first. [Where your things go](https://mementa.ai/where.html).
 - **Nothing is public by itself.** One picture, one yes. A second program checks that nothing else got into a copy for others.
 - **Nothing gets lost.** Your files are never changed, and every step can be taken back.
 
@@ -68,7 +72,7 @@ Start while the people who remember can still tell you. They can say who is in a
 - **Repairs.** A repair is always a copy beside the original. Redrawn faces may not look like the person, and added color is a guess. The copy says so.
 - **Extra tools.** Faces, speech, reading, film, and repair need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.
 
-The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Free places and programs](docs/FREE.md).
+The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Where your site can live](docs/HOST.md), [Free places and programs](docs/FREE.md).
 
 ## What it cannot do yet
 
@@ -76,7 +80,8 @@ The bigger tools, with size and license: `python3 mementa.py tools`. More: [Face
 - We have tried it with Claude on a Mac, but not with Codex or on Windows.
 - It needs an AI app that can work on your computer. A normal chat page is not enough.
 - The code for a phone or tablet is untested on a real one.
-- Relatives in other houses cannot open it.
+- The copy on a web host is only for looking. New photos, names, and interviews are added on your own computer, and then you upload the copy again.
+- We have not yet put a family’s site on a web host behind a lock. The steps come from the hosts’ own guides.
 - The site has no search box. Your AI can search it for you.
 
 ## Help to make it better

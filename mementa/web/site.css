@@ -175,3 +175,5 @@ footer{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 var(--edge);padding:28
 footer a:hover{text-decoration:underline;text-underline-offset:4px}
 footer p{flex:1 1 100%;font-size:14px;color:var(--soft);max-width:80ch}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+footer .made{display:flex;align-items:center;gap:7px;color:var(--soft);font-size:14px}
+.made svg{width:15px;height:15px;fill:currentColor}

@@ -26,6 +26,8 @@
   mementa.py backup <folder>               a copy of the archive file (not of the pictures)
   mementa.py public show|yes|no <id> --by Rosa       one thing at a time. Nothing is public before a yes
   mementa.py public copy <new folder>      a copy for strangers, checked. It is not sent anywhere
+  mementa.py host <folder> --by Rosa       the whole private site as a plain folder for a web host, with real files. Lock the
+                                           place first: docs/HOST.md. It is not sent anywhere. Run it again to renew the folder
 
 The archive is the folder "Family Archive" in your home folder; -a <folder> says another one.
 Python 3.9 or later. Nothing to install: everything above works without the tools, except the lines that need one."""
@@ -110,6 +112,35 @@ def report(bad):
     return bool(bad)
 
 
+def host(s, a, folder, by):
+    """everything the family sees, in one folder that any web host takes. Whoever can open it there sees all of it."""
+    if not by:
+        raise Stop('Say who asked for it: --by "Name". First read docs/HOST.md: this copy holds everything the family sees, so it needs a lock.')
+    out, home = os.path.realpath(os.path.expanduser(folder)), os.path.realpath(a)
+    if (out + os.sep).startswith(home + os.sep) or (home + os.sep).startswith(out.rstrip(os.sep) + os.sep):
+        raise Stop('Name a folder outside the archive.')
+    mark = out + '/.made-by-mementa'
+    if os.path.lexists(out) and not (os.path.isfile(mark) and open(mark, encoding='utf-8').read() == 'host'):
+        raise Stop(f'{out} is there already and is not such a copy. Name a new folder.')      # a copy for strangers must never turn into this one
+    d = site.build(s.db, a, out, host=True)
+    if report(check.archive(a) + check.pages(a, out)):
+        import shutil
+        shutil.rmtree(out)      # made a moment ago by this command
+        print('The copy was thrown away.')
+        return True
+    with s.change(f'{by} asked for a copy for a web host') as ch:
+        now = dict(value=time.strftime('%Y-%m-%d %H:%M:%S'), said_by=by)
+        ch.set('setting', 'web copy', **now) if ch.row('setting', 'web copy') else ch.add('setting', id='web copy', **now)
+    size = sorted((os.path.getsize(os.path.join(p, f)), f) for p, _, names in os.walk(out) for f in names)
+    mb = lambda n: f'{n / 1e6:.1f} MB' if n < 1e9 else f'{n / 1e9:.1f} GB'
+    print(f"{len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories in {out}")
+    print(f'{len(size)} files, {mb(sum(n for n, _ in size))} in all. The largest is {mb(size[-1][0])}.')
+    big = [f.split('-')[0].split('.')[0] for n, f in size if n > 25 * 1024 * 1024]
+    if big:
+        print(f"{len(big)} {'is' if len(big) == 1 else 'are'} larger than 25 MiB, which some hosts refuse (docs/HOST.md): {', '.join(d['items'][i].get('title') or s.one('SELECT path FROM item WHERE id=?', i)[0] for i in big[:5] if i in d['items'])}{' and more' if len(big) > 5 else ''}")
+    print('It holds everything the family sees: names, the living too, exact places, and what the cameras wrote into the files.\nNothing was sent. Lock the place first, then upload, then try the lock: docs/HOST.md')
+
+
 def load(path):
     try:
         with (sys.stdin if path == '-' else open(path, encoding='utf-8-sig')) as f:
@@ -171,6 +202,7 @@ def main():
     cmd('undo', (('number',), dict(type=int)))
     cmd('backup', (('folder',), {}))
     cmd('public', (('what',), dict(choices=('show', 'yes', 'no', 'copy'))), (('id',), {}), by)
+    cmd('host', (('folder',), {}), by)
     o = p.parse_args()
     a = os.path.abspath(os.path.expanduser(o.archive))
     if o.do == 'demo':
@@ -258,6 +290,8 @@ def main():
         s.db.backup(b)
         b.close()
         print(f'{f}\nIt holds every name and story in plain form. The pictures are not in it: copy the folder originals too.')
+    elif o.do == 'host':
+        return host(s, a, o.folder, o.by)
     elif o.do == 'public':
         if o.what == 'show':
             print('\n'.join(public.show(s, o.id)))

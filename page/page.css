@@ -14,7 +14,8 @@ p{text-wrap:pretty}
 .soft{color:var(--soft)}
 .link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 var(--edge);background:#fff}
-.home{font-weight:700;font-size:19px;letter-spacing:-.02em}
+.home{display:flex;align-items:center;gap:.36em;font-weight:700;font-size:19px;letter-spacing:-.02em}
+.mark{width:1.02em;height:1.02em;fill:currentColor}
 nav{display:flex;gap:20px;font-size:15px}
 nav a{padding:10px 0;color:var(--soft)}
 header a:hover{color:var(--ink)}
@@ -24,6 +25,7 @@ h2{font-weight:600;font-size:clamp(27px,3.2vw,46px);line-height:1.06;letter-spac
 section{margin-bottom:72px}
 .first{margin:14px 0 26px}
 .what{margin-top:18px;font-size:clamp(18px,1.6vw,23px);line-height:1.42;max-width:60ch}
+.what+.what{margin-top:.7em}
 /* what it does: a list with small pictures on a phone, five in a row on a wide screen */
 .does{display:grid;gap:12px;margin-bottom:44px}
 .do{display:grid;grid-template-columns:92px 1fr;column-gap:14px;align-content:center;align-items:center}
@@ -79,6 +81,7 @@ h3{font-weight:600;font-size:21px;letter-spacing:-.015em;margin-bottom:8px}
 .free .link{color:var(--ink);font-weight:600}
 footer{padding:20px var(--edge) 48px;color:var(--soft);font-size:15px}
 .plain{max-width:calc(68ch + 2*var(--edge));padding-top:14px;font-size:18px}.plain h1{margin-bottom:36px}
+.guide h2{font-size:clamp(23px,2vw,28px);margin:44px 0 12px}.guide p+p,.guide p+ol,.guide p+ul,.guide ol+p,.guide ul+p{margin-top:.8em}.guide li{padding-left:28px;position:relative;margin-top:8px}.guide ol{counter-reset:n}.guide ol li{counter-increment:n}.guide ol li::before{content:counter(n);position:absolute;left:0;color:var(--soft)}.guide ul li::before{content:"–";position:absolute;left:0;color:var(--soft)}.guide b{font-weight:600}.guide code{font:.88em/1.4 ui-monospace,Menlo,monospace;background:var(--pale);padding:1px 5px;overflow-wrap:anywhere}
 @media(min-width:700px){
   header{height:72px}.home{font-size:24px}nav{gap:32px;font-size:17px}
   .faces{grid-template-columns:repeat(3,1fr)}.everyone{grid-column:span var(--c3);padding:18px}

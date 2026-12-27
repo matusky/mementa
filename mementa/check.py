@@ -65,6 +65,9 @@ def pages(folder, site):
         for (i,) in db.execute(f'SELECT id FROM {t} WHERE {shut}'):
             if i in data or any(i in n for n in os.listdir(site + '/m')):
                 bad.append(f'{t} {i} is on the pages, but it is not open')
+    if D.get('host'):
+        for d, _, names in os.walk(site):
+            bad += [f'{n} is only a pointer: a web host would not get the file' for n in names if os.path.islink(os.path.join(d, n))]
     if pub:
         # the names of everybody without a yes, also inside the words of an open story or letter
         open_ = ' '.join(r[0] for r in db.execute("SELECT name FROM person WHERE sees='public'")).lower().split()

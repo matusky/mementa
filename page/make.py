@@ -87,6 +87,25 @@ def parts(family):
                 PICTURES=str(sum(x['kind'] == 'photo' for x in items.values())), QUESTION=e(next(q for q in family['asked'] if 'daughter' in q)))
 
 
+def guide(text):
+    """one of the guides in docs/ as a part of a web page. It knows what they use: headings, lists, bold, code and links, one line each."""
+    def words(t):
+        t = re.sub(r'`([^`]+)`', r'<code>\1</code>', html.escape(t, quote=False))
+        return re.sub(r'\[([^]]+)\]\((https?:[^)"]+)\)', r'<a class="link" href="\2">\1</a>', re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t))
+    out = []
+    for block in re.split(r'\n\s*\n', text.strip()):
+        lines = block.split('\n')
+        many = next((tag for tag, mark in (('ul', r'- '), ('ol', r'\d+\. ')) if all(re.match(mark, l) for l in lines)), None)
+        if many:
+            out.append(f'<{many}>' + ''.join('<li>' + words(re.sub(r'^(- |\d+\. )', '', l)) + '</li>' for l in lines) + f'</{many}>')
+        elif lines[0].startswith('#'):
+            n = len(lines[0]) - len(lines[0].lstrip('#'))
+            out.append(f'<h{n}>{words(lines[0][n:].strip())}</h{n}>')
+        else:
+            out.append(f'<p>{words(" ".join(lines))}</p>')
+    return '\n'.join('  ' + x for x in out)
+
+
 def long(date):
     m = re.fullmatch(r'(\d{4})-(\d\d)-(\d\d)', date or '')
     return f'{int(m[3])} {MONTHS[int(m[2]) - 1]} {m[1]}' if m else html.escape(date or '')
@@ -112,7 +131,7 @@ def main():
     for i in used:      # the same whole pictures as in the sample, lighter for a phone when ImageMagick is here
         src, to = f"{ROOT}/demo-archive/site/m/{family['items'][i]['m']}", f'{o.out}/faces/{i}.{KIND}'
         subprocess.run(['magick', src, '-resize', '1000x1000>', '-strip', '-quality', '58', to], check=True) if KIND == 'webp' else shutil.copyfile(src, to)
-    for k, v in dict(pieces, CODE=html.escape(o.code), LINE=html.escape(line)).items():
+    for k, v in dict(pieces, CODE=html.escape(o.code), ADDRESS=html.escape(o.address), LINE=html.escape(line)).items():
         page = page.replace('{' + k + '}', v)
 
     def write(f, text):
@@ -120,12 +139,18 @@ def main():
             h.write(text)
     write('index.html', page)
     write('where.html', read('page/where.html').replace('{CODE}', html.escape(o.code)))
+    first, _, rest = read('page/where.html').replace('{CODE}', html.escape(o.code)).partition('<main class="plain">')      # the guide wears the same head and foot
+    first = re.sub(r'(<meta name="description" content=")[^"]*', r'\1Keep your family site at home, or put it on a web host with a lock.', first).replace('<title>Where your things go', '<title>Where your site can live')
+    write('host.html', first + '<main class="plain guide">\n' + guide(read('docs/HOST.md')) + '\n</main>' + rest.partition('</main>')[2])
     write('_headers', HEADERS)
     for f in ('start', 'start.txt'):      # the same words: one for an AI, one that every browser shows
         write(f, read('START.md').replace('https://mementa.ai', o.address))
     write('LICENSE.txt', read('LICENSE'))
     for f in ('page.css', 'page.js'):
         shutil.copyfile(f'{ROOT}/page/{f}', f'{o.out}/{f}')
+    for f in ('icon.svg', 'icon-32.png', 'icon-180.png'):
+        shutil.copyfile(f'{ROOT}/mementa/web/{f}', f'{o.out}/{f}')
+    shutil.copyfile(ROOT + '/page/share.png', o.out + '/share.png')
     shutil.copytree(ROOT + '/page/pictures', o.out + '/pictures')
     shutil.copytree(ROOT + '/mementa/web/fonts', o.out + '/fonts')
     shutil.copytree(ROOT + '/demo-archive/site', o.out + '/demo')      # follows the pointers: real files
