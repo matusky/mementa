@@ -18,6 +18,11 @@ class Server(http.server.ThreadingHTTPServer):
             super().handle_error(request, address)
 
 
+def own(host):
+    """is this the name of this computer, and nothing else?"""
+    return bool(re.fullmatch(r'(127\.0\.0\.1|localhost)(:[0-9]{1,5})?', host or ''))
+
+
 def handler(site, inside):
     site, inside = os.path.realpath(site), os.path.realpath(inside)
 
@@ -36,7 +41,7 @@ def handler(site, inside):
             self.do_GET()
 
         def do_GET(self):
-            if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
+            if not own(self.headers.get('Host')):
                 return self.no(403)      # a page on the internet that pretends to be this computer
             p = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip('/') or 'index.html'
             if '\0' in p or '..' in p.split('/') or p.startswith('.'):

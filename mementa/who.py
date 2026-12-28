@@ -4,12 +4,11 @@ import collections, re
 from . import faces, looking, site, write
 from .guess import Guess
 from .relations import PARTNER, WORDS
-from .store import Stop
+from .store import Stop, short
 
 MAY = ('state', 'answer', 'new', 'back', 'name', 'tie', 'say')
 MANY = 200      # questions at once
 looking_name = lambda t: t.partition(',')[0].strip().casefold()      # "Milton Wright, Lorin's son" is a Milton Wright too
-short = lambda t, n=80: re.sub(r'\s+', ' ', str(t or '')).strip()[:n]
 
 
 def spans(data, k):
@@ -111,7 +110,7 @@ class Who:
         same = collections.Counter(looking_name(p['full']) for p in out)
         for p in out:      # two people of one name, and no word yet how one of them is related: say whose father or child it is
             if same[looking_name(p['full'])] > 1 and not p['line']:
-                kids, up, y = k.children(p['id']), k.parents(p['id']), looking.born(P[p['id']])[0]
+                kids, up, y = k.children(p['id']), k.parents(p['id']), looking.born(P[p['id']])
                 rel = lambda a, b, c: {'M': a, 'F': b}.get(P[p['id']].get('sex'), c)
                 p['hint'] = f"{P[kids[0]]['name']}'s {rel('father', 'mother', 'parent')}" if kids else f"{P[up[0]]['name']}'s {rel('son', 'daughter', 'child')}" if up else f'born {y}' if y and y < 9999 else None
         return out

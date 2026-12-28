@@ -3,13 +3,12 @@ a phone reaches a small part of it, through a door that a person opens (door.py)
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
 from . import bring, door, faces, interview, looking, propose, repair, serve, site, tools, who, words, write
 from .imports import folder
-from .store import Stop, Store, read
+from .store import Stop, Store, read, short
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 SOUND = {'audio/webm': '.weba', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/3gpp': '.3gp',
          'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'video/3gpp': '.3gp'}
-short = lambda t, n=80: re.sub(r'\s+', ' ', str(t or '')).strip()[:n]
 
 
 class Work:
@@ -304,7 +303,7 @@ class Work:
     # ---- who may look: an address, and which person of the tree it is. The addresses go to this page only, never into the pages of the archive ----
     def lookers(self, o):
         with self.store() as s:
-            v = [dict(r) for r in s.all("SELECT v.address, v.key, v.person_id AS person, v.who, v.says, v.yes_by, p.name FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.who<>'waits', p.name IS NULL, p.name, v.address")]
+            v = [dict(r) for r in s.all("SELECT v.address, v.key, v.person_id AS person, v.who, v.says, v.yes_by, p.name, p.sees='held' AS held FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.who<>'waits', p.name IS NULL, p.name, v.address")]
         d, own = self.data if self.data.get('people') else dict(people={}), {x['person'] for x in v}
         for x in v:
             if x['who'] == 'waits':
@@ -463,7 +462,7 @@ class Asks:
 def handler(work):
     class H(Asks, serve.handler(work.a + '/site', work.a)):
         def here(self):
-            return self.headers.get('Host', '').split(':')[0] in ('127.0.0.1', 'localhost')
+            return serve.own(self.headers.get('Host'))
 
         def page(self, path, *change):
             with open(path, encoding='utf-8') as f:

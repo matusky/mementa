@@ -238,6 +238,8 @@ class Family(unittest.TestCase):
         def get(p, **h):
             c = http.client.HTTPConnection('127.0.0.1', s.server_port); c.request('GET', p, headers=h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b
         self.assertEqual(get('/')[0], 200); self.assertEqual(get('/', Host='evil.example')[0], 403)
+        for h in ('127.0.0.1:8890@evil.example', 'localhost:', '127.0.0.1.evil.example', 'localhost:1:2'): self.assertEqual(get('/', Host=h)[0], 403, h)
+        self.assertEqual(get('/', Host='localhost:8890')[0], 200)
         for p in ('/../archive.sqlite', '/%2e%2e/archive.sqlite', '/m', '/.made-by-mementa'): self.assertEqual(get(p)[0], 404, p)
         f = next(n for n in os.listdir(self.a + '/site/m') if n.endswith('.mp4')); st, b = get('/m/' + f, Range='bytes=4-7'); self.assertEqual((st, b), (206, b'ftyp'))
 

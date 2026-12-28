@@ -10,6 +10,13 @@ class Stop(Exception):
     """A step that cannot be done. The text says why, in plain words."""
 
 
+def short(t, n=80):
+    """one line of text that somebody typed on a page. A list or a number is no text"""
+    if t is not None and not isinstance(t, str):
+        raise Stop('This has to be text.')
+    return re.sub(r'\s+', ' ', t or '').strip()[:n]
+
+
 def read(path):
     """a connection that can only read"""
     db = sqlite3.connect('file:' + path.replace('%', '%25').replace('?', '%3f').replace('#', '%23') + '?mode=ro', uri=True)

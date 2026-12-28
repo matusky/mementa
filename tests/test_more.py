@@ -233,7 +233,7 @@ class Pages(Archive):
         st, b, _ = self.ask(self.h, 'POST', '/live/' + name, body if isinstance(body, bytes) else json.dumps(body).encode(), **{'X-Mementa': self.w.key, **h}); return st, json.loads(b) if b[:1] == b'{' else b
 
     def test_only_the_page_itself_may_ask(self):
-        self.assertEqual(self.post('state')[0], 200); self.assertEqual(self.post('state', **{'X-Mementa': 'x'})[0], 403); self.assertEqual(self.post('state', Host='evil.example')[0], 403)
+        self.assertEqual(self.post('state')[0], 200); self.assertEqual(self.post('state', **{'X-Mementa': 'x'})[0], 403); self.assertEqual(self.post('state', Host='evil.example')[0], 403); self.assertEqual(self.post('state', Host='127.0.0.1:8890@evil.example')[0], 403)
         self.assertEqual(self.post('_meta')[0], 400); self.assertEqual(self.post('store')[0], 400); self.assertEqual(self.post('state', b'[1]')[0], 400)
 
     def test_who_may_look(self):
@@ -245,6 +245,13 @@ class Pages(Archive):
         self.assertEqual(who(), []); self.assertEqual(w(person=self.max), 200); self.assertEqual(who(), [('max.example@example.org', 'person', 'Max Example')])
         self.assertEqual(w(**{'is': 'guest'}), 400); self.assertEqual(w(address=' MAX.example@example.org', **{'is': 'guest'}), 400); self.assertEqual(who()[0][1], 'person')      # a new one never writes over one that is there
         self.assertEqual(w(how='change', **{'is': 'guest', 'says': 'Lin'}), 200); self.assertEqual(who()[0][1], 'guest'); self.assertEqual(w(how='off'), 200); self.assertEqual(who(), [])
+
+    def test_text_is_text_and_a_hidden_person_is_named_as_hidden(self):
+        add = lambda **k: self.post('looker', dict(dict(by='Rosa', address='kay@example.org', how='new'), **k))[0]
+        self.assertEqual(add(**{'is': 'guest', 'says': ['x']}), 400); self.assertEqual(add(**{'is': 'guest', 'by': ['Rosa']}), 400); self.assertEqual(self.post('lookers')[1]['lookers'], [])
+        p = self.person('Max Example'); self.assertEqual(add(person=p), 200); held = lambda: [bool(x['held']) for x in self.post('lookers')[1]['lookers']]; self.assertEqual(held(), [False])
+        with contextlib.redirect_stdout(io.StringIO()): write.run(self.s, dict(said_by='Rosa', records=[dict(do='hold', id=p)]))
+        self.assertEqual(held(), [True])
 
     def test_who_may_look_is_only_for_the_page_here(self):
         from mementa import door

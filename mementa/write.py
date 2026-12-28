@@ -244,9 +244,13 @@ class Writer:
             a = need('address')
             a = a.strip() if isinstance(a, str) and a.isascii() else ''      # plain letters only: another alphabet has letters that look the same
             a = a.lower()
-            if len(a) > 254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+", a):
+            if len(a) > 254 or not re.fullmatch(r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", a):
                 raise Stop('This is no email address.')
             r = self.store.one('SELECT id, who, person_id FROM visitor WHERE address=?', a)
+            if not any(o.get('off') is x for x in (None, True, False)):
+                raise Stop('"off" is true or false.')
+            if len(plain(o.get('says'), 'says')) > 80:
+                raise Stop('"says" has at most 80 letters.')
             if o.get('off'):
                 if not r:
                     raise Stop('This address is not on the list.')
