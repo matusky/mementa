@@ -12,7 +12,7 @@ button { cursor: pointer; touch-action: manipulation }
 input, select { font-size: 17px } label { display: block; font-size: 14px; color: var(--soft) } label > * { margin-top: 3px; color: var(--text) }
 .go { background: var(--accent); color: var(--on); border-color: var(--accent); font-weight: 600 }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9px }
-.faces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; width: min(100%, max(210px, 100dvh - 500px)); margin: 0 auto }
+.faces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; width: min(100%, max(180px, 100dvh - 505px)); margin: 0 auto }
 .faces.one { grid-template-columns: minmax(0, 230px); justify-content: center }
 .faces.three { grid-template-columns: repeat(3, 1fr) }
 .faces img, .faces .crop { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; background: var(--line) }
