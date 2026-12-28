@@ -236,6 +236,24 @@ class Pages(Archive):
         self.assertEqual(self.post('state')[0], 200); self.assertEqual(self.post('state', **{'X-Mementa': 'x'})[0], 403); self.assertEqual(self.post('state', Host='evil.example')[0], 403)
         self.assertEqual(self.post('_meta')[0], 400); self.assertEqual(self.post('store')[0], 400); self.assertEqual(self.post('state', b'[1]')[0], 400)
 
+    def test_who_may_look(self):
+        w = lambda **k: self.post('looker', dict(dict(by='Rosa', address='max.example@example.org', how='new'), **k))[0]; who = lambda: [(x['address'], x['who'], x['name']) for x in self.post('lookers')[1]['lookers']]
+        self.assertEqual(self.post('guess', dict(address='max@example.org'))[1], {'likely': [self.max]}); self.assertEqual(self.post('guess', dict(address='zzz@example.org'))[1], {'likely': []})
+        for k in (dict(), dict(person='nobody'), dict(person=self.max, by=''), dict(person=self.max, address='max'), dict(person=self.max, how='change'), dict(how='off'), dict(person=self.max, how='x'), {'is': 'king'}, {'is': 'not in the tree'}): self.assertEqual(w(**k), 400, k)
+        self.assertEqual(w(person=self.max, address=['max.example@example.org']), 400); self.assertEqual(w(person=self.max, address='m\u0430x@example.org'), 400)
+        gone = self.person('Old Example'); self.say({'do': 'living', 'person': gone, 'value': 'no'}); self.assertEqual(w(person=gone), 400)      # who has died cannot look
+        self.assertEqual(who(), []); self.assertEqual(w(person=self.max), 200); self.assertEqual(who(), [('max.example@example.org', 'person', 'Max Example')])
+        self.assertEqual(w(**{'is': 'guest'}), 400); self.assertEqual(w(address=' MAX.example@example.org', **{'is': 'guest'}), 400); self.assertEqual(who()[0][1], 'person')      # a new one never writes over one that is there
+        self.assertEqual(w(how='change', **{'is': 'guest', 'says': 'Lin'}), 200); self.assertEqual(who()[0][1], 'guest'); self.assertEqual(w(how='off'), 200); self.assertEqual(who(), [])
+
+    def test_who_may_look_is_only_for_the_page_here(self):
+        from mementa import door
+        for n in ('lookers', 'guess', 'looker'):
+            self.assertEqual(self.post(n, **{'X-Mementa': 'x'})[0], 403); self.assertEqual(self.post(n, Host='evil.example')[0], 403); self.assertFalse([1 for l in door.MAY.values() if n in l])
+        self.assertEqual(self.post('looker', dict(by='Rosa', address='max@example.org', how='new', person=self.max))[0], 200)
+        with quiet(): command.build(self.s, self.a)
+        for f in pathlib.Path(self.a, 'site').rglob('*.js'): self.assertNotIn('max@example.org', f.read_text('utf-8'), f)
+
     def test_a_recording_in_pieces(self):
         _, r = self.post('rec_begin', dict(what='told', by='Max Example', mime='audio/webm;codecs=opus')); q = f"rec_more?rec={r['rec']}&n="
         self.assertEqual(self.post(q + '0', b'one ')[1], {'next': 1}); self.assertEqual(self.post(q + '0', b'one ')[1], {'next': 1}); self.assertEqual(self.post(q + '2', b'gap')[0], 400); self.assertEqual(self.post(q + '1', b'two')[0], 200)

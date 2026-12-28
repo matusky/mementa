@@ -9,6 +9,8 @@
 | The land on the map | `mementa/web/map.js` | Natural Earth, made simpler | public domain |
 | The sample: the words in `example/said/` and the tree | `example/` | written for Mementa, with the facts of the sources that are named there | MIT |
 | The sample: photographs, film, two old texts | `example/` | the lists below | no known restrictions, or public domain |
+| The made-up family: its words | `example/two-sides/` | written for Mementa | MIT |
+| The made-up family: photographs | `example/two-sides/photos/` | Wikimedia Commons, each one listed in [PICTURES.md](example/two-sides/PICTURES.md) | public domain, CC0, or no known restrictions |
 
 Not inside, and only used when they are on the computer already: Python (PSF license), SQLite (public domain, comes with Python), ImageMagick (its own free license), ffmpeg (LGPL or GPL), `sips` (part of macOS).
 

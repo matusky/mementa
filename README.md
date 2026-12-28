@@ -17,6 +17,7 @@ You build the site on your own computer with your own AI app. Then you can keep 
 - **Places.** See your photos on a map, and add a place with one press.
 - **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
 - **Family tree.** Bring one from another program, or build it as you talk.
+- **Your own view.** Say which one you are. Your closest people come first, by the names you use: Dad for you, Grandpa Joe for your daughter ([how](docs/LOOKING.md)).
 - **Stories.** Each story opens with its people, photos, and films.
 - **Interviews.** Get one good question at a time, and record the answer.
 - **Talk about a photo.** Look at a photo and press Talk. Your voice stays with it.
@@ -39,6 +40,12 @@ To see the sample first:
 
 ```
 python3 mementa.py demo
+```
+
+To see one family through the eyes of different relatives, with a made-up family:
+
+```
+python3 mementa.py demo two-sides
 ```
 
 The core needs Python 3.9 or later and nothing else. The sample opens at an address on your own computer.

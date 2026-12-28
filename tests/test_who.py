@@ -74,7 +74,7 @@ class Page(unittest.TestCase):
 
     def ask(self, method, path, body=None, **h):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20); c.request(method, path, body, h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b
-    def post(self, name, me='me', key=None, **o):
+    def post(self, name, /, me='me', key=None, **o):
         st, b = self.ask('POST', '/live/who/' + name, json.dumps(dict(o, me=self.id.get(me, me))).encode(), **{'X-Mementa': key or self.w.key}); return st, json.loads(b or b'{}')
     def group(self, n=2): return self.s.one('SELECT l.id FROM label l JOIN item_label x ON x.label_id=l.id WHERE l.person_id IS NULL GROUP BY l.id HAVING count(*)=?', n)[0]
     def people(self, r): return {p['id']: p for p in r['people']}
