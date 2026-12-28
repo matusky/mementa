@@ -123,7 +123,7 @@ def view(data, me, k):
         return round(sum(2.0 ** -people[i]['near'] for i in mine), 4), people[l[0]]['near'] if l else None, mine
 
     def there(mine):
-        a = [say[i] for i in mine[:2]]
+        a = [say[i] for i in mine[:3]]
         return both(a), len(mine) > 1 or a == ['you']
 
     items = {}

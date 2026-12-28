@@ -12,6 +12,12 @@ The copy holds everything your family sees at home: every name, also of the livi
 
 The copy is for looking. New photos, names, and interviews are added at home. Then you run the command again and upload the folder again.
 
+## A copy for one side of the family
+
+`python3 mementa.py host "~/Site for Kate" --for "Kate Lowell" --by "Rosa"`
+
+This copy holds only what is on Kate's side. The pictures, names, and facts of the other side are not in the folder at all. Read [Who is looking](LOOKING.md) first: it says what still gets through.
+
 ## Way 1: Keep it at home
 
 Do nothing, and the site stays on your computer. For a relative, put the copy on a USB stick or a disk. On their computer they open the file `index.html` in the folder. It works without the internet, and no company has it. Whoever holds the stick can read it.

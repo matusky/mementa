@@ -184,14 +184,16 @@ footer .made{display:flex;align-items:center;gap:7px;color:var(--soft);font-size
 .iam{display:flex;align-items:center;gap:9px;font-size:17px;min-height:44px;white-space:nowrap}
 .iam small{font-size:15px;color:var(--soft)}
 .iam b{font-weight:600}
+.iam{min-width:0}.iam>span:last-child{overflow:hidden;text-overflow:ellipsis}.iam .round{flex:none}
+@media(max-width:360px){.iam small{display:none}}
 .iam::after{content:"";width:7px;height:7px;border:solid var(--ink);border-width:0 1.6px 1.6px 0;rotate:45deg;translate:0 -2px}
 .switch{display:flex;background:var(--pale);border-radius:22px;padding:3px;font-size:14px}
-.switch button{padding:0 12px;min-height:36px;border-radius:19px;color:var(--soft);white-space:nowrap}
+.switch button{padding:0 10px;min-height:36px;border-radius:19px;color:var(--soft);white-space:nowrap}
 .switch [aria-pressed=true]{background:var(--ink);color:#fff}
-#strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:12px var(--edge) 4px;position:relative}
+#strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:12px var(--edge) 14px;position:relative}
 #strip::-webkit-scrollbar{display:none}
 #strip button{flex:0 0 62px;font-size:13px;color:var(--soft);line-height:1.2}
-#strip .round{width:50px;height:50px;margin:0 auto 6px;transition:box-shadow .3s}
+#strip .round{display:block;width:50px;height:50px;margin:0 auto 6px;transition:box-shadow .3s}
 #strip [aria-pressed=true]{color:var(--ink);font-weight:600}
 #strip [aria-pressed=true] .round{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
 .ring h2,.ring:first-of-type h2{margin-top:26px}
@@ -218,6 +220,9 @@ footer .made{display:flex;align-items:center;gap:7px;color:var(--soft);font-size
 .because{display:block;color:var(--ink);font-weight:500}
 .card .because{margin-top:4px}
 .real b{font-weight:600;font-size:20px;display:block}.real span{color:var(--soft);font-size:18px}
+.wall+h2{margin-top:30px}
+.rest+section{margin-top:44px}
+@media(max-width:699px){.rows.said{--h:112px}}
 .rest{margin:28px 0 0;color:var(--soft)}
 main .on{margin-top:18px;font-weight:600}
 button.link{text-decoration:underline;text-underline-offset:4px;color:var(--ink);min-height:44px}

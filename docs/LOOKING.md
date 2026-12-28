@@ -1,0 +1,67 @@
+# Who is looking
+
+A family has one tree, and everybody in it stands somewhere else. Mementa keeps one archive, and shows it to each person from where they stand:
+
+- **Your closest people come first.** You, your parents, your sisters and brothers, your partner and children, your grandparents, aunts and uncles, cousins, and then the rest of your side.
+- **They have the names you use.** The same man is Joe, Dad, and Grandpa Joe.
+- **Pictures, stories, and places follow.** Each one says why it is there: "Your mother is in it."
+- **The other side is out of sight.** One press on Everyone shows it.
+
+See it with a made-up family: `python3 mementa.py demo two-sides`
+
+## Which one are you?
+
+At home you can look through anybody's eyes: press the name at the top. On a web host, each relative comes with their own link. This is how a relative gets one:
+
+1. They open the site and press "Which one are you?". They choose their face, or say how they are related. The page writes a short message for the person who keeps the archive. It sends nothing itself.
+2. The keeper says yes. Your AI can run this for you:
+
+   `python3 mementa.py visitor kate@example.com --is "Kate Lowell" --by "Rosa"`
+
+   It prints the end of their own link.
+3. Make the copy for the web host again, upload it, and send them the link.
+
+Until the keeper says yes, they see the family as it is, with full names. A person who is not in the tree yet has to be added to it first.
+
+`python3 mementa.py looks "Kate Lowell"` prints the family through Kate's eyes, and which names you should still ask her for.
+
+## What do you call them?
+
+Mementa makes "Aunt" and "Uncle" from the tree, also for those who married in. Cousins, sisters, brothers, and children have their first names. It does not guess what you call your parents and grandparents. Until somebody says it, it shows the full name.
+
+A relative can type the word on the page, and their device remembers it. To keep it for good, write it into the archive:
+
+```json
+{"said_by": "Kate", "records": [
+  {"do": "calls", "looks": "Kate Lowell", "person": "Joe Marsh", "word": "Grandpa Joe"},
+  {"do": "sex", "person": "Joe Marsh", "value": "M"},
+  {"do": "kin", "person": "Lin Example", "word": "cousin", "other": "Joe Marsh"}
+]}
+```
+
+`sex` is needed for words such as aunt and uncle. A tree file usually brings it. `kin` is for "Lin is Joe's cousin" when nobody knows the people in between. Mementa does not invent them.
+
+## What counts as your side
+
+Your side is everybody you are related to, everybody who married one of them, and your partner's relatives. The parents of your son-in-law are not on it.
+
+A marriage with an end, such as `1990 to 2003`, joins two sides only for the children of that marriage. If one of the two died in the last year, it counts as a marriage until death.
+
+Pictures with nobody named are on no side. They stay visible, at the end.
+
+## When two people disagree
+
+There is one tree for all. When two sources give different years, both stay, each with who said it. Pick one with `{"do": "pick", "fact": "<id>"}`. The page shows that one, with a small sign "Two versions". One press shows the other.
+
+This also works when two people are named as somebody's father. The picked one carries the tree, and the other stays on the person's page.
+
+## This is not a lock
+
+"My family" only changes what the page shows. All the data is still in the folder, and anybody who can open the site can find it. A relative's own link says who they are. It does not prove it, and it can be passed on.
+
+For a real separation there are two ways:
+
+- **A copy for one person.** `mementa.py host <folder> --for "Kate Lowell" --by "Rosa"` leaves the other side out of the folder. Give each copy its own address and its own lock.
+- **A door that knows who signed in,** and sends each person only their part. It is a server program, and Mementa has none. `only()` in `mementa/looking.py` gives the data that such a door may send.
+
+Look at such a copy before you give it away. A picture with somebody of yours stays whole, also when others are in it; only their names are gone. The words of a story, a letter, a title, or a note are not changed, so they can still name anybody. So can the line that says who told it. And your side can be larger than you think: a grandchild of both families joins them, so that person sees both.

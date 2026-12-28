@@ -89,6 +89,7 @@ def see(db, data, new, host, me=None):
     if me is not None:
         put('me', 'ME', dict(id=me))
     elif host:
+        put('me', 'ME', None)      # a door that knows who signed in answers this address itself
         for v in db.execute('SELECT * FROM visitor WHERE yes_by IS NOT NULL').fetchall():
             if v['person_id'] in all_:
                 put('k-' + v['key'], 'ME', dict(id=v['person_id']))

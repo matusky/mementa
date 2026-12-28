@@ -100,7 +100,7 @@ function tile(x, because) {
 }
 /** pictures in even rows, with the number of each year. Long lists come in parts, when the end of the page is near. */
 function rows(l, numbers, reasons) {
-  let last = null, n = 0; const out = h('div', { class: 'rows' });
+  let last = null, n = 0; const out = h('div', { class: 'rows' + (reasons ? ' said' : '') });
   const more = () => {
     for (const end = Math.min(l.length, n + 120); n < end; n++) {
       const x = l[n], y = brief(x.date), t = tile(x, reasons && why('items', x.id)); if (!numbers || y === last) { out.append(t); continue; }
@@ -146,8 +146,8 @@ function mine() {
 function bar() {
   const e = $('bar'), page = location.hash; if (F.public) return;
   e.hidden = page.startsWith('#/new');
-  e.replaceChildren(S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
-    S && S.order.some(id => near(id) === OTHER) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t))));
+  e.replaceChildren(...[S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
+    S && S.order.some(id => near(id) === OTHER) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
   const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|person|me|new)/.test(page);
   if (!strip.firstChild && !strip.hidden) strip.append(...byBirth(F.ask.filter(best)).map(id => h('button', { 'data-id': id, onclick: () => S && S.me === id || turn(() => see(id)) }, round(id), h('span', {}, P[id].name.split(' ')[0]))));
   for (const b of strip.children) { const me = !!S && b.dataset.id === S.me; b.setAttribute('aria-pressed', String(me)); if (me && strip.dataset.me !== b.dataset.id) { strip.dataset.me = b.dataset.id; strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + 30, behavior: still ? 'auto' : 'smooth' }); } }
@@ -193,9 +193,9 @@ function which(first) {
     box.replaceChildren(h('h1', {}, 'How do you belong here?'), h('div', { class: 'form' }, h('label', { for: 'w-name' }, 'Your name'), name, h('p', {}, 'I am the ', word, ' of ', of, '.')), h('p', { class: 'able' }, h('button', { class: 'press', onclick: () => { if (!name.value.trim()) return name.focus(); out.replaceChildren(h('p', { class: 'lead' }, 'Send this to the person who keeps the archive. They put you into the tree and say yes. ' + until), ...send(`My name is ${name.value.trim()}. I am the ${word.value} of ${P[of.value].name}. Please put me into the family tree.`)); } }, 'Go on'), h('button', { class: 'link', onclick: start_ }, 'Back')), out); scrollTo(0, 0); name.focus();
   }
   function start_() {
-    const top = from ? from.likely.slice(0, 3) : [];
-    box.replaceChildren(...[h('h1', {}, 'Which one are you?'), from && h('p', { class: 'lead' }, 'You came in as ', h('b', {}, from.address), '.'), top.length > 0 && h('div', { class: 'wall likely' }, top.map(id => pick(id))), top.length > 0 && h('h2', {}, 'Or one of these'), h('div', { class: 'wall' }, sorted.filter(id => !top.includes(id)).map(id => pick(id))),
-      h('p', { class: 'able' }, h('button', { class: 'press', onclick: other }, 'I am not here'), !first && S && h('button', { class: 'link', onclick: () => turn(() => see(null), '#/') }, 'Nobody: show the family as it is'), !first && F.sample === 'two-sides' && h('a', { class: 'link', href: '#/new' }, 'See what a new visitor sees')),
+    const top = from ? from.likely.slice(0, 3) : [], own = !first && !FREE && S;      // own: they came with their own link
+    box.replaceChildren(...[h('h1', {}, own ? 'You are ' + P[S.me].name + '.' : 'Which one are you?'), own && h('div', { class: 'one' }, person(S.me)), from && h('p', { class: 'lead' }, 'You came in as ', h('b', {}, from.address), '.'), top.length > 0 && h('div', { class: 'wall likely' }, top.map(id => pick(id))), top.length > 0 && h('h2', {}, 'Or one of these'), !own && h('div', { class: 'wall' }, sorted.filter(id => !top.includes(id)).map(id => pick(id))),
+      own ? h('p', { class: 'able' }, h('button', { class: 'link', onclick: () => { keep.set('link', null); turn(() => see(null), '#/'); } }, 'That is not me')) : h('p', { class: 'able' }, h('button', { class: 'press', onclick: other }, 'I am not here'), !first && S && h('button', { class: 'link', onclick: () => turn(() => see(null), '#/') }, 'Nobody: show the family as it is'), !first && F.sample === 'two-sides' && h('a', { class: 'link', href: '#/new' }, 'See what a new visitor sees')),
       !first && S && S.asks.length > 0 && part('What do you call them?', h('div', { class: 'form' }, S.asks.map(id => h('p', {}, h('label', {}, h('span', {}, `${P[id].name}, ${line(id)}`), h('input', { value: keep.get('word ' + S.me + ' ' + id) || '', onchange: e => { const w = e.target.value.trim(); keep.set('word ' + S.me + ' ' + id, w || null); S.people[id][2] = w || P[id].name; } })))), h('p', { class: 'soft' }, 'This device remembers it. The person who keeps the archive can write it down for good.')))].filter(Boolean));
   }
   start_(); return [box];
@@ -218,7 +218,7 @@ const V = {
   stories: () => [h('h1', {}, 'Stories'), stories(tales())],
   letters: () => [h('h1', {}, 'Documents and sound'), papersList(papers.filter(shown))],
   me: () => which(false),
-  new: () => which(true),
+  new() { S = null; return which(true); },
   questions: () => [h('h1', {}, 'What we do not know yet'), h('ul', { class: 'ask' }, [...F.asked || [], ...F.open || []].map(q => h('li', {}, q)))],
   people() { if (S) return [h('h1', {}, all ? 'Everyone' : 'Your family'), wall()]; const every = byBirth(Object.keys(P)), w = every.filter(id => best(id)), no = every.filter(id => !best(id)); return [h('h1', {}, 'Everyone'), part('', h('div', { class: 'kids' }, w.map(id => h('div', {}, face(id), h('b', {}, called(id, best(id))), h('small', {}, years(id)))))), no.length > 0 && part('No picture yet', people(no))]; },
   story(id) {
@@ -328,7 +328,7 @@ function go(stay) {
   const t = $('main').querySelector('h1'); document.title = v && t ? t.textContent + ' · ' + F.title : F.title;
   bar(); document.querySelectorAll('.map,.tree').forEach(e => e.put()); if (stay !== true) scrollTo(0, where[key] || 0); if (now !== null) $('main').focus({ preventScroll: true }); now = key;
 }
-$('foot').append(...MORE.map(([k, t]) => h('a', { href: '#/' + k }, t)), h('p', {}, F.sample ? 'A sample, made from public photographs of the Wright family of Dayton. Mementa has nothing to do with the family, the Library of Congress or the National Archives.' : F.public ? 'A copy for everybody. Each thing in it was opened by the family, one by one.' : F.host ? 'Private, for the family. This copy was made on ' + say(F.host) + '.' : 'Private. These pages are only on this computer.'),
+$('foot').append(...MORE.map(([k, t]) => h('a', { href: '#/' + k }, t)), h('p', {}, F.sample === 'two-sides' ? 'A sample. The family is made up. The photographs show other people, who have nothing to do with these names and stories; each picture says who made it.' : F.sample ? 'A sample, made from public photographs of the Wright family of Dayton. Mementa has nothing to do with the family, the Library of Congress or the National Archives.' : F.public ? 'A copy for everybody. Each thing in it was opened by the family, one by one.' : F.host ? 'Private, for the family. This copy was made on ' + say(F.host) + '.' : 'Private. These pages are only on this computer.'),
   h('p', { class: 'made' }, h('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, h('path', { 'fill-rule': 'evenodd', d: 'M16 1a15 15 0 1 0 0 30a15 15 0 1 0 0-30zM12 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM12 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6z' })), 'Made with Mementa'));
 addEventListener('hashchange', () => { if (!link()) go(); });
 /** a visitor's own link: index.html#/i/<key>. The key goes out of the address, so that nobody reads it off a screen */

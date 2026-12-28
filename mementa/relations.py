@@ -7,16 +7,21 @@
 
 told: "a is the cousin of b", when nobody knows the people in between. Nothing is invented for them.
 own: a person's own word always goes first: {(me, x): 'Grandpa Joe'}. first and full: the names of everybody."""
-import collections
+import collections, re
 
 # what somebody can be of somebody else: steps up to the common forebear, steps down from there, man or woman. None: joined by marriage, or no relative
 WORDS = {'mother': (1, 0, 'F'), 'father': (1, 0, 'M'), 'parent': (1, 0, None), 'daughter': (0, 1, 'F'), 'son': (0, 1, 'M'), 'child': (0, 1, None),
          'wife': (None, None, 'F'), 'husband': (None, None, 'M'), 'partner': (None, None, None),
          'sister': (1, 1, 'F'), 'brother': (1, 1, 'M'), 'grandmother': (2, 0, 'F'), 'grandfather': (2, 0, 'M'), 'granddaughter': (0, 2, 'F'), 'grandson': (0, 2, 'M'),
          'aunt': (2, 1, 'F'), 'uncle': (2, 1, 'M'), 'niece': (1, 2, 'F'), 'nephew': (1, 2, 'M'), 'cousin': (2, 2, None), 'friend': (None, None, None), 'neighbor': (None, None, None)}
+TITLE = re.compile(r"(uncle|aunt|auntie|grand\w+|granny|nana|mr|mrs|dr)\b|.*'s ", re.I)      # a name that is a word for somebody already: "Uncle Will", "Rosa's grandfather"
 PARTNER, NO_KIN = ('wife', 'husband', 'partner'), ('friend', 'neighbor')
 by = lambda sex, m, f, n: m if sex == 'M' else f if sex == 'F' else n
 NTH = {2: 'first', 3: 'second', 4: 'third', 5: 'fourth', 6: 'fifth'}
+
+
+def great(n):
+    return 'great-' * n if n < 4 else f'{n}-times-great-'
 
 
 def blood_word(up, down, sex=None, half=False):
@@ -24,15 +29,15 @@ def blood_word(up, down, sex=None, half=False):
     if up == down == 0:
         return 'self'
     if down == 0:
-        return by(sex, 'father', 'mother', 'parent') if up == 1 else 'great-' * (up - 2) + by(sex, 'grandfather', 'grandmother', 'grandparent')
+        return by(sex, 'father', 'mother', 'parent') if up == 1 else great(up - 2) + by(sex, 'grandfather', 'grandmother', 'grandparent')
     if up == 0:
-        return by(sex, 'son', 'daughter', 'child') if down == 1 else 'great-' * (down - 2) + by(sex, 'grandson', 'granddaughter', 'grandchild')
+        return by(sex, 'son', 'daughter', 'child') if down == 1 else great(down - 2) + by(sex, 'grandson', 'granddaughter', 'grandchild')
     if up == 1:
         if down == 1:
             return by(sex, 'half-brother', 'half-sister', 'half-brother or half-sister') if half else by(sex, 'brother', 'sister', 'brother or sister')
-        return 'great-' * (down - 2) + by(sex, 'nephew', 'niece', 'niece or nephew')
+        return great(down - 2) + by(sex, 'nephew', 'niece', 'niece or nephew')
     if down == 1:
-        return 'great-' * (up - 2) + by(sex, 'uncle', 'aunt', 'aunt or uncle')
+        return great(up - 2) + by(sex, 'uncle', 'aunt', 'aunt or uncle')
     if up == down:
         return NTH.get(up, 'distant') + ' cousin'
     cousin = 'cousin' if min(up, down) == 2 else NTH.get(min(up, down), 'distant') + ' cousin'
@@ -113,6 +118,8 @@ class Kin:
             return self.own[me, x]
         k, w = self.kind(me, x)
         first, full = self.first.get(x) or self.full.get(x) or '', self.full.get(x) or self.first.get(x) or ''
+        if TITLE.match(full):
+            return full
         if k in ('blood', 'married') and w.down == 1 and w.up in (2, 3):
             t = by(self.sex.get(x), 'Uncle ', 'Aunt ', '')
             return t + first
@@ -217,7 +224,7 @@ class Kin:
             return 'you'
         if k == 'blood':
             if w.up >= 2 and w.down < w.up:
-                return f"your {self._parent(w)}'s {self._blood(Way(w.up - 1, w.down, w.first[1:], w.last), s)}" if len(w.first) > 1 else f'your {word}'
+                return f"your {self._parent(w)}'s {self._blood(Way(w.up - 1, w.down, w.first[1:], w.last), s)}".replace('first ', '') if len(w.first) > 1 else f'your {word}'
             if w.down >= 2:
                 p = w.last[-2] if len(w.last) > 1 else None
                 child = blood_word(0, 1, s)
@@ -235,5 +242,5 @@ class Kin:
         if k == 'far':
             return f"{self.call(me, w[1])}'s {self._blood(w[2], s)}"
         if k == 'by partner':
-            return f"your {by(self.sex.get(w.first[0]), 'husband', 'wife', 'partner')}'s {self._blood(w, s, False)}"
+            return f"your {by(self.sex.get(w.first[0]), 'husband', 'wife', 'partner')}'s {self._blood(w, s, False)}".replace('first ', '')
         return f'your {word}'
