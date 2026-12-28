@@ -92,14 +92,6 @@ progress{width:100%;height:10px;accent-color:var(--ink)}
 .words button{min-height:0;border:0;padding:0 10px 0 0;color:var(--soft);font-weight:500;font-size:16px;font-variant-numeric:tabular-nums}
 
 /* faces */
-.group{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;max-width:1080px}
-.group.one{grid-template-columns:minmax(0,360px)}
-@media(min-width:700px){.group{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}}
-.face{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--pale);padding:0;border:0;display:block;min-height:0}
-.face img{position:absolute;max-width:none}
-.face i{position:absolute;inset:auto 0 0;padding:24px 8px 6px;text-align:right;font:600 14px/1.2 Schibsted,system-ui,sans-serif;color:#fff;background:linear-gradient(#0000,#0008)}
-.face.out img{opacity:.22}
-.face.out::after{content:"somebody else";position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-size:16px;color:var(--ink)}
 .said{font-size:clamp(26px,3.4vw,46px);line-height:1.15;letter-spacing:-.025em;font-weight:500;max-width:24em}
 
 /* repair */

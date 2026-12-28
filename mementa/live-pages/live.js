@@ -178,19 +178,12 @@ const V = {
     }
   },
 
-  // ---- who is this ----
-  async faces() {
-    if (!by.get()) return who('Who is looking?', () => V.faces()); top_('Who is this?'); const { groups: G } = await ask('faces');
-    if (!G.length) return show(h('div', { class: 'gap narrow' }, h('h1', {}, 'No face is waiting for a name.'), !S.tools.faces.here ? [h('p', {}, `The tool “faces” finds the faces in your pictures and puts those that look alike together (${S.tools.faces.mb} MB, on this computer only). It never gives a name. `, S.tools.faces.know), h('p', {}, 'Ask your AI for it, or type: ', h('code', {}, `python3 mementa.py tools get faces --by "${by.get()}"`))] : h('p', {}, 'Look for new ones with: ', h('code', {}, 'python3 mementa.py faces find'))));
-    let n = 0; const step = () => {
-      const g = G[n]; if (!g) return show(h('h1', {}, 'That is everybody for now.'), h('p', {}, h('a', { href: '../index.html#/people' }, 'See everyone'))); $('where').textContent = `${n + 1} of ${G.length}`;
-      const out = new Set(), t = h('input', { type: 'text', list: 'names', maxlength: 60, placeholder: 'Name', 'aria-label': 'Name', autocomplete: 'off' }), l = g.faces.slice(0, 8);
-      const send = o => safely(async () => { await ask('name', { label: g.label, out: [...out], by: by.get(), ...o() }); n++; step(); });
-      show(h('div', { class: 'gap' }, h('h1', {}, l.length > 1 ? 'Who is this?' : 'And who is this?'), h('div', { class: 'group' + (l.length > 1 ? '' : ' one') }, l.map(f => cut(f, l.length > 1 && out))), l.length > 1 && h('p', { class: 'soft' }, `A program thinks that ${g.n > l.length ? 'these and ' + (g.n - l.length) + ' more are' : 'this is'} one person. Press a face that is somebody else.`), g.says && h('p', {}, g.says),
-        g.like.length > 0 && h('div', { class: 'row' }, g.like.map(i => { const p = S.people.find(p => p.id === i); return p && h('button', { onclick: send(() => ({ person: i })) }, 'It is ' + p.name); })),
-        h('form', { class: 'row', style: 'max-width:640px', onsubmit: e => { e.preventDefault(); if (t.value.trim()) send(() => ({ name: t.value }))(); else t.focus(); } }, h('div', { style: 'flex:1 1 240px' }, t), h('datalist', { id: 'names' }, S.people.map(p => h('option', { value: p.name }))), h('button', { class: 'main' }, 'That is the name')),
-        h('div', { class: 'row' }, h('button', { class: 'plain', onclick: () => { n++; step(); } }, 'Ask me later'), h('button', { class: 'plain', onclick: send(() => ({ unknown: true })) }, 'I do not know'))));
-    }; step();
+  // ---- who is this: a page of its own, who.html ----
+  faces() {
+    if ((S.waits || {}).faces) { if (by.get()) localStorage.setItem('who-looks', by.person() || 'name:' + by.get()); return location.replace('who/'); }
+    top_('Who is this?'); const f = S.tools.faces;
+    show(h('div', { class: 'gap narrow' }, h('h1', {}, 'No face is waiting for a name.'), !f.here ? [h('p', {}, `The tool “faces” finds the faces in your pictures and puts those that look alike together (${f.mb} MB, on this computer only). It never gives a name. `, f.know), h('p', {}, 'Ask your AI for it, or type: ', h('code', {}, `python3 mementa.py tools get faces --by "${by.get() || 'Your name'}"`))] : h('p', {}, 'Look for new ones with: ', h('code', {}, 'python3 mementa.py faces find')),
+      h('p', {}, h('a', { href: 'who/' }, 'Everybody in the tree, with their names'))));
   },
 
   // ---- is this right ----
@@ -226,13 +219,6 @@ const V = {
       line('scratches', 'Larger scratches and stains', 'You paint over them. What is filled in is invented.', 'scratches'), line('portraits', 'Clearer faces', 'A program draws them again. They may not look like the person.', 'portraits'), line('paint', 'Color for black and white', 'Every color is a guess.', 'color')), h('div', { class: 'row' }, h('button', { onclick: () => { turn = (turn + 90) % 360; frame.firstChild.style.rotate = turn + 'deg'; } }, 'Turn'), go))));
   },
 };
-/** one face as a part of its picture; press it when it is somebody else */
-function cut(f, out) {
-  const x = f.x, b = f.box, i = h('img', { src: M + 'm/' + (x.l || x.m || x.s), alt: '' }), e = h('button', { type: 'button', class: 'face', 'aria-label': 'A face' + (x.date ? ', ' + x.date : ''), 'aria-pressed': 'false', disabled: !out, style: 'opacity:1' }, i, h('i', {}, x.date || ''));
-  if (b && x.r) { const H = Math.min(1, x.r * 1.25, Math.max(b[3], b[2] * x.r * 1.15) * 1.9), W = H * .8 / x.r, X = Math.max(0, Math.min(1 - W, b[0] + b[2] / 2 - W / 2)), Y = Math.max(0, Math.min(1 - H, b[1] + b[3] / 2 - H * .47)); i.style.cssText = `width:${100 / W}%;height:${100 / H}%;left:${-X / W * 100}%;top:${-Y / H * 100}%`; } else i.style.cssText = 'width:100%;height:100%;object-fit:cover';
-  if (out) e.onclick = () => { out.has(f.item) ? out.delete(f.item) : out.add(f.item); e.classList.toggle('out', out.has(f.item)); e.setAttribute('aria-pressed', out.has(f.item)); };
-  return e;
-}
 /** the code for a phone or tablet in the house */
 function phone(what) {
   const box = h('div', { class: 'gap' }), tell = what === 'tell'; let t = null; const stop = () => { clearInterval(t); t = null; };

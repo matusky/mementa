@@ -51,7 +51,7 @@ def find(store, say=print):
                 ch.take_out('item_label', x[0])
             ch.take_out('label', r['id'])
         shut = [(x['item_id'], json.loads(x['box'])) for x in store.all('SELECT x.* FROM item_label x JOIN label l ON l.id=x.label_id WHERE l.system=? AND x.box IS NOT NULL', FACES)]
-        n, like, seen = store.one('SELECT count(*) FROM label WHERE system=?', FACES)[0], {}, 0
+        n, like, alike, seen = store.one('SELECT count(*) FROM label WHERE system=?', FACES)[0], {}, {}, 0
         for g in groups:
             f = [x for x in g['faces'] if not any(x['item'] == i and abs(x['box'][0] - b[0]) + abs(x['box'][1] - b[1]) < .02 for i, b in shut)]
             if not f:
@@ -61,23 +61,27 @@ def find(store, say=print):
                 n += 1
             for x in f:
                 label(ch, FACES, f'group {n}', x['item'], json.dumps(x['box']))
-            like[f'group {n}'] = g['like']
+            like[f'group {n}'], alike[f'group {n}'] = g['like'], g.get('alike', {})
             seen += len(f)
     with open(keep(store) + '/like.json', 'w', encoding='utf-8') as h:
         json.dump(like, h)
+    with open(keep(store) + '/alike.json', 'w', encoding='utf-8') as h:
+        json.dump(alike, h)
     say(f'{seen} faces in {len(like)} groups. A person says who they are: mementa.py serve, and there "Who is this?".')
 
 
 def waiting(store):
-    """the groups without a name, the largest first: [{label, faces: [{item, box}], like: [person ids]}]"""
-    like = {}
-    if os.path.exists(keep(store) + '/like.json'):
-        with open(keep(store) + '/like.json', encoding='utf-8') as f:
-            like = json.load(f)
+    """the groups without a name, the largest first: [{label, faces: [{item, box}], like: [person ids], alike: {person id: how alike}}]"""
+    def kept(name):
+        if not os.path.exists(f'{keep(store)}/{name}.json'):
+            return {}
+        with open(f'{keep(store)}/{name}.json', encoding='utf-8') as f:
+            return json.load(f)
+    like, alike = kept('like'), kept('alike')
     out = []
     for l in store.all('SELECT l.*, count(*) n FROM label l JOIN item_label x ON x.label_id=l.id JOIN item i ON i.id=x.item_id WHERE l.person_id IS NULL AND i.sees<>\'held\' AND l.id NOT IN (SELECT row_id FROM unknown WHERE about=\'label\') GROUP BY l.id ORDER BY n DESC, l.rowid'):
         f = [dict(item=x['item_id'], box=json.loads(x['box']) if x['box'] else None) for x in store.all('SELECT * FROM item_label WHERE label_id=? ORDER BY rowid', l['id'])]
-        out.append(dict(label=l['id'], says=None if l['system'] == FACES else f'{l["system"]} calls this face "{l["text"]}"', faces=f, like=like.get(l['text'], []) if l['system'] == FACES else []))
+        out.append(dict(label=l['id'], says=None if l['system'] == FACES else f'{l["system"]} calls this face "{l["text"]}"', faces=f, like=like.get(l['text'], []) if l['system'] == FACES else [], alike=alike.get(l['text'], {}) if l['system'] == FACES else {}))
     return out
 
 

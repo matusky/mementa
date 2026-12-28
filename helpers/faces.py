@@ -99,4 +99,4 @@ for g in sorted(groups, key=lambda g: (-len(g), -max(r[2][4] for r in g))):
     for p, _, v in who:
         best.setdefault(p, []).append(float(v @ m))
     like = sorted(((float(np.mean(sorted(s)[-3:])), p) for p, s in best.items()), reverse=True)
-    tell(faces=[dict(item=r[0], box=np.round(r[2][:4], 3).tolist()) for r in sorted(g, key=lambda r: -r[2][4])], like=[p for s, p in like[:3] if s >= LIKE])
+    tell(faces=[dict(item=r[0], box=np.round(r[2][:4], 3).tolist()) for r in sorted(g, key=lambda r: -r[2][4])], like=[p for s, p in like[:3] if s >= LIKE], alike={p: round(s, 3) for s, p in like})

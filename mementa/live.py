@@ -1,7 +1,7 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, interview, propose, repair, serve, site, tools, words, write
+from . import bring, door, faces, interview, propose, repair, serve, site, tools, who, words, write
 from .imports import folder
 from .store import Stop, Store, read
 
@@ -16,7 +16,7 @@ class Work:
     def __init__(self, a, add, sample=False, say=print):
         self.a, self._add, self.sample, self.say = a, add, sample, say
         self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
-        self.data, self.version, self.dirty = {}, 0, threading.Event()
+        self.data, self.version, self.dirty, self.who = {}, 0, threading.Event(), who.Who(self)
         os.makedirs(a + '/cache/rec', exist_ok=True)
 
     @contextlib.contextmanager
@@ -254,33 +254,6 @@ class Work:
     def job(self, o):
         return self.jobs.get(str(o.get('item')), {})
 
-    # ---- who is this ----
-    def faces(self, o):
-        with self.store() as s:
-            l = faces.waiting(s)
-        return dict(groups=[dict(g, faces=[dict(f, x=self.item(f['item'])) for f in g['faces'] if self.item(f['item'])][:24], n=len(g['faces'])) for g in l[:200]])
-
-    def name(self, o):
-        by = short(o.get('by'))
-        if not by:
-            raise Stop('Say who you are first.')
-        with self.store() as s:
-            if o.get('out'):
-                faces.split(s, o['label'], set(o['out']))
-            if o.get('unknown'):
-                r = [dict(do='nobody knows', about='label', ids=[o['label']])]
-            else:
-                n, r = short(o.get('name')), []
-                p = o.get('person') or (n and next((x['id'] for x in s.all('SELECT id FROM person WHERE name=?', n)), None))
-                if not p:
-                    if not n:
-                        raise Stop('Say a name.')
-                    r, p = [{'do': 'person', 'as': '@new', 'name': n}], '@new'
-                r.append(dict(do='who', label=o['label'], person=p))
-            write.run(s, dict(said_by=by, records=r))
-        self.dirty.set()
-        return {}
-
     # ---- is this right ----
     def right(self, o):
         with self.store() as s:
@@ -348,7 +321,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:
@@ -429,6 +402,10 @@ def handler(work):
                 return self.page(PAGES + '/live.html', ('{KEY}', work.key), ('{DOOR}', ''))
             if p in ('/live/live.js', '/live/live.css'):
                 return self.file(PAGES + p[5:])
+            if p == '/live/who/':
+                return self.page(PAGES + '/who.html', ('{KEY}', work.key))
+            if p in ('/live/who/who.js', '/live/who/who.css'):
+                return self.file(PAGES + p[9:])
             m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
             if m:
                 return self.file(work.trials[m[1]][2]) if m[1] in work.trials else self.no(404)
@@ -438,7 +415,8 @@ def handler(work):
             if not self.here() or not secrets.compare_digest(self.headers.get('X-Mementa') or '', work.key):
                 self.close_connection = True
                 return self.no(403)
-            self.ask(work, self.path.partition('?')[0].removeprefix('/live/'), (*OPEN, 'add', 'rec_more'))
+            name = self.path.partition('?')[0].removeprefix('/live/')
+            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
     return H
 
 
