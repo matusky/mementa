@@ -35,7 +35,7 @@ Mementa does not guess. A face without a name is a question, not a name. But it 
 
 A reason is not a proof, and nothing is written until a person presses. Who was not born yet, or was dead, or is seen beside the face, stands at the end of the list, under a button. Nobody is left out.
 
-How well it does this was measured with the films and photos of one family. Names that a person had given were hidden, and pictures were tried that the order had not learned from. For somebody who has other named faces, the first one was right in 95 of 100, and the likeness alone was a little better (98). For somebody of whom no face has a name yet, likeness can say nothing: there the family put the right one first in 37 of 100, and under the first three in 60. When others in the picture had names, it was 50 and 76. One family is not every family: look at the face, not at the order.
+How well it does this was measured with the films and photos of one family. Names that a person had given were hidden, and pictures were tried that the order had not learned from. For somebody who has other named faces, the first one was right in 96 of 100, and the likeness alone was a little better (98). For somebody of whom no face has a name yet, likeness can say nothing: there the family put the right one first in 37 of 100, and under the first three in 60. When others in the picture had names, it was 51 and 76. One family is not every family: look at the face, not at the order.
 
 ## One way to name everybody
 
