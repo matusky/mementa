@@ -23,6 +23,6 @@
   {"do": "tag", "item": "letters/1908 The bat.txt", "thing": "@bat", "said_by": "Wilbur and Orville Wright"},
 
   {"do": "pet", "as": "@scipio", "name": "Scipio", "what": "a St. Bernard", "said_by": "the title of the photograph, Library of Congress"},
-  {"do": "whose", "thing": "@scipio", "person": "Orville Wright", "date": "after 1917-03", "text": "Orville got the dog in March 1917.", "said_by": "the title of the photograph, Library of Congress", "source": "The titles of the photographs"},
+  {"do": "whose", "thing": "@scipio", "person": "Orville Wright", "text": "Since March 1917.", "said_by": "the title of the photograph, Library of Congress", "source": "The titles of the photographs"},
   {"do": "tag", "item": "photos/glass plates/1921-02 00740.jpg", "thing": "@scipio", "said_by": "the title of the photograph, Library of Congress"}
  ]}

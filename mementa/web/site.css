@@ -25,6 +25,7 @@ p{text-wrap:pretty}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;height:56px;padding:0 var(--edge);background:#fff}
 .home{font-weight:700;font-size:19px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header nav{display:flex;gap:16px;font-size:15px}
+@media(max-width:699px){header:has(nav a:nth-child(5)){gap:10px}header nav:has(a:nth-child(5)){gap:10px;font-size:14px}}
 header nav a{padding:10px 0;color:var(--soft)}
 header nav a.on,header a:hover{color:var(--ink)}
 @media(min-width:700px){header{height:72px}.home{font-size:24px}header nav{gap:32px;font-size:17px}}
