@@ -1,0 +1,16 @@
+{
+ "said_by": "Joe Marsh",
+ "source": "The page of births in the family Bible",
+ "records": [
+  {
+   "do": "fact",
+   "person": "Walt Marsh",
+   "kind": "birth",
+   "date": "1912-03-02",
+   "place": "Cedar Fork",
+   "text": "In Lena’s handwriting",
+   "sure": "record",
+   "picked": true
+  }
+ ]
+}

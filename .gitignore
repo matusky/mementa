@@ -2,3 +2,5 @@ __pycache__/
 .DS_Store
 /demo-archive/
 serve.txt
+/tools/
+/demo-two-sides/

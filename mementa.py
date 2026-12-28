@@ -2,34 +2,51 @@
 """One private archive of a family: photos, films, letters, recordings and the tree, with who said what.
 
   mementa.py demo                          the sample, a family from public photographs: makes it, and opens it here
+  mementa.py demo two-sides                a made-up family: the same archive through the eyes of different relatives
   mementa.py new --title "The Examples"    an empty archive with its folders
-  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings)? yes or no, and who said so
+  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces)? yes or no, and who said so
   mementa.py add                           reads the folders. Safe to run again
+  mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
-  mementa.py find "max"                    ids of people, files, stories, facts, sources
+  mementa.py find "max"                    ids of people, things and pets, files, stories, facts, sources
   mementa.py write file.json               writes down what a person said (write --help shows the form)
-  mementa.py faces file.json               groups of faces from a program of your choice (docs/FACES.md)
-  mementa.py build   |   mementa.py serve      the private pages, and the address to open them
+  mementa.py build   |   mementa.py serve      the private pages, and the address to open them. While serve runs, the pages can also
+                                           add files, say when and where, record an interview, let somebody talk about a picture, and ask who a face is
+  mementa.py visitor                       who may look, who waits for a yes, and what is asked about them (docs/LOOKING.md)
+  mementa.py visitor nora@example.org --is "Nora Example" --by Rosa      Rosa, who keeps the archive, says who that is. --is guest: somebody of no family; --off: off the list; --change: it is somebody else now
+  mementa.py looks "Nora Example"          the family through her eyes: who is near, and what she calls them
+  mementa.py interview --for Rosa          questions for a talk, to print
+  mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
+  mementa.py tools   |   mementa.py tools get speech --by Rosa       bigger tools: what each does, its size and license. One command each, after a yes
+  mementa.py faces find | forget | file.json   groups of faces: found here, thrown away, or from another program (docs/FACES.md)
+  mementa.py words <file|all>              writes down what is said in recordings and films
+  mementa.py read <file|folder|all>        reads typed letters and printed captions
+  mementa.py dates <film|all>              looks for the date in the corner of a film
+  mementa.py film <film|all>               its scenes, and a copy that every browser plays
+  mementa.py repair <photo> --do edges,color,dust,sharp --by Rosa      a repaired copy beside the original, only when somebody asked
   mementa.py check [--all]                 what is wrong. --all reads every file again
   mementa.py changes   |   mementa.py undo 12  the last changes, and one of them back
   mementa.py backup <folder>               a copy of the archive file (not of the pictures)
   mementa.py public show|yes|no <id> --by Rosa       one thing at a time. Nothing is public before a yes
   mementa.py public copy <new folder>      a copy for strangers, checked. It is not sent anywhere
+  mementa.py host <folder> --by Rosa       the whole private site as a plain folder for a web host, with real files. Lock the
+                                           place first: docs/HOST.md. It is not sent anywhere. Run it again to renew the folder
+                                           --for "Nora Example": only what is on her side; the rest is not in the folder
 
 The archive is the folder "Family Archive" in your home folder; -a <folder> says another one.
-Python 3.9 or later. Nothing to install."""
+Python 3.9 or later. Nothing to install: everything above works without the tools, except the lines that need one."""
 import argparse, json, os, sqlite3, sys, time
 
 sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import check, public, questions, serve, site, write
-from mementa.imports import folder, gedcom, takeout
+from mementa import bring, check, faces, film, interview, live, looking, propose, public, questions, repair, site, tools, words, write
+from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
-FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and papers: .txt, .md, .pdf, or scans', recordings='sound: interviews, tapes',
+FOLDERS = dict(photos='pictures; folders are welcome, their names help', films='films and videos', letters='letters and other documents: .pdf, .docx (Word), .txt, .md, or scans', recordings='sound: interviews, tapes',
                tree='a tree file from any program: .ged (GEDCOM)', takeout='an unpacked Google Takeout of Google Photos')
 
 
@@ -49,6 +66,7 @@ def new(a, title):
 def add(s, a):
     folder.run(s, a + '/originals')
     takeout.run(s, a + '/originals')
+    icloud.run(s, a + '/originals')
     gedcom.run(s, a + '/originals')
 
 
@@ -65,12 +83,16 @@ def allow(s, what, value, by):
 
 def status(s):
     n = lambda sql: s.one(sql)[0]
-    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM story')} stories")
+    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
     for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
         print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
-    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts')):
+    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces')):
         r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
         print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
+    print('  Tools here: ' + (', '.join(t for t in tools.CATALOG if tools.ready(t)) or 'none') + '. mementa.py tools shows them all')
+    n_ = len(propose.waiting(s))
+    if n_:
+        print(f'  {n_} things that somebody said wait for a yes')
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
 
@@ -78,8 +100,10 @@ def find(s, text):
     like = '%' + text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
     for t, show, cols in (('person', "name||' ('||CASE living WHEN 'no' THEN 'not living' WHEN 'yes' THEN 'living' ELSE 'living or not: unknown' END||')'", "name||coalesce((SELECT group_concat(name,' ') FROM other_name WHERE person_id=person.id),'')"),
                           ('item', "path||coalesce('  '||date,'')||coalesce('  '||title,'')", "path||coalesce(title,'')||coalesce(note,'')||coalesce(place,'')"),
-                          ('story', 'title', 'title||text'), ('source', 'title', 'title'), ('fact', "(SELECT name FROM person WHERE id=person_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=other_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
-                           "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
+                          ('story', 'title', 'title||text'), ('thing', "name||' ('||kind||coalesce(', '||what,'')||')'", "name||coalesce(what,'')||coalesce((SELECT group_concat(name,' ') FROM thing_name WHERE thing_id=thing.id),'')"), ('source', 'title', 'title'), ('fact', "(SELECT name FROM person WHERE id=person_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=other_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
+                           "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')"),
+                          ('thing_fact', "(SELECT name FROM thing WHERE id=thing_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=person_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
+                           "(SELECT name FROM thing WHERE id=thing_id)||coalesce((SELECT name FROM person WHERE id=person_id),'')||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
         for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\' LIMIT 40", like):
             print(f"{r['id']}  {t:7} {r['x']}")
 
@@ -95,6 +119,65 @@ def report(bad):
     return bool(bad)
 
 
+def looks(s, name):
+    d = looking.settle(site.collect(s.db, 'family')[0])
+    r = [i for i, p in d['people'].items() if name in (i, p['name'], *p.get('also', []))]
+    if len(r) != 1:
+        raise Stop(f'{len(r)} people are called "{name}". Use the id: mementa.py find "{name}"')
+    v = looking.view(d, r[0], site.eyes(s.db, d)[0])
+    for i in v['order']:
+        n, _, call, line = v['people'][i]
+        print(f"{n if n < looking.OTHER else '-'}  {call:24} {d['people'][i]['name']}{', ' + line if line else ''}")
+    seen = sum(x[1] < looking.OTHER for x in v['items'].values())
+    print(f"{seen} of {len(v['items'])} files show somebody on this side.")
+    if v['asks']:
+        print('Ask what they call: ' + ', '.join(d['people'][i]['name'] for i in v['asks']))
+
+
+def visitor(s, address, who, by, off=False, change=False):
+    if address:
+        if not (who or off) or not by:
+            raise Stop('Say who that is, and who says so: mementa.py visitor <address> --is "Name" --by "Keeper"   (or --is guest, or --off)')
+        write.run(s, dict(said_by=by, records=[dict(do='visitor', address=address, change=change, **(dict(off=True) if off else {'is': 'guest'} if who == 'guest' else dict(person=who)))]))
+    P = looking.settle(site.collect(s.db, 'family')[0])
+    for v in s.all('SELECT v.*, p.name, p.sees FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.yes_by IS NOT NULL, v.address'):
+        if v['yes_by']:
+            print(f"{v['address']}: {v['name'] or ', '.join(filter(None, (v['says'], v['who'])))}, said {v['yes_by']}. {'This person is not shown to anybody now, so the address opens nothing.' if v['sees'] == 'held' else 'Their own link ends with index.html#/i/' + v['key']}")
+        else:
+            print(f"{v['address']} waits for a yes. {'They say: ' + v['says'] + '. ' if v['says'] else ''}It could be: {', '.join(P['people'][i]['name'] for i in looking.likely(P, v['address'])[:3])}")
+    if not s.one('SELECT 1 FROM visitor'):
+        print('Nobody yet. Without this, everybody sees the family as it is, with full names.')
+
+
+def host(s, a, folder, by, me=None):
+    """everything the family sees, in one folder that any web host takes. Whoever can open it there sees all of it."""
+    if not by:
+        raise Stop('Say who asked for it: --by "Name". First read docs/HOST.md: this copy holds everything the family sees, so it needs a lock.')
+    out, home = os.path.realpath(os.path.expanduser(folder)), os.path.realpath(a)
+    if (out + os.sep).startswith(home + os.sep) or (home + os.sep).startswith(out.rstrip(os.sep) + os.sep):
+        raise Stop('Name a folder outside the archive.')
+    mark = out + '/.made-by-mementa'
+    if os.path.lexists(out) and not (os.path.isfile(mark) and open(mark, encoding='utf-8').read() == 'host'):
+        raise Stop(f'{out} is there already and is not such a copy. Name a new folder.')      # a copy for strangers must never turn into this one
+    d = site.build(s.db, a, out, host=True, me=me)
+    if report(check.archive(a) + check.pages(a, out)):
+        import shutil
+        shutil.rmtree(out)      # made a moment ago by this command
+        print('The copy was thrown away.')
+        return True
+    with s.change(f'{by} asked for a copy for a web host') as ch:
+        now = dict(value=time.strftime('%Y-%m-%d %H:%M:%S'), said_by=by)
+        ch.set('setting', 'web copy', **now) if ch.row('setting', 'web copy') else ch.add('setting', id='web copy', **now)
+    size = sorted((os.path.getsize(os.path.join(p, f)), f) for p, _, names in os.walk(out) for f in names)
+    mb = lambda n: f'{n / 1e6:.1f} MB' if n < 1e9 else f'{n / 1e9:.1f} GB'
+    print(f"{len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories in {out}")
+    print(f'{len(size)} files, {mb(sum(n for n, _ in size))} in all. The largest is {mb(size[-1][0])}.')
+    big = [f.split('-')[0].split('.')[0] for n, f in size if n > 25 * 1024 * 1024]
+    if big:
+        print(f"{len(big)} {'is' if len(big) == 1 else 'are'} larger than 25 MiB, which some hosts refuse (docs/HOST.md): {', '.join(d['items'][i].get('title') or s.one('SELECT path FROM item WHERE id=?', i)[0] for i in big[:5] if i in d['items'])}{' and more' if len(big) > 5 else ''}")
+    print('It holds only what is on the side of ' + d['people'][me]['name'] + ', and the names there, the living too.\nNothing was sent. Lock the place first, then upload, then try the lock: docs/HOST.md' if me else 'It holds everything the family sees: names, the living too, exact places, and what the cameras wrote into the files.\nNothing was sent. Lock the place first, then upload, then try the lock: docs/HOST.md')
+
+
 def load(path):
     try:
         with (sys.stdin if path == '-' else open(path, encoding='utf-8-sig')) as f:
@@ -105,27 +188,28 @@ def load(path):
         raise Stop(f'This is not JSON: {e}')
 
 
-def demo(port, only_make):
-    a = os.path.join(HERE, 'demo-archive')
+def demo(port, only_make, which):
+    a, ex = (os.path.join(HERE, 'demo-archive'), HERE + '/example') if which == 'wright' else (os.path.join(HERE, 'demo-two-sides'), HERE + '/example/two-sides')
     if not os.path.exists(a + '/demo-is-ready'):
         import shutil
         if os.path.exists(a):
             shutil.rmtree(a)      # a sample that stopped half way; only copies of example/ are in it
-        s = new(a, 'The Wrights')
+        s = new(a, 'The Wrights' if which == 'wright' else 'Two sides')
         for f in FOLDERS:
-            if os.path.exists(f'{HERE}/example/{f}'):
-                shutil.copytree(f'{HERE}/example/{f}', f'{a}/originals/{f}', dirs_exist_ok=True)
+            if os.path.exists(f'{ex}/{f}'):
+                shutil.copytree(f'{ex}/{f}', f'{a}/originals/{f}', dirs_exist_ok=True)
         add(s, a)
         allow(s, 'pictures', 'yes', 'the sample')
         allow(s, 'words', 'yes', 'the sample')
-        for f in sorted(os.listdir(HERE + '/example/said')):
-            write.run(s, load(f'{HERE}/example/said/{f}'))
+        for f in sorted(os.listdir(ex + '/said')):
+            write.run(s, load(f'{ex}/said/{f}'))
         open(a + '/demo-is-ready', 'w').close()
     s = Store(a + '/archive.sqlite')
     status(s)
-    build(s, a, sample=True)
+    sample = True if which == 'wright' else 'two-sides'
+    build(s, a, sample=sample)
     if not only_make:
-        serve.run(a + '/site', a, port)
+        live.run(a, port, add, sample=sample)
 
 
 def main():
@@ -134,24 +218,39 @@ def main():
     c = p.add_subparsers(dest='do', metavar='command', required=True)
     cmd = lambda n, *args, **kw: [c.add_parser(n, **kw)] and [c.choices[n].add_argument(*x, **y) for x, y in args]
     by, port = (('--by',), {}), (('--port',), dict(type=int, default=8870))
-    cmd('demo', port, (('--only-make',), dict(action='store_true')))
+    cmd('demo', (('which',), dict(nargs='?', choices=('wright', 'two-sides'), default='wright')), port, (('--only-make',), dict(action='store_true')))
     cmd('new', (('--title',), {}))
-    cmd('allow', (('what',), dict(choices=('pictures', 'words'))), (('value',), dict(choices=('yes', 'no'))), by)
-    for n in ('add', 'status', 'build', 'changes'):
+    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces'))), (('value',), dict(choices=('yes', 'no'))), by)
+    for n in ('status', 'build', 'changes'):
         cmd(n)
+    cmd('add', (('--from',), dict(dest='src')), (('--scan',), dict(action='store_true')), by)
+    cmd('interview', (('--for',), dict(dest='name', default='')))
+    cmd('tools', (('what',), dict(nargs='?', choices=('get',))), (('name',), dict(nargs='?', choices=tuple(tools.CATALOG))), by)
+    cmd('propose', (('file',), {}), description=propose.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    cmd('words', (('item',), {}), (('--language',), dict(help='two letters, when it is not found by itself: en, de, it')))
+    for n in ('read', 'dates', 'film'):
+        cmd(n, (('item',), {}))
+    cmd('repair', (('item',), {}), (('--do',), dict(dest='steps', required=True, help=', '.join(repair.STEPS) + '. turn=90 and straight=-1.5 take a number')), by)
     cmd('questions', (('--number',), dict(type=int, default=5)), (('--ids',), dict(action='store_true')))
     cmd('find', (('text',), {}))
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cmd('faces', (('file',), {}))
+    cmd('faces', (('file',), dict(help='find, forget, or a file')))
     cmd('serve', port)
     cmd('check', (('--all',), dict(action='store_true')))
     cmd('undo', (('number',), dict(type=int)))
     cmd('backup', (('folder',), {}))
     cmd('public', (('what',), dict(choices=('show', 'yes', 'no', 'copy'))), (('id',), {}), by)
+    cmd('host', (('folder',), {}), (('--for',), dict(dest='me')), by)
+    cmd('looks', (('name',), {}))
+    cmd('visitor', (('address',), dict(nargs='?')), (('--is',), dict(dest='who')), (('--off',), dict(action='store_true')), (('--change',), dict(action='store_true')), by)
     o = p.parse_args()
     a = os.path.abspath(os.path.expanduser(o.archive))
     if o.do == 'demo':
-        return demo(o.port, o.only_make)
+        return demo(o.port, o.only_make, o.which)
+    if o.do == 'tools':
+        if o.what and not o.name:
+            raise Stop('Which one? mementa.py tools shows them.')
+        return tools.get(o.name, o.by) if o.what else print(tools.show())
     if o.do == 'new':
         new(a, o.title)
         print(f'A new archive: {a}\nPut things into these folders. They are copies for the archive; nothing here changes them.')
@@ -161,7 +260,14 @@ def main():
         raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
     s = Store(a + '/archive.sqlite')
     if o.do == 'add':
+        there = {r[0] for r in s.all('SELECT id FROM item')}
+        if o.src:
+            bring.folder(s, o.src)
         add(s, a)
+        if o.scan:
+            fresh = [r['id'] for r in s.all("SELECT id FROM item WHERE kind='photo'") if r['id'] not in there]
+            if fresh:
+                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]))
     elif o.do == 'allow':
         allow(s, o.what, o.value, o.by)
     elif o.do == 'status':
@@ -175,6 +281,28 @@ def main():
         find(s, o.text)
     elif o.do == 'write':
         print('Written: ' + ', '.join(f'{n} {k}' for k, n in write.run(s, load(o.file)).items()) + f". Back with: mementa.py undo {s.one('SELECT max(id) FROM change')[0]}")
+    elif o.do == 'faces' and o.file == 'find':
+        faces.find(s)
+    elif o.do == 'faces' and o.file == 'forget':
+        faces.forget(s)
+        print('The measurements and the groups without a name are gone. Names that people gave stay.')
+    elif o.do == 'propose':
+        print(propose.add(s, load(o.file)), 'wait for a yes: mementa.py serve, and there "Is this right?"')
+    elif o.do == 'interview':
+        who = s.all('SELECT id FROM person WHERE name=? OR id=?', o.name, o.name)
+        print(interview.paper(s, who[0]['id'] if len(who) == 1 else None, o.name))
+    elif o.do == 'words':
+        words.hear(s, o.item, o.language)
+    elif o.do == 'read':
+        words.read(s, o.item)
+    elif o.do == 'dates':
+        words.dates(s, o.item)
+    elif o.do == 'film':
+        film.run(s, o.item)
+    elif o.do == 'repair':
+        steps = {k: v or True for k, _, v in (x.strip().partition('=') for x in o.steps.split(','))}
+        i, done = repair.run(s, o.item, steps, o.by)
+        print(f"A repaired copy: {', '.join(done['did'])}. Its id is {i}. The original is as it was. Back with: mementa.py undo {s.one('SELECT max(id) FROM change')[0]}")
     elif o.do == 'faces':
         try:
             print(write.faces(s, load(o.file)), 'faces in groups. mementa.py questions asks who they are.')
@@ -185,7 +313,7 @@ def main():
     elif o.do == 'serve':
         if not os.path.exists(a + '/site'):
             build(s, a)
-        serve.run(a + '/site', a, o.port)
+        live.run(a, o.port, add)
     elif o.do == 'check':
         return report(check.archive(a, o.all) + (check.pages(a, a + '/site') if os.path.exists(a + '/site') else []))
     elif o.do == 'changes':
@@ -202,6 +330,15 @@ def main():
         s.db.backup(b)
         b.close()
         print(f'{f}\nIt holds every name and story in plain form. The pictures are not in it: copy the folder originals too.')
+    elif o.do == 'host':
+        who = s.all('SELECT id FROM person WHERE name=? OR id=?', o.me, o.me) if o.me else []
+        if o.me and len(who) != 1:
+            raise Stop(f'{len(who)} people are called "{o.me}". Use the id: mementa.py find "{o.me}"')
+        return host(s, a, o.folder, o.by, who[0]['id'] if who else None)
+    elif o.do == 'looks':
+        looks(s, o.name)
+    elif o.do == 'visitor':
+        visitor(s, o.address, o.who, o.by, o.off, o.change)
     elif o.do == 'public':
         if o.what == 'show':
             print('\n'.join(public.show(s, o.id)))

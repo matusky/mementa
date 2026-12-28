@@ -7,10 +7,13 @@ WORD = 'January February March April May June July August September October Nove
 
 
 def tidy(d):
-    """a GEDCOM date -> 1987, 1987-07, 1987-07-14, 'about 1931', 'before 1950', 'after 1950', '1901 to 1905', or the words as they are"""
-    d = re.sub(r'@#D\w+@ ', '', ' '.join((d or '').split()).upper())
-    for a, w in enumerate(WORD):
-        d = re.sub(rf'\b{w.upper()}\b', M[a], d)
+    """a date as a tree file or a person writes it -> 1987, 1987-07, 1987-07-14, 'about 1931', 'before 1950', 'after 1950', '1901 to 1905'. One that cannot be read stays as it was written"""
+    said = re.sub(r'(?i)@#D\w+@ ', '', ' '.join((d or '').split()))
+    d = ' '.join(said.upper().replace(',', ' ').split())
+    d = re.sub(r'\b(\d\d?)(?:ST|ND|RD|TH)\b', r'\1', d)
+    for a, w in zip(M, WORD):
+        d = re.sub(rf'\b(?:{w.upper()}|{a}{"|SEPT" if a == "SEP" else ""})\b\.?', a, d)
+    d = re.sub(rf'\b({"|".join(M)}) (\d\d?) (?=\d{{4}}\b)', r'\2 \1 ', d)      # March 4, 1931 -> 4 March 1931
 
     def one(m):
         day, mon, y = m[1], m[2], m[3]
@@ -20,7 +23,18 @@ def tidy(d):
     d = re.sub(r'^BEF(?:ORE)?\b\.? ?', 'before ', d)
     d = re.sub(r'^AFT(?:ER)?\b\.? ?', 'after ', d)
     d = re.sub(r'^(?:BET|FROM) (\S+) (?:AND|TO) (\S+)$', r'\1 to \2', d)
-    return d
+    return d if read(d) else said
+
+
+def read(d):
+    """is it a date in the form of the archive, with days that exist?"""
+    day = r'\d{4}(?:-\d\d(?:-\d\d)?)?'
+    if not re.fullmatch(rf'(?:about |before |after )?{day}|{day} to {day}', d):
+        return False
+    try:
+        return all(datetime.date.fromisoformat(x) for x in re.findall(r'\d{4}-\d\d-\d\d', d))
+    except ValueError:
+        return False
 
 
 def year(d):

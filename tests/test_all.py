@@ -189,12 +189,57 @@ class Family(unittest.TestCase):
         with open(self.a + '/originals/photos/prints/1874 08396.jpg', 'r+b') as f: f.seek(900); f.write(b'x')
         self.assertTrue(any('was changed' in b for b in check.archive(self.a, True)))
 
+    def host(self, *more, to='/web'): return run('-a', self.a, 'host', self.t + to, *more)
+
+    def test_the_copy_for_a_web_host_holds_real_files(self):
+        i = self.phone(); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said); self.assertIn('Lock the place first', said); w = pathlib.Path(self.t, 'web')
+        self.assertFalse([f for f in w.rglob('*') if f.is_symlink()]); self.assertEqual((w / 'm' / (i + '.jpg')).read_bytes(), pathlib.Path(self.a, 'originals/photos/IMG_0412.jpg').read_bytes())
+        d = json.loads((w / 'data.js').read_text('utf-8')[len('window.FAMILY='):].rstrip().rstrip(';')); self.assertRegex(d['host'], r'^\d{4}-\d\d-\d\d$'); self.assertFalse(d['public'])
+        for x in d['items'].values():
+            for k in ('m', 's', 'l'):
+                if k in x: self.assertTrue((w / 'm' / x[k]).is_file(), x[k])
+        for f in ('index.html', 'site.js', 'icon.svg', 'icon-32.png', 'icon-180.png', '_headers'): self.assertTrue((w / f).is_file(), f)
+        self.assertEqual(self.s.one("SELECT said_by FROM setting WHERE id='web copy'")[0], 'Ines')
+        with contextlib.redirect_stdout(io.StringIO()): command.build(self.s, self.a)
+        self.assertNotIn('"host"', pathlib.Path(self.a, 'site/data.js').read_text('utf-8')[-400:])
+
+    def test_the_copy_for_a_web_host_needs_a_name(self):
+        with self.assertRaises(Stop): self.host()
+        self.assertFalse(os.path.exists(self.t + '/web'))
+
+    def test_what_is_held_is_not_in_the_copy_for_a_web_host(self):
+        i = self.item('1901-01 00481.jpg'); write.run(self.s, {'said_by': 'Pia', 'records': [{'do': 'hold', 'id': i}]}); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said)
+        self.assertNotIn(i, pathlib.Path(self.t, 'web/data.js').read_text('utf-8')); self.assertFalse([n for n in os.listdir(self.t + '/web/m') if i in n])
+
+    def test_the_copy_for_a_web_host_can_be_renewed(self):
+        self.host('--by', 'Ines'); pathlib.Path(self.t, 'web/old.txt').write_text('x'); bad, said = self.host('--by', 'Ines'); self.assertFalse(bad, said); self.assertFalse(os.path.exists(self.t + '/web/old.txt'))
+
+    def test_the_copy_for_a_web_host_takes_no_other_folder(self):
+        self.copy(); os.makedirs(self.t + '/mine'); pathlib.Path(self.t, 'mine/a.txt').write_text('x'); before = pathlib.Path(self.t, 'out/data.js').read_bytes()
+        for to in ('/out', '/mine', '/archive', '/archive/web', '/archive/site', ''):      # a copy for strangers, somebody's folder, the archive, and the folder around it
+            with self.assertRaises(Stop, msg=to): self.host('--by', 'Ines', to=to)
+        self.assertEqual(pathlib.Path(self.t, 'out/data.js').read_bytes(), before); self.assertEqual(pathlib.Path(self.t, 'mine/a.txt').read_text(), 'x'); self.assertTrue(os.path.exists(self.a + '/archive.sqlite'))
+
+    def test_a_pointer_in_the_copy_for_a_web_host_is_found(self):
+        self.host('--by', 'Ines'); os.symlink(self.a + '/archive.sqlite', self.t + '/web/m/x.jpg'); self.assertTrue(any('only a pointer' in b for b in check.pages(self.a, self.t + '/web')))
+
+    def test_large_files_are_named(self):
+        with open(self.a + '/originals/recordings/long talk.mp3', 'wb') as f: f.write(b'ID3'); f.truncate(26 * 1024 * 1024 + 1)
+        with contextlib.redirect_stdout(io.StringIO()): command.add(self.s, self.a)
+        _, said = self.host('--by', 'Ines'); self.assertIn('1 is larger than 25 MiB', said); self.assertIn('long talk.mp3', said)
+
+    def test_the_mark_is_the_same_everywhere(self):
+        d = re.search(r' d="(M16[^"]+)"', (ROOT / 'mementa/web/icon.svg').read_text())[1]
+        for f in ('mementa/web/site.js', 'mementa/live-pages/live.html') + (('page/index.html', 'page/where.html') if (ROOT / 'page').exists() else ()): self.assertIn(d, (ROOT / f).read_text('utf-8'), f)
+
     def test_the_server(self):
         with contextlib.redirect_stdout(io.StringIO()): command.build(self.s, self.a)
         s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.handler(self.a + '/site', self.a)); threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown)
         def get(p, **h):
             c = http.client.HTTPConnection('127.0.0.1', s.server_port); c.request('GET', p, headers=h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b
         self.assertEqual(get('/')[0], 200); self.assertEqual(get('/', Host='evil.example')[0], 403)
+        for h in ('127.0.0.1:8890@evil.example', 'localhost:', '127.0.0.1.evil.example', 'localhost:1:2'): self.assertEqual(get('/', Host=h)[0], 403, h)
+        self.assertEqual(get('/', Host='localhost:8890')[0], 200)
         for p in ('/../archive.sqlite', '/%2e%2e/archive.sqlite', '/m', '/.made-by-mementa'): self.assertEqual(get(p)[0], 404, p)
         f = next(n for n in os.listdir(self.a + '/site/m') if n.endswith('.mp4')); st, b = get('/m/' + f, Range='bytes=4-7'); self.assertEqual((st, b), (206, b'ftyp'))
 
@@ -223,6 +268,16 @@ class Family(unittest.TestCase):
                 if w.get('box'): self.assertGreater(w['px'], 0)
         self.assertFalse([n for n in os.listdir(self.a + '/site/m') if not re.fullmatch(r'\w+(-s|-l)?\.\w+', n)])      # no cut picture is saved
 
+    def test_the_sample_shows_what_the_first_page_names(self):
+        with contextlib.redirect_stdout(io.StringIO()): d = site.build(self.s.db, self.a, self.a + '/site')
+        self.assertTrue(d['places']); self.assertTrue(d['stories']); kinds = [x['kind'] for x in d['items'].values()]; self.assertIn('film', kinds)
+        t = d['items'][self.item('The telegram.jpg')]; self.assertEqual(t['kind'], 'letter'); self.assertIn('m', t); self.assertTrue(any('Success four flights' in w[1] for w in t['words'])); self.assertFalse(t.get('checked'))
+
+    def test_the_camera_s_spot_reaches_the_map(self):
+        i = self.phone(); x = site.collect(self.s.db, 'family')[0]['items'][i]; self.assertAlmostEqual(x['at'][0], 54.4856, 3); self.assertNotIn('place', x)
+        for t, n in (('person', self.id('Helen Wright')), ('item', i)): public.answer(self.s, n, True, 'Ines')
+        self.assertNotIn('at', site.collect(self.s.db, 'public')[0]['items'].get(i, {}))
+
     def test_dates_that_are_a_span(self):
         i = self.item('1899 00474.jpg'); write.run(self.s, {'said_by': 'Pia', 'records': [{'do': 'item', 'item': i, 'date': '1985 to 1990'}]})
         self.assertEqual(self.s.one('SELECT date FROM item WHERE id=?', i)[0], '1985 to 1990')
@@ -231,6 +286,9 @@ class Family(unittest.TestCase):
 class Small(unittest.TestCase):
     def test_dates(self):
         for a, b in {'14 FEB 1901': '1901-02-14', 'ABT 1927': 'about 1927', 'BET 1901 AND 1905': '1901 to 1905', 'NOV 1991': '1991-11', 'BEF 3 MAR 1950': 'before 1950-03-03', '@#DGREGORIAN@ 1 JAN 1900': '1900-01-01', '': ''}.items(): self.assertEqual(tidy(a), b)
+        for a in ('March 4, 1931', 'March 4 1931', 'Mar 4, 1931', 'Mar. 4 1931', 'march 4th, 1931', '4 March 1931', '4 Mar 1931', '1931-03-04'): self.assertEqual(tidy(a), '1931-03-04', a)
+        for a, b in {'Sept. 9, 1931': '1931-09-09', 'about March 4, 1931': 'about 1931-03-04', 'March, 1931': '1931-03', 'BET MAR 4 1931 AND APR 5 1932': '1931-03-04 to 1932-04-05'}.items(): self.assertEqual(tidy(a), b)
+        for a in ('Easter 1931', 'February 31, 1931', 'March 4 or 5, 1931', '1901, 1905', 'long ago'): self.assertEqual(tidy(a), a)
         self.assertEqual(year('about 1927'), 1927)
 
     def test_google_file_names(self):

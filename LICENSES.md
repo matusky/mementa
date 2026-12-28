@@ -9,14 +9,31 @@
 | The land on the map | `mementa/web/map.js` | Natural Earth, made simpler | public domain |
 | The sample: the words in `example/said/` and the tree | `example/` | written for Mementa, with the facts of the sources that are named there | MIT |
 | The sample: photographs, film, two old texts | `example/` | the lists below | no known restrictions, or public domain |
+| The made-up family: its words | `example/two-sides/` | written for Mementa | MIT |
+| The made-up family: photographs | `example/two-sides/photos/` | Wikimedia Commons, each one listed in [PICTURES.md](example/two-sides/PICTURES.md) | public domain, CC0, or no known restrictions |
 
 Not inside, and only used when they are on the computer already: Python (PSF license), SQLite (public domain, comes with Python), ImageMagick (its own free license), ffmpeg (LGPL or GPL), `sips` (part of macOS).
 
-Not inside on purpose: a face model (`docs/FACES.md`) and a program that writes down speech (`docs/READING.md`).
+## Bigger tools, not inside
+
+`mementa.py tools get <name>` loads these from their makers after a person's yes. Each stays under its own license; we hand none of them out. Looked at on 27 December 2026.
+
+| Tool | Parts | License |
+|---|---|---|
+| `faces` | [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet); [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface); OpenCV | MIT; Apache 2.0; Apache 2.0. What they learned from: `docs/FACES.md` |
+| `speech` | [faster-whisper](https://github.com/SYSTRAN/faster-whisper); [Whisper small](https://huggingface.co/Systran/faster-whisper-small) | MIT; MIT |
+| `reading` | Apple Vision, or [Tesseract](https://github.com/tesseract-ocr/tesseract) | part of macOS; Apache 2.0 |
+| `film` | [FFmpeg](https://ffmpeg.org/legal.html), when it is not here already through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | LGPL or GPL; BSD 2 |
+| `repair` | [OpenCV](https://github.com/opencv/opencv) | Apache 2.0 |
+| `scratches` | [LaMa](https://github.com/advimman/lama), as [the OpenCV Zoo gives it](https://github.com/opencv/opencv_zoo/tree/main/models/inpainting_lama) | Apache 2.0 |
+| `portraits` | [GFPGAN](https://github.com/TencentARC/GFPGAN); PyTorch; [spandrel](https://github.com/chaiNNer-org/spandrel) | Apache 2.0 **with parts for non-commercial use only** (StyleGAN2 from NVIDIA, DFDNet CC BY-NC-SA 4.0); BSD 3; MIT |
+| `color` | [DDColor](https://github.com/piddnad/DDColor); PyTorch; spandrel and its extra architectures | Apache 2.0; BSD 3; MIT. The extra package also holds code for other models, some under non-commercial licenses; Mementa loads only DDColor with it |
+
+Looked at and not used: CodeFormer and the face models of InsightFace (not for commercial use); [AuraFace](https://huggingface.co/fal/AuraFace-v1) (Apache 2.0, about 260 MB; not tried).
 
 ## The photographs of the sample
 
-All 45 are from the Prints and Photographs Division of the Library of Congress. The last column is the library's own rights line, as its record gave it on 27 December 2026. "No known restrictions" is what the library knows; it is not a promise. For Mementa the pictures were made smaller, and nothing else: nothing was cut off, coloured or repaired. Where a page shows only a face, it shows a part of the whole picture, and one press opens all of it.
+All 45 are from the Prints and Photographs Division of the Library of Congress. The last column is the library's own rights line, as its record gave it on 27 December 2026. "No known restrictions" is what the library knows; it is not a promise. For Mementa the pictures were made smaller, and nothing else: nothing was cut off, colored or repaired. One picture on mementa.ai (`page/pictures/repair.webp`) shows the repair page with the picture of May 1904, half as it is and half without its spots. Where a page shows only a face, it shows a part of the whole picture, and one press opens all of it.
 
 The library's titles and dates are here as the records give them. The titles in the sample itself are ours.
 
@@ -70,10 +87,15 @@ The library's titles and dates are here as the records give them. The titles in 
 | `glass plates/1921-02 00740.jpg` | [Orville with Scipio, a St. Bernard dog he acquired in March, 1917](https://www.loc.gov/item/2001696668/) | [1921 Feb.] | No known restrictions. |
 | `prints/1928 3a46870.jpg` | [Orville Wright, bust portrait, facing left](https://www.loc.gov/item/2005687268/) | 1928 | No known restrictions on publication. |
 
-## The film and the two texts
+## The film, the telegram and the two texts
 
 | File in `example/` | What it is | Rights |
 |---|---|---|
 | `1909 Fort Myer.mp4` in `films/` | Thirty silent seconds of [a film of the United States Army](https://catalog.archives.gov/id/24690), 27 July 1909, National Archives 24690, taken from the copy at archive.org/details/H-1185 | a work of the United States government, in the public domain |
+| `1903 The telegram.jpg` in `letters/` | [Telegram, Orville Wright to Bishop Milton Wright announcing the first successful powered flight, 17 December [1903]](https://www.loc.gov/item/mcc.061/), Library of Congress, Manuscript Division, Wright Brothers Papers. Only made smaller | the library says that the rights to the unpublished writings of Orville and Wilbur Wright in this collection [have been dedicated to the public](https://www.loc.gov/collections/wilbur-and-orville-wright-papers/about-this-collection/rights-and-access/) |
 | `1908 The bat.txt` in `letters/` | A part of "The Wright Brothers' Aeroplane" by Orville and Wilbur Wright, The Century Magazine, September 1908, read in [Project Gutenberg 25420](https://www.gutenberg.org/ebooks/25420) | printed before 1931: in the public domain in the United States |
 | `1913 The first flight.txt` in `letters/` | A part of "How We Made the First Flight" by Orville Wright, Flying, December 1913, read in [Project Gutenberg 25420](https://www.gutenberg.org/ebooks/25420) | printed before 1931: in the public domain in the United States |
+
+## On the web page only
+
+`page/pictures/` holds pictures of Mementa itself at work on the sample. `words.webp` shows a part of [a speech by Theodore Roosevelt, recorded in 1912](https://www.loc.gov/item/99391604/), Library of Congress, in the public domain, with the words as the program heard them. The recording is not part of the sample and has nothing to do with the Wright family.

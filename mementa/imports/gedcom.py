@@ -101,6 +101,8 @@ def one_file(store, path, name, say):
             elif dead and ch.row('person', i)['living'] == 'unknown':
                 ch.set('person', i, living='no')
             ids[r['x']] = i
+            if get(r, 'SEX') in ('M', 'F') and not ch.row('sex', i):      # for the words "aunt" and "uncle"
+                ch.add('sex', id=i, value=get(r, 'SEX'), said_by=by)
             for x in r['sub']:
                 if x['tag'] in FACT:
                     v = notes.get(x['val'], x['val'])

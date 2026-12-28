@@ -1,11 +1,12 @@
 """originals/photos, films, letters, recordings -> one item for each file. The files stay as they are.
 
 A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
-import hashlib, json, os, re, shutil, subprocess
-from .. import picture
+import hashlib, json, os, re, shutil, subprocess, zipfile, zlib
+import xml.etree.ElementTree as xml
+from .. import picture, tools
 
 KINDS = {'photo': '.jpg .jpeg .png .webp .gif .heic .heif .tif .tiff .avif', 'film': '.mp4 .mov .m4v .webm .avi .mkv .mpg .mpeg .3gp .mts',
-         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac', 'letter': '.txt .md .pdf'}
+         'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac .weba', 'letter': '.txt .md .pdf .docx'}
 KINDS = {e: k for k, v in KINDS.items() for e in v.split()}
 WORDS = ('.vtt', '.srt')
 NAMED = re.compile(r'(?<!\d)(19[0-9]{2}|20[0-4]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)')
@@ -27,17 +28,46 @@ def digest(path):
     return h.hexdigest()
 
 
+class Sums:
+    """a file that was not touched since the last time is not read again. check --all reads everything."""
+    def __init__(self, originals):
+        self.path, self.root, self.old, self.new = os.path.join(os.path.dirname(originals), 'cache', 'sums.json'), originals, {}, {}
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                self.old = json.load(f)
+        except (OSError, ValueError):
+            pass
+
+    def of(self, p):
+        full = os.path.join(self.root, p)
+        s = os.stat(full)
+        k = [s.st_size, s.st_mtime_ns, s.st_ino]
+        o = self.old.get(p)
+        self.new[p] = o if o and o[:3] == k else k + [digest(full)]
+        return self.new[p][3]
+
+    def keep(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + '.new', 'w', encoding='utf-8') as f:
+            json.dump(self.new, f)
+        os.replace(self.path + '.new', self.path)
+
+
 def film_says(path):
     """length, and the day and place that a phone wrote. Not the day on which an old tape was copied."""
     if not shutil.which('ffprobe'):
-        return {}
+        if not tools.program('ffmpeg'):
+            return {}
+        r = subprocess.run([tools.program('ffmpeg'), '-hide_banner', '-i', path], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+        m = re.search(r'Duration: (\d+):(\d\d):(\d\d\.\d+)', r.stderr)
+        return dict(seconds=round(int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]), 1)) if m else {}
     r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration:format_tags', '-of', 'json', path], stdin=subprocess.DEVNULL, capture_output=True, text=True)
     try:
         f = json.loads(r.stdout)['format']
     except (ValueError, KeyError):
         return {}
     t = {k.lower(): v for k, v in f.get('tags', {}).items()}
-    out = dict(seconds=round(float(f['duration']), 1)) if 'duration' in f else {}
+    out = dict(seconds=round(float(f['duration']), 1)) if re.match(r'[\d.]+$', str(f.get('duration'))) else {}
     d = t.get('com.apple.quicktime.creationdate', '')[:10]
     if re.fullmatch(r'\d{4}-\d\d-\d\d', d):
         out.update(date=d, date_from='camera')
@@ -68,6 +98,23 @@ def text_of(path):
         return b.decode('cp1252', 'replace')
 
 
+def word_file(path):
+    """the paragraphs of a Word document (.docx). One that is damaged has none; the file itself stays as it is."""
+    w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    try:
+        with zipfile.ZipFile(path) as z:
+            if z.getinfo('word/document.xml').file_size > 50_000_000:
+                return []
+            b = z.read('word/document.xml')
+        if b'<!DOCTYPE' in b or b'<!ENTITY' in b:      # Word writes neither: they could make a small file swell without end
+            return []
+        tree = xml.fromstring(b)
+    except (zipfile.BadZipFile, KeyError, xml.ParseError, OSError, RuntimeError, NotImplementedError, zlib.error):
+        return []
+    out = (' '.join(''.join((e.text or '') if e.tag == w + 't' else ' ' if e.tag in (w + 'tab', w + 'br') else '' for e in p.iter()).split()) for p in tree.iter(w + 'p'))
+    return [x for x in out if x]
+
+
 def words(ch, item, passages, by):
     if not ch.db.execute('SELECT 1 FROM passage WHERE item_id=?', (item,)).fetchone():
         for n, (t, s) in enumerate(passages):
@@ -76,8 +123,8 @@ def words(ch, item, passages, by):
 
 def run(store, originals, say=print):
     count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
-    seen, here = {}, []
-    for sub in ('photos', 'films', 'letters', 'recordings', 'takeout'):
+    seen, here, sums = {}, [], Sums(originals)
+    for sub in ('photos', 'films', 'letters', 'recordings', 'takeout', 'repaired'):
         here += list(files(originals, sub))
     old = {r['path']: r for r in store.all('SELECT * FROM item')}
     here.sort(key=lambda p: (p not in old, len(os.path.basename(p)), p))      # of two equal files the known one counts, then the one with the short name: not "12 copy.jpg"
@@ -88,13 +135,13 @@ def run(store, originals, say=print):
             kind = KINDS.get(ext)
             if p.startswith('letters/') and kind == 'photo':
                 kind = 'letter'      # a scan of a letter
-            if p.startswith('takeout/') and kind == 'letter' or ext in WORDS or ext == '.json':
+            if p.startswith('takeout/') and kind == 'letter' or ext in WORDS or ext in ('.json', '.csv'):
                 continue
             if not kind:
                 count['not_read'] += 1
                 continue
             full = os.path.join(originals, p)
-            s = digest(full)
+            s = sums.of(p)
             if s in seen:
                 count['twice'] += 1
                 continue
@@ -126,6 +173,8 @@ def run(store, originals, say=print):
             base = os.path.splitext(full)[0]
             if kind == 'letter' and ext in ('.txt', '.md'):
                 words(ch, i, [(None, ' '.join(x.split())) for x in re.split(r'\n\s*\n', text_of(full).replace('\r\n', '\n')) if x.strip()], 'the file')
+            if ext == '.docx':
+                words(ch, i, [(None, x) for x in word_file(full)], 'the file')
             for e in WORDS:
                 if kind in ('film', 'recording') and os.path.exists(base + e):
                     words(ch, i, cues(text_of(base + e)), 'the file')
@@ -133,6 +182,7 @@ def run(store, originals, say=print):
         for r in store.all('SELECT id, sha256 FROM item WHERE missing=0'):
             if r['sha256'] not in seen:
                 ch.set('item', r['id'], missing=1)
+    sums.keep()
     say(f"Files: {count['new']} new, {count['known']} known, {count['moved']} moved, {count['twice']} the same picture twice, {count['not_read']} of a kind that is not read.")
     lost = store.one('SELECT count(*) FROM item WHERE missing=1')[0]
     if lost:

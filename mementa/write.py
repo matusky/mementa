@@ -1,12 +1,15 @@
 """What an AI writes down for the family: one JSON file with records, each with the person who said it. All of it goes in, or nothing."""
-import json, os, re
+import json, os, re, secrets
+from .dates import tidy
 from .imports.folder import digest
 from .imports.takeout import label
+from .relations import WORDS
 from .store import Stop
 
 HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
  "source": "Rosa told it, 27 Dec 2026",     where it is known from, for facts and stories. Left out: "Told by Rosa"
  "link": "https://...",                    the web page of that source, if there is one
+ "source_item": "recordings/tape 1.m4a",   the recording, letter or picture that says it, if there is one
  "records": [
   {"do": "person", "as": "@max", "name": "Max Example", "living": "no"}      "as" gives a short name for use below in the same file. No name known: say it as they say it, "Rosa's grandfather"
   {"do": "fact", "person": "@max", "kind": "birth", "date": "1931-04-02", "place": "Bern", "text": "", "sure": "told"}
@@ -26,14 +29,27 @@ HELP = """{"said_by": "Rosa",                       who said it. Needed. Your ow
   {"do": "answer", "question": "<id>", "answer": "Uncle Max"}                for a question with [asked]. Without "answer": nobody knows
   {"do": "nobody knows", "about": "date", "ids": ["<id>"]}     for every other question of mementa.py questions: about is its word in brackets, ids are the numbers under it. It is not asked again
   {"do": "living", "person": "@max", "value": "no"}      {"do": "name", "person": "@max", "name": "Maxl"}      {"do": "rename", "person": "@max", "name": "Max E. Example"}
+  {"do": "sex", "person": "@max", "value": "M"}         M or F, for words such as aunt and uncle
+  {"do": "calls", "person": "@max", "looks": "Nora Example", "word": "Grandpa Max"}      what Nora calls Max. Without it: made from the tree, "Uncle Max", or the plain name
+  {"do": "kin", "person": "@lin", "word": "cousin", "other": "@max"}      Lin is the cousin of Max, when nobody knows the people in between
+  {"do": "visitor", "address": "nora@example.org", "person": "Nora Example"}      who somebody is that signs in with this address. said_by is the keeper, who says yes (docs/LOOKING.md). Without "person": they wait for a yes; "says" is what they wrote about themselves
+  {"do": "visitor", "address": "lin@example.org", "is": "guest", "says": "Lin"}      a "guest", or somebody "not in the tree". "off": true takes the address off the list; "change": true says that an address on the list is somebody else now
+  {"do": "thing", "as": "@boat", "name": "The Lina", "what": "a wooden rowing boat"}      a car, a boat, a ring, a table: whatever the family talks about
+  {"do": "pet", "as": "@rex", "name": "Rex", "what": "a brown dog"}                       it has a page like a person, and is never in the tree
+  {"do": "whose", "thing": "@boat", "person": "@max", "date": "1950 to 1971"}             who had it, one record for each person. Also for a pet
+  {"do": "thing fact", "thing": "@rex", "kind": "birth", "date": "1962"}      kind: birth, death, made, bought, home (where it is or was), gone, note, ... ; "date", "place", "text" and "sure" as in a fact
+  {"do": "tag", "item": "photos/box 1/12.jpg", "thing": "@boat"}      it is in this picture. "items", "folder", "t0", "box" and "sure" as in "in". A face program never says this
+        "thing" also goes into portrait, name and rename in place of "person", and a story takes "things": ["@boat"]
+  {"do": "same thing", "keep": "<thing>", "gone": "<thing>"}
   {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
   {"do": "same", "keep": "<person>", "gone": "<person>"} two records are one person, and somebody said so
   {"do": "hold", "id": "<id>"}   {"do": "release", "id": "<id>"}      off the private site too, and back
-  {"do": "wrong", "id": "<id>"}                          take out one fact, one "in", one story. Never a file. undo brings it back
+  {"do": "wrong", "id": "<id>"}                          take out one fact, one "in" or "tag", one story. Never a file. undo brings it back
  ]}
-A person or a file is named by its id, by "@short", by a full name that only one person has, or by the path of the file."""
+A person, a thing or a file is named by its id, by "@short", by a full name that only one of them has, or by the path of the file."""
 
-TABLES = ('person', 'fact', 'source', 'item', 'story', 'item_person', 'question')
+OPENS = ('person', 'fact', 'source', 'item', 'story', 'thing', 'thing_fact')      # what can be held, or be public
+TABLES = (*OPENS, 'item_person', 'item_thing', 'question')
 
 
 def where(db, row_id, tables=TABLES):
@@ -43,18 +59,40 @@ def where(db, row_id, tables=TABLES):
     raise Stop(f'There is no record with the id {row_id}.')
 
 
+def plain(t, k):
+    """one line of text: no list, no signs that nobody sees (some of them turn the writing round)"""
+    if t is not None and not isinstance(t, str):
+        raise Stop(f'"{k}" is text.')
+    return re.sub(r'[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+', ' ', t or '').strip()
+
+
+def seen(t, k):
+    """the name of somebody who may look: also no signs without a width. A story keeps them: some languages and emoji need them"""
+    return plain(re.sub(r'[\u00ad\u061c\u200b-\u200d\u2060\ufeff]+', '', t) if isinstance(t, str) else t, k)
+
+
 class Writer:
-    def __init__(self, store, ch, said_by, source, link=None):
+    def __init__(self, store, ch, said_by, source, link=None, heard=None):
         self.store, self.ch, self.by, self.source_title, self.link, self.short, self.made = store, ch, said_by, source, link, {}, {}
+        self.heard = self.items(dict(item=heard))[0] if heard else None
 
     def person(self, x):
         if x in self.short:
+            if not self.ch.row('person', self.short[x]):
+                raise Stop(f'{x} is a thing or a pet here, not a person.')
             return self.short[x]
         if not x or str(x).startswith('@'):
             raise Stop(f'No person has the short name {x} in this file.')
         r = self.store.all('SELECT DISTINCT p.id FROM person p LEFT JOIN other_name o ON o.person_id=p.id WHERE p.id=? OR p.name=? OR o.name=?', x, x, x)
         if len(r) != 1:
             raise Stop(f'{len(r)} people are called "{x}". Use the id: mementa.py find "{x}"')
+        return r[0][0]
+
+    def thing(self, x):
+        x = self.short.get(x, x)
+        r = self.store.all('SELECT DISTINCT t.id FROM thing t LEFT JOIN thing_name o ON o.thing_id=t.id WHERE t.id=? OR t.name=? OR o.name=?', x, x, x)
+        if len(r) != 1:
+            raise Stop(f'{len(r)} things or pets are called "{x}". Use the id: mementa.py find "{x}"')
         return r[0][0]
 
     def items(self, o):
@@ -79,13 +117,18 @@ class Writer:
 
     def source(self, title):
         r = self.store.one('SELECT id FROM source WHERE id=? OR title=?', title, title)
-        return r[0] if r else self.ch.add('source', title=title, link=self.link if title == self.source_title else None)
+        return r[0] if r else self.ch.add('source', title=title, link=self.link if title == self.source_title else None, item_id=self.heard if title == self.source_title else None)
 
     def do(self, o):
         o = dict(o)
         what, by, ch = o.pop('do', None), o.pop('said_by', self.by), self.ch
+        if isinstance(o.get('date'), str):
+            o['date'] = tidy(o['date'])
+        by = plain(by, 'said_by')
         if not by:
             raise Stop('Every record needs "said_by": the person who said it.')
+        if len(by) > 200:
+            raise Stop('"said_by" has at most 200 letters.')
         short, need = o.pop('as', None), lambda k: o[k] if o.get(k) not in (None, '') else self._need(what, k)
         some = lambda *ks: {k: o[k] for k in ks if k in o}
         i = None
@@ -99,7 +142,7 @@ class Writer:
             who = self.person(need('person'))
             if (o.get('kind') in ('parent', 'partner')) != bool(other) or other == who:
                 raise Stop('"parent" and "partner" need "other": another person. No other kind has it.')
-            i = ch.add('fact', person_id=who, other_id=other, kind=need('kind'), source_id=src, said_by=by, **some('date', 'place', 'text', 'sure'))
+            i = ch.add('fact', person_id=who, other_id=other, kind=need('kind'), source_id=src, said_by=by, picked=int(bool(o.get('picked'))), **some('date', 'place', 'text', 'sure'))
         elif what == 'item':
             f = some('title', 'note', 'date', 'place', 'credit', 'link')
             if f.get('date'):
@@ -129,8 +172,28 @@ class Writer:
             for x in self.store.all('SELECT * FROM item_label WHERE label_id=?', r[0]['id']):
                 if not self.store.one("SELECT 1 FROM item_person WHERE item_id=? AND person_id=? AND role='in'", x['item_id'], who):
                     ch.add('item_person', item_id=x['item_id'], person_id=who, box=x['box'], said_by=by)
+        elif what in ('thing', 'pet'):
+            if self.store.one('SELECT 1 FROM thing WHERE name=? AND kind=?', need('name'), what) and not o.get('another'):
+                raise Stop(f'There is a {what} called {o["name"]} already. Use that one, or add "another": true when it is a different one.')
+            i = ch.add('thing', kind=what, name=o['name'], said_by=by, **some('what'))
+        elif what in ('thing fact', 'whose'):
+            src = self.source(o.get('source') or self.source_title or f'Told by {by}')
+            if what == 'thing fact' and (o.get('person') or need('kind') == 'whose'):
+                raise Stop('Who had it is a record of its own: {"do": "whose", "thing": "...", "person": "..."}')
+            i = ch.add('thing_fact', thing_id=self.thing(need('thing')), person_id=self.person(need('person')) if what == 'whose' else None, kind='whose' if what == 'whose' else o['kind'], source_id=src, said_by=by, **some('date', 'place', 'text', 'sure'))
+        elif what == 'tag':
+            t = self.thing(need('thing'))
+            new = dict(said_by=by, **some('t0', 'sure'), **({'box': json.dumps(o['box'])} if o.get('box') else {}))
+            for x in self.items(o):
+                r = self.store.one('SELECT id FROM item_thing WHERE item_id=? AND thing_id=?', x, t)
+                if r:
+                    ch.set('item_thing', r[0], **new)
+                else:
+                    ch.add('item_thing', item_id=x, thing_id=t, **new)
+        elif what == 'same thing':
+            self.same_thing(self.thing(need('keep')), self.thing(need('gone')), by)
         elif what == 'portrait':
-            ch.set('person', self.person(need('person')), portrait=self.items(o)[0])
+            ch.set('thing', self.thing(o['thing']), portrait=self.items(o)[0]) if o.get('thing') else ch.set('person', self.person(need('person')), portrait=self.items(o)[0])
         elif what == 'place':
             r = self.store.one('SELECT id FROM place WHERE name=?', need('name'))
             if r:
@@ -142,6 +205,8 @@ class Writer:
             i = ch.add('story', title=need('title'), text=need('text'), said_by=by, source_id=self.source(src) if src else None, **some('date', 'written_by'))
             for p in o.get('people', []):
                 ch.add('story_link', story_id=i, person_id=self.person(p))
+            for t in dict.fromkeys(self.thing(t) for t in o.get('things', [])):
+                ch.add('story_thing', story_id=i, thing_id=t)
             for x in (self.items(o) if o.get('items') or o.get('folder') else []):
                 ch.add('story_link', story_id=i, item_id=x)
         elif what == 'words':
@@ -162,31 +227,79 @@ class Writer:
         elif what == 'living':
             ch.set('person', self.person(need('person')), living=need('value'))
         elif what == 'name':
-            i = ch.add('other_name', person_id=self.person(need('person')), name=need('name'), said_by=by)
+            i = ch.add('thing_name', thing_id=self.thing(o['thing']), name=need('name'), said_by=by) if o.get('thing') else ch.add('other_name', person_id=self.person(need('person')), name=need('name'), said_by=by)
+        elif what == 'rename' and o.get('thing'):
+            t = self.thing(o['thing'])
+            ch.add('thing_name', thing_id=t, name=ch.row('thing', t)['name'], said_by=by)
+            ch.set('thing', t, name=need('name'))
         elif what == 'rename':
             p = self.person(need('person'))
             ch.add('other_name', person_id=p, name=ch.row('person', p)['name'], said_by=by)
             ch.set('person', p, name=need('name'))
+        elif what == 'sex':
+            p = self.person(need('person'))
+            ch.set('sex', p, value=need('value'), said_by=by) if ch.row('sex', p) else ch.add('sex', id=p, value=need('value'), said_by=by)
+        elif what == 'calls':
+            looks, p = self.person(need('looks')), self.person(need('person'))
+            r = self.store.one('SELECT id FROM calls WHERE looks_id=? AND person_id=?', looks, p)
+            ch.set('calls', r[0], word=need('word'), said_by=by) if r else ch.add('calls', looks_id=looks, person_id=p, word=need('word'), said_by=by)
+        elif what == 'kin':
+            if need('word') not in WORDS:
+                raise Stop(f'"kin" knows these words: {", ".join(WORDS)}.')
+            ch.add('told_kin', person_id=self.person(need('person')), word=o['word'], other_id=self.person(need('other')), said_by=by)
+        elif what == 'visitor':
+            a = need('address')
+            a = a.strip() if isinstance(a, str) and a.isascii() else ''      # plain letters only: another alphabet has letters that look the same
+            a = a.lower()
+            if len(a) > 254 or len(a.partition('@')[0]) > 64 or any(len(x) > 63 for x in a.partition('@')[2].split('.')) or a.rpartition('.')[2].isdigit() or not re.fullmatch(r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", a):
+                raise Stop('This is no email address.')
+            r = self.store.one('SELECT id, who, person_id FROM visitor WHERE address=?', a)
+            if not any(o.get('off') is x for x in (None, True, False)):
+                raise Stop('"off" is true or false.')
+            if len(seen(o.get('says'), 'says')) > 80:
+                raise Stop('"says" has at most 80 letters.')
+            if o.get('off'):
+                if not r:
+                    raise Stop('This address is not on the list.')
+                return ch.take_out('visitor', r[0])
+            if o.get('is') not in (None, 'guest', 'not in the tree'):
+                raise Stop('"is" can be "guest" or "not in the tree".')
+            if o.get('person'):
+                p = self.person(o['person'])
+                if ch.row('person', p)['sees'] == 'held':
+                    raise Stop('This person is not shown to anybody. Pick somebody else.')
+                if ch.row('person', p)['living'] == 'no' or self.store.one("SELECT 1 FROM fact WHERE person_id=? AND kind='death'", p):
+                    raise Stop('This person has died. Pick somebody who can look.')
+                f = dict(person_id=p, yes_by=by, who='person', says=None)
+            else:
+                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=seen(o.get('says'), 'says') or None)
+            if r and r[1] != 'waits' and (r[1], r[2]) != (f['who'], f['person_id']) and o.get('change') is not True:
+                raise Stop('This address is on the list already, as somebody else. Say "change": true to change it.')
+            ch.set('visitor', r[0], **f) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f)
         elif what == 'pick':
             f = ch.row('fact', need('fact')) or self._need(what, 'fact')
             for r in self.store.all('SELECT id FROM fact WHERE person_id=? AND kind=?', f['person_id'], f['kind']):
+                if f['kind'] == 'parent' and (self.ch.row('sex', self.ch.row('fact', r[0])['other_id']) or {}).get('value') != (self.ch.row('sex', f['other_id']) or {}).get('value'):
+                    continue      # picking the father leaves the mother alone
                 ch.set('fact', r[0], picked=int(r[0] == f['id']))
         elif what == 'same':
             self.same(self.person(need('keep')), self.person(need('gone')), by)
         elif what in ('hold', 'release'):
-            t = where(ch.db, need('id'), TABLES[:5])
+            t = where(ch.db, need('id'), OPENS)
             ch.set(t, o['id'], sees='held' if what == 'hold' else 'family')
         elif what == 'wrong':
-            t = where(ch.db, need('id'), ('fact', 'item_person', 'story', 'question'))
+            t = where(ch.db, need('id'), ('fact', 'item_person', 'story', 'question', 'thing_fact', 'item_thing'))
             if t == 'story':
                 for r in self.store.all('SELECT id FROM story_link WHERE story_id=?', o['id']):
                     ch.take_out('story_link', r[0])
+                for r in self.store.all('SELECT id FROM story_thing WHERE story_id=?', o['id']):
+                    ch.take_out('story_thing', r[0])
             ch.take_out(t, o['id'])
         else:
             raise Stop(f'There is no "do": "{what}". See: mementa.py write --help')
         if short:
             if not i:
-                raise Stop('"as" goes only with a new person.')
+                raise Stop('"as" goes only with a new person, thing or pet.')
             self.short[short] = i
         self.made[what] = self.made.get(what, 0) + 1
 
@@ -202,9 +315,24 @@ class Writer:
                 ch.take_out('item_person', r['id'])
             else:
                 ch.set('item_person', r['id'], person_id=keep)
-        for t, c in (('fact', 'person_id'), ('fact', 'other_id'), ('other_name', 'person_id'), ('label', 'person_id'), ('story_link', 'person_id')):
+        for t, c in (('fact', 'person_id'), ('fact', 'other_id'), ('other_name', 'person_id'), ('label', 'person_id'), ('story_link', 'person_id'), ('thing_fact', 'person_id')):
             for r in self.store.all(f'SELECT id FROM {t} WHERE {c}=?', gone):
                 ch.set(t, r[0], **{c: keep})
+        for r in self.store.all('SELECT * FROM calls WHERE looks_id=?1 OR person_id=?1', gone):
+            a, b = (keep if r[k] == gone else r[k] for k in ('looks_id', 'person_id'))
+            if a == b or self.store.one('SELECT 1 FROM calls WHERE looks_id=? AND person_id=?', a, b):
+                ch.take_out('calls', r['id'])
+            else:
+                ch.set('calls', r['id'], looks_id=a, person_id=b)
+        for r in self.store.all('SELECT * FROM told_kin WHERE person_id=?1 OR other_id=?1', gone):
+            a, b = (keep if r[k] == gone else r[k] for k in ('person_id', 'other_id'))
+            ch.take_out('told_kin', r['id']) if a == b else ch.set('told_kin', r['id'], person_id=a, other_id=b)
+        for r in self.store.all('SELECT id FROM visitor WHERE person_id=?', gone):
+            ch.set('visitor', r[0], person_id=keep)
+        if s := ch.row('sex', gone):
+            ch.take_out('sex', gone)
+            if not ch.row('sex', keep):
+                ch.add('sex', id=keep, value=s['value'], said_by=s['said_by'])
         for r in self.store.all('SELECT id FROM fact WHERE person_id=other_id'):
             raise Stop('One of them is the parent or partner of the other. Ask again who they are.')
         for r in self.store.all("SELECT id FROM ref WHERE tbl='person' AND row_id=?", gone):
@@ -216,6 +344,26 @@ class Writer:
             ch.set('person', keep, living=g['living'] if k['living'] == 'unknown' else k['living'], sees='held' if 'held' in (k['sees'], g['sees']) else 'family')
         ch.take_out('person', gone)
 
+    def same_thing(self, keep, gone, by):
+        if keep == gone:
+            raise Stop('That is one record already.')
+        ch, k, g = self.ch, self.ch.row('thing', keep), self.ch.row('thing', gone)
+        if k['kind'] != g['kind']:
+            raise Stop('One is a pet and the other is a thing. Ask again.')
+        for t, c in (('item_thing', 'item_id'), ('story_thing', 'story_id')):
+            for r in self.store.all(f'SELECT * FROM {t} WHERE thing_id=?', gone):
+                if self.store.one(f'SELECT 1 FROM {t} WHERE {c}=? AND thing_id=?', r[c], keep):
+                    ch.take_out(t, r['id'])
+                else:
+                    ch.set(t, r['id'], thing_id=keep)
+        for t in ('thing_fact', 'thing_name'):
+            for r in self.store.all(f'SELECT id FROM {t} WHERE thing_id=?', gone):
+                ch.set(t, r[0], thing_id=keep)
+        if g['name'] != k['name']:
+            ch.add('thing_name', thing_id=keep, name=g['name'], said_by=by)
+        ch.set('thing', keep, what=k['what'] or g['what'], portrait=k['portrait'] or g['portrait'], sees='held' if 'held' in (k['sees'], g['sees']) else 'family' if k['sees'] != g['sees'] else k['sees'])
+        ch.take_out('thing', gone)
+
 
 def run(store, data):
     if isinstance(data, list):
@@ -224,7 +372,7 @@ def run(store, data):
         raise Stop('The file is {"said_by": "...", "records": [...]}. See: mementa.py write --help')
     n = 0
     with store.change(f"written down for {data.get('said_by') or 'the family'}") as ch:
-        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'))
+        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'), data.get('source_item'))
         for n, o in enumerate(data['records'], 1):
             try:
                 w.do(o)
