@@ -1,6 +1,6 @@
 """Who is looking, and what that changes: who comes first, by which name, and which pictures, stories and places are near.
 
-It knows no database and no page. It works on what site.collect gives: people with their facts, items, stories, places.
+It knows no database and no page. It works on what site.collect gives: people with their facts, things, items, stories, places.
     see = view(data, me, kin(data))      the family through the eyes of one person
     only(data, see)                      the same data without the other side: this is what a lock has to hand out
 The family stays one. Nothing here changes a fact; it only puts things in order and gives each person a name.
@@ -159,7 +159,21 @@ def view(data, me, k):
                 c = sum(any(w['id'] == mine[0] for w in data['items'][i].get('who', [])) for i in pics)
                 why = f"{c} picture{'s' * (c > 1)} with {say[mine[0]]}"
         places[name] = [much, OTHER if n is None else n, cap(why)]
-    return dict(me=me, order=order, people={x: [p['near'], p['side'], p['call'], p['line']] for x, p in people.items()}, items=items, stories=stories, places=places,
+    things = {}
+    for i, t in data.get('things', {}).items():      # a thing or a pet stands where the nearest person stands who had it; without an owner, where the people in its pictures stand
+        had = [f for f in t['facts'] if f.get('person')]
+        pics = [x for x in data['items'].values() if any(w['id'] == i for w in x.get('things', []))]
+        much, n, mine = weigh([f['person'] for f in had] or [w['id'] for x in pics for w in x.get('who', [])])
+        why = None
+        if mine and had:
+            has = {f['person']: P[f['person']]['living'] == 'yes' and not re.search(r' to |before', f.get('date') or '') for f in had}
+            l = [x for x in mine if has[x] == has[mine[0]]]
+            t_, many = there(l)
+            why = f"{t_} {'had' if not has[l[0]] else 'have' if many else 'has'} it"
+        elif mine:
+            why = f'in a picture with {say[mine[0]]}'
+        things[i] = [much, OTHER if n is None else n, cap(why)]
+    return dict(me=me, order=order, things=things, people={x: [p['near'], p['side'], p['call'], p['line']] for x, p in people.items()}, items=items, stories=stories, places=places,
                 asks=[x for x in order if k.asks(me, x)])
 
 
@@ -172,16 +186,19 @@ def only(data, see):
     A picture with somebody of yours stays; other people in it lose their names. What nobody has named yet stays out: nobody knows whose it is."""
     mine = {i for i, p in see['people'].items() if p[0] < OTHER}
     items = {i: {**x, **({'who': [w for w in x['who'] if w['id'] in mine]} if x.get('who') else {})} for i, x in data['items'].items() if see['items'][i][1] < OTHER}
+    things = {i: {**t, 'facts': [f for f in t['facts'] if not f.get('person') or f['person'] in mine], **({'portrait': None} if t.get('portrait') not in items else {})} for i, t in data.get('things', {}).items() if see['things'][i][1] < OTHER}
     for x in items.values():
         x.pop('labels', None)
+        if x.get('things'):
+            x['things'] = [w for w in x['things'] if w['id'] in things]
         if (x.get('made') or {}).get('from') not in items:
             x.get('made', {}).pop('from', None)
         if x.get('marks'):
             x['marks'] = [m for m in x['marks'] if not m[1] or m[1] in items]
     people = {i: {**p, 'facts': [f for f in p['facts'] if not f.get('other') or f['other'] in mine], **({'portrait': None} if p.get('portrait') not in items else {})} for i, p in data['people'].items() if i in mine}
-    stories = [{**s, 'people': [i for i in s['people'] if i in mine], 'items': [i for i in s['items'] if i in items]} for s in data['stories'] if see['stories'][s['id']][1] < OTHER]
-    used = {x.get('place') for x in items.values()} | {f.get('place') for p in people.values() for f in p['facts']}
-    out = {**data, 'people': people, 'items': items, 'stories': stories, 'places': {n: v for n, v in data['places'].items() if n in used}}
+    stories = [{**s, 'people': [i for i in s['people'] if i in mine], 'items': [i for i in s['items'] if i in items], 'things': [i for i in s.get('things', []) if i in things]} for s in data['stories'] if see['stories'][s['id']][1] < OTHER]
+    used = {x.get('place') for x in items.values()} | {f.get('place') for p in (*people.values(), *things.values()) for f in p['facts']}
+    out = {**data, 'things': things, 'people': people, 'items': items, 'stories': stories, 'places': {n: v for n, v in data['places'].items() if n in used}}
     for q in ('asked', 'open'):      # open questions are free words: they can name anybody
         out.pop(q, None)
     return out

@@ -1,0 +1,28 @@
+{"said_by": "the National Air and Space Museum",
+ "source": "1903 Wright Flyer, National Air and Space Museum",
+ "link": "https://airandspace.si.edu/collection-objects/1903-wright-flyer/nasm_A19610048000",
+ "records": [
+  {"do": "thing", "as": "@flyer", "name": "The Flyer", "what": "the flying machine of the first flight"},
+  {"do": "name", "thing": "@flyer", "name": "Kitty Hawk Flyer"},
+  {"do": "whose", "thing": "@flyer", "person": "Orville Wright"},
+  {"do": "whose", "thing": "@flyer", "person": "Wilbur Wright"},
+  {"do": "thing fact", "thing": "@flyer", "kind": "made", "date": "1903", "place": "Dayton"},
+  {"do": "thing fact", "thing": "@flyer", "kind": "note", "date": "1903-12-17", "place": "Kill Devil Hills", "text": "The first flight, 12 seconds and 120 feet. Three more followed that morning."},
+  {"do": "thing fact", "thing": "@flyer", "kind": "note", "date": "1913-03", "place": "Dayton", "text": "It lay in boxes behind the bicycle shop. In the flood they were under water and mud for eleven days."},
+  {"do": "thing fact", "thing": "@flyer", "kind": "note", "date": "1916", "text": "Orville took it out for the first time since Kitty Hawk, repaired it, and put it together again."},
+  {"do": "thing fact", "thing": "@flyer", "kind": "home", "date": "1928 to 1948", "place": "England", "text": "On loan to the Science Museum in London."},
+  {"do": "thing fact", "thing": "@flyer", "kind": "home", "date": "1948-12-17", "text": "Given to the Smithsonian Institution, 45 years to the day after the first flight. It is in the National Air and Space Museum."},
+  {"do": "tag", "item": "photos/glass plates/1903-12-17 00626.jpg", "thing": "@flyer", "said_by": "the title of the photograph, Library of Congress"},
+  {"do": "tag", "item": "letters/1913 The first flight.txt", "thing": "@flyer", "said_by": "Orville Wright"},
+  {"do": "portrait", "thing": "@flyer", "item": "photos/glass plates/1903-12-17 00626.jpg"},
+
+  {"do": "thing", "as": "@bat", "name": "The bat", "what": "a flying toy of cork, bamboo, and paper", "said_by": "Wilbur and Orville Wright"},
+  {"do": "whose", "thing": "@bat", "person": "Wilbur Wright", "date": "1878", "said_by": "Wilbur and Orville Wright", "source": "The Wright Brothers' Aeroplane, The Century Magazine, September 1908"},
+  {"do": "whose", "thing": "@bat", "person": "Orville Wright", "date": "1878", "said_by": "Wilbur and Orville Wright", "source": "The Wright Brothers' Aeroplane, The Century Magazine, September 1908"},
+  {"do": "thing fact", "thing": "@bat", "kind": "note", "date": "1878", "text": "Their father brought it home. It lasted only a short time.", "said_by": "Wilbur and Orville Wright", "source": "The Wright Brothers' Aeroplane, The Century Magazine, September 1908"},
+  {"do": "tag", "item": "letters/1908 The bat.txt", "thing": "@bat", "said_by": "Wilbur and Orville Wright"},
+
+  {"do": "pet", "as": "@scipio", "name": "Scipio", "what": "a St. Bernard", "said_by": "the title of the photograph, Library of Congress"},
+  {"do": "whose", "thing": "@scipio", "person": "Orville Wright", "date": "after 1917-03", "text": "Orville got the dog in March 1917.", "said_by": "the title of the photograph, Library of Congress", "source": "The titles of the photographs"},
+  {"do": "tag", "item": "photos/glass plates/1921-02 00740.jpg", "thing": "@scipio", "said_by": "the title of the photograph, Library of Congress"}
+ ]}

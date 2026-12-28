@@ -49,6 +49,8 @@ A marriage with an end, such as `1990 to 2003`, joins two sides only for the chi
 
 Pictures with nobody named are on no side. They stay visible, at the end.
 
+A thing or a pet stands where its nearest owner stands ([Things and pets](THINGS.md)).
+
 ## When two people disagree
 
 There is one tree for all. When two sources give different years, both stay, each with who said it. Pick one with `{"do": "pick", "fact": "<id>"}`. The page shows that one, with a small sign "Two versions". One press shows the other.

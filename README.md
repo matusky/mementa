@@ -15,6 +15,7 @@ You build the site on your own computer with your own AI app. Then you can keep 
 - **Photos.** See who is in each one, and watch a person grow up through the years.
 - **Home movies.** Play your films, with who is in them, when, and where.
 - **Places.** See your photos on a map, and add a place with one press.
+- **Things and pets.** Give the boat, the first car, or the dog a page of its own, with who had it and its photos ([how](docs/THINGS.md)).
 - **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
 - **Family tree.** Bring one from another program, or build it as you talk.
 - **Your own view.** Say which one you are. Your closest people come first, by the names you use: Dad for you, Grandpa Joe for your daughter ([how](docs/LOOKING.md)).
@@ -79,7 +80,7 @@ Start while the people who remember can still tell you. They can say who is in a
 - **Repairs.** A repair is always a copy beside the original. Redrawn faces may not look like the person, and added color is a guess. The copy says so.
 - **Extra tools.** Faces, speech, reading, film, and repair need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.
 
-The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Where your site can live](docs/HOST.md), [Free places and programs](docs/FREE.md).
+The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Things and pets](docs/THINGS.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Where your site can live](docs/HOST.md), [Free places and programs](docs/FREE.md).
 
 ## What it cannot do yet
 

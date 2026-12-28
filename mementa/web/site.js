@@ -1,6 +1,6 @@
 // The pages of the archive. Everything comes from data.js in this folder; nothing is asked from outside.
 'use strict';
-const F = window.FAMILY, $ = document.getElementById.bind(document), P = F.people, I = F.items;
+const F = window.FAMILY, $ = document.getElementById.bind(document), P = F.people, I = F.items, T = F.things || {};
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // h('p', {class: 'x'}, 'words', node...): words are always words, never HTML
 function h(tag, at, ...kids) {
@@ -116,6 +116,13 @@ const paras = t => t.split(/\n\s*\n/).map(p => h('p', {}, p));
 const stories = l => h('div', { class: 'cards' }, l.map(s => { const x = s.items.map(i => items[i]).find(x => x.s); return h('a', { class: 'card', href: '#/story/' + s.id }, x && h('span', { class: 'pic' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('b', {}, s.title), why('stories', s.id) && h('span', { class: 'because' }, why('stories', s.id)), h('span', { class: 'say' }, s.text.split(/(?<=[.?!])\s/)[0])); }));
 const web = (u, t) => /^https?:/.test(u || '') ? h('a', { class: 'link', href: u, rel: 'noreferrer' }, t) : t;
 const by = f => ['Source: ', f.item ? h('a', { class: 'link', href: '#/item/' + f.item }, f.source) : web(f.link, f.source), f.source === f.by ? '.' : '. Said by ' + f.by + '.'];
+// ---- things and pets: a page like a person's, and never in the tree ----
+const onThing = id => !S || all || !S.things || !S.things[id] || S.things[id][1] < OTHER, inIt = id => list.filter(x => (x.things || []).some(w => w.id === id));
+const thingPic = id => { const l = inIt(id).filter(x => x.s && isPicture(x)); return l.find(x => x.id === T[id].portrait) || (has(items, T[id].portrait || '') && items[T[id].portrait].s ? items[T[id].portrait] : l.sort(byYear)[0]); };
+const thingYears = id => { const y = k => year((T[id].facts.find(f => k.includes(f.kind)) || {}).date), a = y(['birth', 'made']), b = y(['death', 'gone']); return a && b ? a + ' to ' + b : a ? (T[id].kind === 'pet' ? 'born ' : 'made ') + a : b ? 'until ' + b : ''; };
+const things = l => h('div', { class: 'people' }, l.map(w => { const id = w.id || w, x = thingPic(id); return h('a', { href: '#/thing/' + id }, x && h('span', { class: 'round' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), (w.sure === 'maybe' ? 'maybe ' : '') + T[id].name); }));
+const thingTiles = l => h('div', { class: 'kids spots' }, l.map(id => { const x = thingPic(id); return h('a', { href: '#/thing/' + id }, h('span', { class: 'pic' }, x && h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('b', {}, T[id].name), h('small', {}, why('things', id) || T[id].what)); }));
+const theirs = id => Object.keys(T).filter(t => T[t].facts.some(f => f.person === id));
 const papersList = l => h('div', { class: 'lines' }, l.map(x => h('div', { class: x.s && 'seen' }, x.s && h('a', { class: 'small', href: '#/item/' + x.id, tabindex: -1, 'aria-hidden': 'true' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('a', { href: '#/item/' + x.id }, h('b', {}, name(x))), h('span', { class: 'from' }, [say(x.date), x.place].filter(Boolean).join(', ')))));
 
 let trail = [];      // the row somebody came along: the arrows go on in it
@@ -225,7 +232,7 @@ const V = {
     const s = F.stories.find(s => s.id === id); if (!s) return null;
     const l = s.items.map(i => items[i]), x = l.find(x => x.s && x.kind === 'photo') || l.find(x => x.s);
     return [h('div', { class: 'opening' }, x && h('a', { class: 'pic', href: '#/item/' + x.id, 'aria-label': about(x) }, h('img', { src: 'm/' + (x.kind === 'photo' && x.m || x.s), alt: '' })),
-      h('div', {}, h('h1', {}, s.title), h('div', { class: 'words' }, paras(s.text)), h('p', { class: 'credit', style: 'margin:20px 0' }, s.source && s.source !== 'Told by ' + s.by && ['Source: ', web(s.link, s.source), '. '], `Told by ${s.by}.${s.written_by ? ' Written down by ' + s.written_by + '.' : ''}`), people(s.people))), l.length > 1 && rows(l.filter(q => q !== x))];
+      h('div', {}, h('h1', {}, s.title), h('div', { class: 'words' }, paras(s.text)), h('p', { class: 'credit', style: 'margin:20px 0' }, s.source && s.source !== 'Told by ' + s.by && ['Source: ', web(s.link, s.source), '. '], `Told by ${s.by}.${s.written_by ? ' Written down by ' + s.written_by + '.' : ''}`), people(s.people), (s.things || []).length > 0 && things(s.things))), l.length > 1 && rows(l.filter(q => q !== x))];
   },
   item(id) {
     const x = items[id]; if (!x) return null;
@@ -244,10 +251,11 @@ const V = {
     const voices = list.filter(q => (q.marks || []).some(k => k[1] === id)).map(q => { const k = q.marks.find(k => k[1] === id), a = q.m && h(q.kind === 'film' ? 'video' : 'audio', { src: 'm/' + q.m + (k[0] ? '#t=' + k[0] : ''), controls: true, preload: 'metadata', playsinline: true }), end = q.marks.map(k => k[0]).filter(t => t > k[0])[0] ?? 1e9; return h('div', { class: 'voice' }, h('b', {}, k[3]), h('span', { class: 'soft' }, ', ' + say(q.date)), a, (q.words || []).filter(w => w[0] == null || w[0] >= k[0] - 1 && w[0] < end).map(w => h('p', {}, w[1])), h('p', { class: 'from' }, h('a', { class: 'link', href: '#/item/' + q.id }, 'The whole recording'))); });
     const switcher = (of || copies.length > 0) && h('p', { class: 'which' }, h('a', { href: '#/item/' + (of || x).id, 'aria-current': of ? null : 'true' }, 'As it is'), (of ? list.filter(q => copyOf(q) === of) : copies).map((q, k, l) => h('a', { href: '#/item/' + q.id, 'aria-current': q.id === id ? 'true' : null }, 'Repaired copy' + (l.length > 1 ? ' ' + (k + 1) : ''))));
     const changed = x.made && h('p', { class: 'changed' }, h('b', {}, 'A copy that was changed. '), x.made.how, x.made.faces && ' A program drew the faces: they may not look like the person.', x.made.color && ' The colors are a guess.');
-    const able = LIVE && !of && h('p', { class: 'able' }, x.kind === 'photo' && h('a', { href: 'live/#tell/item/' + id }, 'Tell about this one'), h('a', { href: 'live/#where/' + id }, 'Say when and where'), x.kind === 'photo' && h('a', { href: 'live/#repair/' + id }, 'Make a repaired copy'));
+    const able = LIVE && !of && h('p', { class: 'able' }, x.kind === 'photo' && h('a', { href: 'live/#tell/item/' + id }, 'Tell about this one'), h('a', { href: 'live/#inside/' + id }, 'What’s in this?'), h('a', { href: 'live/#where/' + id }, 'Say when and where'), x.kind === 'photo' && h('a', { href: 'live/#repair/' + id }, 'Make a repaired copy'));
     const parts = (x.scenes || []).length > 1 && h('div', { class: 'scenes' }, x.scenes.map(([t, s]) => h('button', { onclick: () => jump(t), 'aria-label': 'Go to ' + clock(t) }, h('img', { src: 'm/' + s, alt: '', loading: 'lazy' }), h('i', {}, clock(t)))));
     return [stage, parts, h('div', { class: 'about', style: stage ? null : 'position:relative' }, h('h1', {}, name(x)), h('p', { class: 'soft' }, [say(x.date), x.place].filter(Boolean).join(', ') || 'When and where: not known.'), why('items', id) && h('p', { class: 'because' }, why('items', id) + '.'), switcher, changed, of && (of.who || []).length > 0 && people(of.who.filter(w => has(P, w.id))),
       ['in', 'wrote', 'speaks', 'named'].map(r => { const l = who.filter(w => w.role === r); return l.length > 0 && h('div', {}, role[r] && h('p', { class: 'soft', style: 'margin-bottom:6px' }, role[r]), people(l)); }),
+      (x.things || []).length > 0 && things(x.things),
       (x.labels || []).length > 0 && h('p', {}, 'Not said yet who this is: ' + x.labels.join(', ')), x.note && h('p', {}, x.note), (x.marks || []).some(k => k[1]) && rows([...new Set(x.marks.map(k => k[1]).filter(k => k && has(items, k)))].map(k => items[k])), voices.length > 0 && h('div', { class: 'voices' }, h('h2', {}, 'Told about this picture'), voices), able,
       cues.length > 0 && h('div', { class: 'words' }, cues),
       tales.length > 0 && h('p', {}, tales.length > 1 ? 'In the stories ' : 'In the story ', tales.map((s, k) => [k > 0 && ', ', h('a', { class: 'link', href: '#/story/' + s.id }, s.title)])),
@@ -266,8 +274,22 @@ const V = {
     const sib = byBirth(new Set(kin(id, 'parent').flatMap(q => kin(q, 'child')).filter(q => q !== id))), close = [['Parents', byBirth(kin(id, 'parent'))], ['With', kin(id, 'partner')], ['Brothers and sisters', sib], ['Children', byBirth(kin(id, 'child'))]].filter(q => q[1].length), facts = p.facts.filter(f => f.kind !== 'parent' && f.kind !== 'child' && !(DOUBT.includes(f.kind) && versions(id, f.kind).length > 1));
     return [h('div', { class: 'head' }, grow, h('div', {}, h('h1', {}, nm(id)), S && h('p', { class: 'real' }, nm(id) !== p.name && h('b', {}, p.name), line(id) && h('span', {}, line(id) === 'you' ? 'This is you' : cap(line(id)))), h('p', { class: 'soft', style: 'font-size:18px' }, [years(id), (p.also || []).length > 0 && 'also ' + p.also.join(', ')].filter(Boolean).join('; '), DOUBT.filter(k => versions(id, k).length > 1).map(k => h('button', { class: 'two', onclick: () => { const e = document.querySelector('.disputed'); e.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }); } }, 'Two versions'))), close.length > 0 && h('dl', { class: 'kin' }, close.map(([t, l]) => [h('dt', {}, t), h('dd', {}, people(l))])), close.length > 0 && links(id))),
       tales.length > 0 && part('Stories', stories(tales)), pics.length > 0 && part('Through the years', rows(pics, true)),
+      theirs(id).length > 0 && part('Things and pets', thingTiles(theirs(id))),
       p.facts.length > 0 && part('What we know, and from whom', h('div', { class: 'lines' }, DOUBT.filter(k => versions(id, k).length > 1).map(k => disputed(versions(id, k), row)), facts.map(row))),
       other.length > 0 && part('Documents and sound', papersList(other)), close.length > 0 && part('', h('p', { style: 'font-weight:600' }, h('a', { class: 'more', href: '#/tree/' + id }, 'The tree round ' + (S ? (id === S.me ? 'you' : nm(id)) : p.name.split(' ')[0]))))];
+  },
+  things() {
+    const l = much('things', Object.keys(T).filter(onThing), id => id), of = k => l.filter(id => T[id].kind === k);
+    return [h('h1', {}, of('pet').length && of('thing').length ? 'Things and pets' : of('pet').length ? 'Pets' : 'Things'), of('thing').length > 0 && part(of('pet').length && 'Things', thingTiles(of('thing'))), of('pet').length > 0 && part(of('thing').length && 'Pets', thingTiles(of('pet')))];
+  },
+  thing(id) {
+    if (!has(T, id)) return null;
+    const t = T[id], x = thingPic(id), mine = inIt(id), pics = mine.filter(isPicture).sort(byYear), other = mine.filter(q => !isPicture(q)), tales = F.stories.filter(s => (s.things || []).includes(id)), had = t.facts.filter(f => f.person), facts = t.facts.filter(f => !f.person);
+    const word = { birth: 'Born', death: 'Died', made: 'Made', bought: 'Bought', home: 'Where', gone: 'Gone', note: 'Remembered' };
+    const row = f => h('div', {}, h('b', {}, f.person ? 'Whose' : word[f.kind] || cap(f.kind)), ' ', f.person && h('a', { class: 'link', href: '#/person/' + f.person }, nm(f.person)), f.person && ' ', [say(f.date), f.place].filter(Boolean).join(', '), f.text && [f.date || f.place ? '. ' : '', f.text], ' ', f.sure === 'maybe' && h('span', { class: 'maybe' }, 'maybe'), h('span', { class: 'from' }, by(f)));
+    return [h('div', { class: 'head thing' }, x && h('a', { class: 'pic', href: '#/item/' + x.id, 'aria-label': about(x) }, h('img', { src: 'm/' + (x.kind === 'photo' && x.m || x.s), alt: '' })), h('div', {}, h('h1', {}, t.name), h('p', { class: 'soft', style: 'font-size:18px' }, [t.what && cap(t.what), thingYears(id), (t.also || []).length > 0 && 'also ' + t.also.join(', ')].filter(Boolean).join('; ')), why('things', id) && h('p', { class: 'because' }, why('things', id) + '.'),
+      had.length > 0 && h('dl', { class: 'kin' }, h('dt', {}, 'Whose'), h('dd', {}, people([...new Map(had.map(f => [f.person, { id: f.person, sure: f.sure }])).values()]))))),
+      tales.length > 0 && part('Stories', stories(tales)), pics.length > 0 && part('Through the years', rows(pics, true)), t.facts.length > 0 && part('What we know, and from whom', h('div', { class: 'lines' }, [...had, ...facts].map(row))), other.length > 0 && part('Documents and sound', papersList(other))];
   },
   tree(id) {
     // without a name: the person with the most people round them, two steps far
@@ -316,13 +338,13 @@ function links(...ids) {
   const all = new Map(); for (const id of ids) for (const f of P[id].facts) if (['parent', 'child', 'partner'].includes(f.kind)) all.set(f.source + f.by, f);
   return all.size > 0 && h('p', { class: 'credit', style: 'margin-top:18px' }, 'Family links: ', [...all.values()].map((f, k) => [k > 0 && ' ', ...by(f).slice(1)]));
 }
-const there = l => l.filter(x => x[2]), NAV = there([['pictures', 'Years', pictures.length], ['tree', 'Tree', Object.keys(P).length], ['stories', 'Stories', F.stories.length], ['places', 'Places', Object.keys(F.places).length + unnamed().length]]);
+const there = l => l.filter(x => x[2]), NAV = there([['pictures', 'Years', pictures.length], ['tree', 'Tree', Object.keys(P).length], ['stories', 'Stories', F.stories.length], ['places', 'Places', Object.keys(F.places).length + unnamed().length], ['things', 'Things', Object.keys(T).length]]);
 const MORE = there([['people', 'Everyone', Object.keys(P).length], ['letters', 'Documents and sound', papers.length], ['questions', 'What we do not know yet', (F.asked || []).length + (F.open || []).length]]);
 const where = {};
 let now = null;
 function go(stay) {
   const key = location.hash.replace(/^#\/?/, ''), [v, id] = key.split('/'); if (now !== null) where[now] = scrollY; timers.forEach(clearInterval); timers = [];
-  const page = has(V, v) ? V[v](decodeURIComponent(id || '')) : null, tab = { item: (items[id] || {}).words ? 'letters' : 'pictures', story: 'stories' }[v] || v;
+  const page = has(V, v) ? V[v](decodeURIComponent(id || '')) : null, tab = { item: (items[id] || {}).words ? 'letters' : 'pictures', story: 'stories', thing: 'things' }[v] || v;
   $('main').replaceChildren(...[page || [h('h1', {}, 'This page is not here'), h('p', { class: 'soft' }, 'It may have been taken out, or it never was.')]].flat(9).filter(Boolean));
   $('top').replaceChildren(h('a', { class: 'home', href: '#/' }, F.title), h('nav', { 'aria-label': 'Pages' }, NAV.map(([k, t]) => h('a', { href: '#/' + k, class: k === tab ? 'on' : null, 'aria-current': k === v ? 'page' : null }, t))));
   const t = $('main').querySelector('h1'); document.title = v && t ? t.textContent + ' · ' + F.title : F.title;

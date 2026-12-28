@@ -302,7 +302,7 @@ class Small(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             import sqlite3
             db = sqlite3.connect(t + '/archive.sqlite'); db.executescript((ROOT / 'mementa/schema.sql').read_text('utf-8')); db.execute('PRAGMA user_version=1'); db.commit(); db.close()
-            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 3)); s.db.close()
+            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 4)); s.db.close()
 
     def test_the_helpers_stay_off_the_internet(self):
         for f in (ROOT / 'helpers').glob('*.py'):

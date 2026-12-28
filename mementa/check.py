@@ -17,11 +17,11 @@ def archive(folder, whole=False):
     db.execute('PRAGMA query_only=ON')
     if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or db.execute('PRAGMA foreign_key_check').fetchone():
         bad.append('the archive file itself is damaged: take the last backup')
-    for t in ('person', 'other_name', 'fact', 'item_person', 'story', 'place'):
+    for t in ('person', 'other_name', 'fact', 'item_person', 'story', 'place', 'thing', 'thing_name', 'thing_fact', 'item_thing'):
         n = db.execute(f"SELECT count(*) FROM {t} WHERE trim(said_by)=''").fetchone()[0]
         if n:
             bad.append(f'{n} records in "{t}" do not say who said it')
-    n = db.execute('SELECT count(*) FROM fact f LEFT JOIN source s ON s.id=f.source_id WHERE s.id IS NULL').fetchone()[0]
+    n = sum(db.execute(f'SELECT count(*) FROM {t} f LEFT JOIN source s ON s.id=f.source_id WHERE s.id IS NULL').fetchone()[0] for t in ('fact', 'thing_fact'))
     if n:
         bad.append(f'{n} facts have no source')
     for path, sha, size in db.execute('SELECT path, sha256, bytes FROM item WHERE missing=0'):
@@ -37,7 +37,7 @@ def archive(folder, whole=False):
                     h.update(b)
             if h.hexdigest() != sha:
                 bad.append(f'{path} was changed')
-    for t in ('person', 'fact', 'source', 'item', 'story'):
+    for t in ('person', 'fact', 'source', 'item', 'story', 'thing', 'thing_fact'):
         for (i,) in db.execute(f"SELECT id FROM {t} WHERE sees='public' AND id NOT IN (SELECT row_id FROM yes WHERE tbl=?)", (t,)):
             bad.append(f'{t} {i} is public without a yes')
     db.close()
@@ -61,7 +61,7 @@ def pages(folder, site):
             if 'w3.org' not in u:
                 bad.append(f'{n} asks an address outside: {u[:60]}')
     shut = "sees<>'public'" if pub else "sees='held'"
-    for t in ('person', 'fact', 'source', 'item', 'story'):
+    for t in ('person', 'fact', 'source', 'item', 'story', 'thing', 'thing_fact'):
         for (i,) in db.execute(f'SELECT id FROM {t} WHERE {shut}'):
             if i in data or any(i in t for n, t in files.items() if n.startswith('see')) or any(i in n for n in os.listdir(site + '/m')):
                 bad.append(f'{t} {i} is on the pages, but it is not open')

@@ -130,6 +130,41 @@ class Work:
         self.dirty.set()
         return {}
 
+    # ---- what is in this picture: a person, a thing or a pet ----
+    def inside(self, o):
+        i = str(o.get('item'))
+        with self.store() as s:
+            return dict(x=self.item(i),
+                        there=[dict(id=r['id'], what=r['what'], name=r['name']) for r in s.all("SELECT x.id, 'person' what, p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 AND x.role='in' AND p.sees<>'held' UNION ALL SELECT x.id, t.kind, t.name FROM item_thing x JOIN thing t ON t.id=x.thing_id WHERE x.item_id=?1 AND t.sees<>'held'", i)],
+                        known=[dict(id=r['id'], what=r['what'], name=r['name']) for r in s.all("SELECT id, 'person' what, name FROM person WHERE sees<>'held' UNION ALL SELECT id, kind, name FROM thing WHERE sees<>'held' ORDER BY name")])
+
+    def tag(self, o):
+        by, i, what, name = short(o.get('by')), str(o.get('item')), o.get('what'), short(o.get('name'))
+        if not by:
+            raise Stop('Say who you are first.')
+        with self.store() as s:
+            if not s.one("SELECT 1 FROM item WHERE id=? AND sees<>'held'", i):
+                raise Stop('This is not here.')
+            if o.get('out'):
+                if not s.one('SELECT 1 FROM item_person WHERE id=?1 AND item_id=?2 UNION SELECT 1 FROM item_thing WHERE id=?1 AND item_id=?2', o['out'], i):
+                    raise Stop('This is not here.')
+                r = [dict(do='wrong', id=o['out'])]
+            else:
+                if what not in ('person', 'thing', 'pet'):
+                    raise Stop('Say what it is: a person, a thing or a pet.')
+                t, key = ('person', 'person') if what == 'person' else ('thing', 'thing')
+                also = '' if t == 'person' else f" AND kind='{what}'"
+                l = [o['id']] if o.get('id') else [r['id'] for r in s.all(f'SELECT id FROM {t} WHERE name=? COLLATE NOCASE{also}', name)] if name else []
+                if len(l) > 1:
+                    raise Stop(f'{len(l)} are called {name}. Choose one from the list.')
+                if not l and not name:
+                    raise Stop('Say a name.')
+                r = [] if l else [{'do': what, 'as': '@new', 'name': name}]
+                r.append({'do': 'in' if t == 'person' else 'tag', 'item': i, key: l[0] if l else '@new'})
+            write.run(s, dict(said_by=by, records=r))
+        self.dirty.set()
+        return {}
+
     # ---- recording: every few seconds a piece comes, so that nothing is lost when a battery ends ----
     def rec_begin(self, o):
         mime = short(o.get('mime')).split(';')[0].lower()
@@ -348,7 +383,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'inside', 'tag', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:

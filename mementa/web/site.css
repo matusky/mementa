@@ -130,6 +130,7 @@ header nav a.on,header a:hover{color:var(--ink)}
 .kin dd{margin:0}
 @media(max-width:699px){.kin{grid-template-columns:1fr;gap:4px}.kin dd{margin-bottom:10px}}
 @media(min-width:700px){.head{grid-template-columns:minmax(300px,460px) 1fr;gap:56px;align-items:end;margin:20px 0 84px}.head:has(>:only-child){grid-template-columns:1fr}}
+.thing .pic img{display:block;width:100%;height:auto}
 .lines{max-width:760px}
 .lines li,.lines>div{border-top:1px solid var(--line);padding:13px 0}
 .lines b{font-weight:600}

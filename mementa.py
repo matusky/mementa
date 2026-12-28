@@ -9,7 +9,7 @@
   mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
-  mementa.py find "max"                    ids of people, files, stories, facts, sources
+  mementa.py find "max"                    ids of people, things and pets, files, stories, facts, sources
   mementa.py write file.json               writes down what a person said (write --help shows the form)
   mementa.py build   |   mementa.py serve      the private pages, and the address to open them. While serve runs, the pages can also
                                            add files, say when and where, record an interview, let somebody talk about a picture, and ask who a face is
@@ -83,7 +83,7 @@ def allow(s, what, value, by):
 
 def status(s):
     n = lambda sql: s.one(sql)[0]
-    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM story')} stories")
+    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
     for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
         print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
     for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces')):
@@ -100,8 +100,10 @@ def find(s, text):
     like = '%' + text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
     for t, show, cols in (('person', "name||' ('||CASE living WHEN 'no' THEN 'not living' WHEN 'yes' THEN 'living' ELSE 'living or not: unknown' END||')'", "name||coalesce((SELECT group_concat(name,' ') FROM other_name WHERE person_id=person.id),'')"),
                           ('item', "path||coalesce('  '||date,'')||coalesce('  '||title,'')", "path||coalesce(title,'')||coalesce(note,'')||coalesce(place,'')"),
-                          ('story', 'title', 'title||text'), ('source', 'title', 'title'), ('fact', "(SELECT name FROM person WHERE id=person_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=other_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
-                           "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
+                          ('story', 'title', 'title||text'), ('thing', "name||' ('||kind||coalesce(', '||what,'')||')'", "name||coalesce(what,'')||coalesce((SELECT group_concat(name,' ') FROM thing_name WHERE thing_id=thing.id),'')"), ('source', 'title', 'title'), ('fact', "(SELECT name FROM person WHERE id=person_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=other_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
+                           "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')"),
+                          ('thing_fact', "(SELECT name FROM thing WHERE id=thing_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=person_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
+                           "(SELECT name FROM thing WHERE id=thing_id)||coalesce((SELECT name FROM person WHERE id=person_id),'')||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
         for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\' LIMIT 40", like):
             print(f"{r['id']}  {t:7} {r['x']}")
 
