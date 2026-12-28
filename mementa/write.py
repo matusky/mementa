@@ -66,6 +66,11 @@ def plain(t, k):
     return re.sub(r'[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+', ' ', t or '').strip()
 
 
+def seen(t, k):
+    """the name of somebody who may look: also no signs without a width. A story keeps them: some languages and emoji need them"""
+    return plain(re.sub(r'[\u00ad\u061c\u200b-\u200d\u2060\ufeff]+', '', t) if isinstance(t, str) else t, k)
+
+
 class Writer:
     def __init__(self, store, ch, said_by, source, link=None, heard=None):
         self.store, self.ch, self.by, self.source_title, self.link, self.short, self.made = store, ch, said_by, source, link, {}, {}
@@ -122,6 +127,8 @@ class Writer:
         by = plain(by, 'said_by')
         if not by:
             raise Stop('Every record needs "said_by": the person who said it.')
+        if len(by) > 200:
+            raise Stop('"said_by" has at most 200 letters.')
         short, need = o.pop('as', None), lambda k: o[k] if o.get(k) not in (None, '') else self._need(what, k)
         some = lambda *ks: {k: o[k] for k in ks if k in o}
         i = None
@@ -244,12 +251,12 @@ class Writer:
             a = need('address')
             a = a.strip() if isinstance(a, str) and a.isascii() else ''      # plain letters only: another alphabet has letters that look the same
             a = a.lower()
-            if len(a) > 254 or not re.fullmatch(r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", a):
+            if len(a) > 254 or len(a.partition('@')[0]) > 64 or any(len(x) > 63 for x in a.partition('@')[2].split('.')) or a.rpartition('.')[2].isdigit() or not re.fullmatch(r"[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", a):
                 raise Stop('This is no email address.')
             r = self.store.one('SELECT id, who, person_id FROM visitor WHERE address=?', a)
             if not any(o.get('off') is x for x in (None, True, False)):
                 raise Stop('"off" is true or false.')
-            if len(plain(o.get('says'), 'says')) > 80:
+            if len(seen(o.get('says'), 'says')) > 80:
                 raise Stop('"says" has at most 80 letters.')
             if o.get('off'):
                 if not r:
@@ -265,7 +272,7 @@ class Writer:
                     raise Stop('This person has died. Pick somebody who can look.')
                 f = dict(person_id=p, yes_by=by, who='person', says=None)
             else:
-                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=plain(o.get('says'), 'says') or None)
+                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=seen(o.get('says'), 'says') or None)
             if r and r[1] != 'waits' and (r[1], r[2]) != (f['who'], f['person_id']) and o.get('change') is not True:
                 raise Stop('This address is on the list already, as somebody else. Say "change": true to change it.')
             ch.set('visitor', r[0], **f) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f)

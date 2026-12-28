@@ -140,9 +140,9 @@ def visitor(s, address, who, by, off=False, change=False):
             raise Stop('Say who that is, and who says so: mementa.py visitor <address> --is "Name" --by "Keeper"   (or --is guest, or --off)')
         write.run(s, dict(said_by=by, records=[dict(do='visitor', address=address, change=change, **(dict(off=True) if off else {'is': 'guest'} if who == 'guest' else dict(person=who)))]))
     P = looking.settle(site.collect(s.db, 'family')[0])
-    for v in s.all('SELECT v.*, p.name FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.yes_by IS NOT NULL, v.address'):
+    for v in s.all('SELECT v.*, p.name, p.sees FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.yes_by IS NOT NULL, v.address'):
         if v['yes_by']:
-            print(f"{v['address']}: {v['name'] or ', '.join(filter(None, (v['says'], v['who'])))}, said {v['yes_by']}. Their own link ends with index.html#/i/{v['key']}")
+            print(f"{v['address']}: {v['name'] or ', '.join(filter(None, (v['says'], v['who'])))}, said {v['yes_by']}. {'This person is not shown to anybody now, so the address opens nothing.' if v['sees'] == 'held' else 'Their own link ends with index.html#/i/' + v['key']}")
         else:
             print(f"{v['address']} waits for a yes. {'They say: ' + v['says'] + '. ' if v['says'] else ''}It could be: {', '.join(P['people'][i]['name'] for i in looking.likely(P, v['address'])[:3])}")
     if not s.one('SELECT 1 FROM visitor'):

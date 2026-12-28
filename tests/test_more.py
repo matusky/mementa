@@ -249,9 +249,13 @@ class Pages(Archive):
     def test_text_is_text_and_a_hidden_person_is_named_as_hidden(self):
         add = lambda **k: self.post('looker', dict(dict(by='Rosa', address='kay@example.org', how='new'), **k))[0]
         self.assertEqual(add(**{'is': 'guest', 'says': ['x']}), 400); self.assertEqual(add(**{'is': 'guest', 'by': ['Rosa']}), 400); self.assertEqual(self.post('lookers')[1]['lookers'], [])
-        p = self.person('Max Example'); self.assertEqual(add(person=p), 200); held = lambda: [bool(x['held']) for x in self.post('lookers')[1]['lookers']]; self.assertEqual(held(), [False])
+        p = self.max; self.assertEqual(add(person=p), 200); held = lambda: [bool(x['held']) for x in self.post('lookers')[1]['lookers']]; self.assertEqual(held(), [False])
         with contextlib.redirect_stdout(io.StringIO()): write.run(self.s, dict(said_by='Rosa', records=[dict(do='hold', id=p)]))
-        self.assertEqual(held(), [True])
+        self.assertEqual(held(), [True]); out = io.StringIO()
+        with contextlib.redirect_stdout(out): command.visitor(self.s, None, None, None)
+        self.assertIn('opens nothing', out.getvalue()); self.assertNotIn('#/i/', out.getvalue())
+        self.assertEqual(self.post('looker', dict(by='Rosa', address='kay@example.org', how='off'))[0], 200); self.assertEqual(self.post('guess', dict(address='max@example.org'))[1], {'likely': []})
+        self.assertEqual(add(**{'is': 'guest', 'says': 'a' * 81}), 400)
 
     def test_who_may_look_is_only_for_the_page_here(self):
         from mementa import door

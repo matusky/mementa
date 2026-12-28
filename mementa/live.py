@@ -313,8 +313,9 @@ class Work:
 
     def guess(self, o):
         with self.store() as s:
-            own = {r[0] for r in s.all('SELECT person_id FROM visitor')}
-        return dict(likely=looking.likely(self.data, short(o.get('address'), 254), own, sure=True)[:4] if self.data.get('people') else [])
+            own, held = ({r[0] for r in s.all(q)} for q in ('SELECT person_id FROM visitor', "SELECT id FROM person WHERE sees='held'"))
+        l = looking.likely(self.data, short(o.get('address'), 254), own, sure=True) if self.data.get('people') else []
+        return dict(likely=[i for i in l if i not in held][:4])      # who was hidden since the last build is not offered
 
     def looker(self, o):
         """one address: new, changed, or taken off. A new one never writes over one that is there"""
@@ -342,7 +343,7 @@ class Work:
                     raise Stop('This person has died. Pick somebody who can look.')
                 r['person'] = str(o['person'])
             elif o.get('is') in ('guest', 'not in the tree'):
-                r |= {'is': o['is'], 'says': short(o.get('says'))}
+                r |= {'is': o['is'], 'says': short(o.get('says'), 81)}
                 if o['is'] != 'guest' and not r['says']:
                     raise Stop('Write their name.')
             else:
