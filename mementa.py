@@ -14,7 +14,7 @@
   mementa.py build   |   mementa.py serve      the private pages, and the address to open them. While serve runs, the pages can also
                                            add files, say when and where, record an interview, let somebody talk about a picture, and ask who a face is
   mementa.py visitor                       who may look, who waits for a yes, and what is asked about them (docs/LOOKING.md)
-  mementa.py visitor nora@example.com --is "Nora Example" --by Rosa      Rosa, who keeps the archive, says who that is
+  mementa.py visitor nora@example.org --is "Nora Example" --by Rosa      Rosa, who keeps the archive, says who that is. --is guest: somebody of no family; --off: off the list
   mementa.py looks "Nora Example"          the family through her eyes: who is near, and what she calls them
   mementa.py interview --for Rosa          questions for a talk, to print
   mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
@@ -132,15 +132,15 @@ def looks(s, name):
         print('Ask what they call: ' + ', '.join(d['people'][i]['name'] for i in v['asks']))
 
 
-def visitor(s, address, who, by):
+def visitor(s, address, who, by, off=False):
     if address:
-        if not who or not by:
-            raise Stop('Say who that is, and who says so: mementa.py visitor <address> --is "Name" --by "Keeper"')
-        write.run(s, dict(said_by=by, records=[dict(do='visitor', address=address, person=who)]))
+        if not (who or off) or not by:
+            raise Stop('Say who that is, and who says so: mementa.py visitor <address> --is "Name" --by "Keeper"   (or --is guest, or --off)')
+        write.run(s, dict(said_by=by, records=[dict(do='visitor', address=address, **(dict(off=True) if off else {'is': 'guest'} if who == 'guest' else dict(person=who)))]))
     P = looking.settle(site.collect(s.db, 'family')[0])
     for v in s.all('SELECT v.*, p.name FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.yes_by IS NOT NULL, v.address'):
         if v['yes_by']:
-            print(f"{v['address']}: {v['name']}, said {v['yes_by']}. Their own link ends with index.html#/i/{v['key']}")
+            print(f"{v['address']}: {v['name'] or ', '.join(filter(None, (v['says'], v['who'])))}, said {v['yes_by']}. Their own link ends with index.html#/i/{v['key']}")
         else:
             print(f"{v['address']} waits for a yes. {'They say: ' + v['says'] + '. ' if v['says'] else ''}It could be: {', '.join(P['people'][i]['name'] for i in looking.likely(P, v['address'])[:3])}")
     if not s.one('SELECT 1 FROM visitor'):
@@ -240,7 +240,7 @@ def main():
     cmd('public', (('what',), dict(choices=('show', 'yes', 'no', 'copy'))), (('id',), {}), by)
     cmd('host', (('folder',), {}), (('--for',), dict(dest='me')), by)
     cmd('looks', (('name',), {}))
-    cmd('visitor', (('address',), dict(nargs='?')), (('--is',), dict(dest='who')), by)
+    cmd('visitor', (('address',), dict(nargs='?')), (('--is',), dict(dest='who')), (('--off',), dict(action='store_true')), by)
     o = p.parse_args()
     a = os.path.abspath(os.path.expanduser(o.archive))
     if o.do == 'demo':
@@ -336,7 +336,7 @@ def main():
     elif o.do == 'looks':
         looks(s, o.name)
     elif o.do == 'visitor':
-        visitor(s, o.address, o.who, o.by)
+        visitor(s, o.address, o.who, o.by, o.off)
     elif o.do == 'public':
         if o.what == 'show':
             print('\n'.join(public.show(s, o.id)))

@@ -187,8 +187,8 @@ def only(data, see):
     return out
 
 
-def likely(data, address, taken=()):
-    """which one can this visitor be? -> ids, the likeliest first. Only an order: the person says who they are, and the keeper says yes."""
+def likely(data, address, taken=(), sure=False):
+    """which one can this visitor be? -> ids, the likeliest first. Only an order: the person says who they are, and the keeper says yes. sure: only those whose name is in the address"""
     words = {w for w in re.split(r'[^a-z]+', (address or '').split('@')[0].lower()) if len(w) > 1}
 
     def score(i):
@@ -197,4 +197,4 @@ def likely(data, address, taken=()):
         hit = sum(3 if w in words else 1 if any(len(w) > 2 and (w in q or len(q) > 3 and q in w) for q in words) else 0 for w in set(names))
         initials = 1 if len(names) > 1 and any(q == names[0][0] + names[-1] for q in words) else 0
         return -(hit + initials * 3), i in taken, abs(born(p) - 1975)      # without a hint: grown-ups before children
-    return sorted((i for i, p in data['people'].items() if p.get('living') != 'no'), key=score)
+    return sorted((i for i, p in data['people'].items() if p.get('living') != 'no' and (not sure or score(i)[0] < 0)), key=score)

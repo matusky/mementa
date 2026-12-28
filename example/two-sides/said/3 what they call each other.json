@@ -646,12 +646,12 @@
   },
   {
    "do": "visitor",
-   "address": "nora@example.com",
+   "address": "nora@example.org",
    "person": "Nora Bell"
   },
   {
    "do": "visitor",
-   "address": "theo.bell@example.com"
+   "address": "theo.bell@example.org"
   }
  ]
 }

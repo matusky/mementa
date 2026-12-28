@@ -1,7 +1,7 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, interview, propose, repair, serve, site, tools, words, write
+from . import bring, door, faces, interview, looking, propose, repair, serve, site, tools, words, write
 from .imports import folder
 from .store import Stop, Store, read
 
@@ -293,6 +293,52 @@ class Work:
         self.dirty.set()
         return {}
 
+    # ---- who may look: an address, and which person of the tree it is. The addresses go to this page only, never into the pages of the archive ----
+    def lookers(self, o):
+        with self.store() as s:
+            v = [dict(r) for r in s.all("SELECT v.address, v.key, v.person_id AS person, v.who, v.says, v.yes_by, p.name FROM visitor v LEFT JOIN person p ON p.id=v.person_id ORDER BY v.who<>'waits', p.name IS NULL, p.name, v.address")]
+        d, own = self.data if self.data.get('people') else dict(people={}), {x['person'] for x in v}
+        for x in v:
+            if x['who'] == 'waits':
+                x['likely'] = looking.likely(d, x['address'], own, sure=True)[:3]
+        born = {i: looking.born(p) for i, p in d['people'].items() if any(f['kind'] == 'birth' and f.get('date') for f in p['facts'])}
+        return dict(lookers=v, born=born)
+
+    def guess(self, o):
+        with self.store() as s:
+            own = {r[0] for r in s.all('SELECT person_id FROM visitor')}
+        return dict(likely=looking.likely(self.data, short(o.get('address'), 254), own, sure=True)[:4] if self.data.get('people') else [])
+
+    def looker(self, o):
+        """one address: new, changed, or taken off. A new one never writes over one that is there"""
+        by, a, how = short(o.get('by')), str(o.get('address') or '').strip().lower(), o.get('how')
+        if not by:
+            raise Stop('Say who you are first.')
+        if how not in ('new', 'change', 'off'):
+            raise Stop('This is not possible here.')
+        with self.store() as s:
+            there = s.one('SELECT 1 FROM visitor WHERE address=?', a)
+            if how == 'new' and there:
+                raise Stop('This address is on the list already. Change it there.')
+            if how != 'new' and not there:
+                raise Stop('This address is not on the list any more.')
+            r = dict(do='visitor', address=a)
+            if how == 'off':
+                r['off'] = True
+            elif o.get('person'):
+                if not s.one("SELECT 1 FROM person WHERE id=? AND sees<>'held'", str(o['person'])):
+                    raise Stop('This person is not in the tree.')
+                r['person'] = str(o['person'])
+            elif o.get('is') in ('guest', 'not in the tree'):
+                r |= {'is': o['is'], 'says': short(o.get('says'))}
+                if o['is'] != 'guest' and not r['says']:
+                    raise Stop('Write their name.')
+            else:
+                raise Stop('Say who that is.')
+            write.run(s, dict(said_by=by, records=[r]))
+        self.dirty.set()
+        return {}
+
     # ---- repair ----
     def repair(self, o):
         steps = {k: v for k, v in (o.get('steps') or {}).items() if v}
@@ -348,7 +394,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'faces', 'name', 'right', 'answer', 'lookers', 'guess', 'looker', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:

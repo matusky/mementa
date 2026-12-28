@@ -32,7 +32,8 @@ HELP = """{"said_by": "Rosa",                       who said it. Needed. Your ow
   {"do": "sex", "person": "@max", "value": "M"}         M or F, for words such as aunt and uncle
   {"do": "calls", "person": "@max", "looks": "Nora Example", "word": "Grandpa Max"}      what Nora calls Max. Without it: made from the tree, "Uncle Max", or the plain name
   {"do": "kin", "person": "@lin", "word": "cousin", "other": "@max"}      Lin is the cousin of Max, when nobody knows the people in between
-  {"do": "visitor", "address": "nora@example.com", "person": "Nora Example"}      who somebody is that signs in with this address. said_by is the keeper, who says yes (docs/LOOKING.md). Without "person": they wait for a yes; "says" is what they wrote about themselves
+  {"do": "visitor", "address": "nora@example.org", "person": "Nora Example"}      who somebody is that signs in with this address. said_by is the keeper, who says yes (docs/LOOKING.md). Without "person": they wait for a yes; "says" is what they wrote about themselves
+  {"do": "visitor", "address": "lin@example.org", "is": "guest", "says": "Lin"}      a "guest", or somebody "not in the tree". "off": true takes the address off the list
   {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
   {"do": "same", "keep": "<person>", "gone": "<person>"} two records are one person, and somebody said so
   {"do": "hold", "id": "<id>"}   {"do": "release", "id": "<id>"}      off the private site too, and back
@@ -190,9 +191,20 @@ class Writer:
             ch.add('told_kin', person_id=self.person(need('person')), word=o['word'], other_id=self.person(need('other')), said_by=by)
         elif what == 'visitor':
             a = need('address').strip().lower()
-            f = dict(person_id=self.person(o['person']), yes_by=by) if o.get('person') else dict(person_id=None, yes_by=None)
+            if len(a) > 254 or not re.fullmatch(r'[^\s@<>",;:()]+@[^\s@<>",;:()]+\.[^\s@<>",;:()]+', a):
+                raise Stop('This is no email address.')
             r = self.store.one('SELECT id FROM visitor WHERE address=?', a)
-            ch.set('visitor', r[0], **f, **some('says')) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f, **some('says'))
+            if o.get('off'):
+                if not r:
+                    raise Stop('This address is not on the list.')
+                return ch.take_out('visitor', r[0])
+            if o.get('is') not in (None, 'guest', 'not in the tree'):
+                raise Stop('"is" can be "guest" or "not in the tree".')
+            if o.get('person'):
+                f = dict(person_id=self.person(o['person']), yes_by=by, who='person', says=None)
+            else:
+                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=o.get('says') or None)
+            ch.set('visitor', r[0], **f) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f)
         elif what == 'pick':
             f = ch.row('fact', need('fact')) or self._need(what, 'fact')
             for r in self.store.all('SELECT id FROM fact WHERE person_id=? AND kind=?', f['person_id'], f['kind']):

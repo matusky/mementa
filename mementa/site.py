@@ -93,6 +93,8 @@ def see(db, data, new, host, me=None):
         for v in db.execute('SELECT * FROM visitor WHERE yes_by IS NOT NULL').fetchall():
             if v['person_id'] in all_:
                 put('k-' + v['key'], 'ME', dict(id=v['person_id']))
+            elif v['who'] != 'person':
+                put('k-' + v['key'], 'ME', dict(id=None))      # they see the family as it is, and nobody asks them who they are
 
 
 def media(job):
@@ -185,8 +187,8 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False, me
     if sample:
         data['sample'] = sample
         if sample == 'two-sides':
-            data['first'] = db.execute('SELECT person_id FROM visitor WHERE yes_by IS NOT NULL').fetchone()[0]
-            new_ = db.execute('SELECT address FROM visitor WHERE yes_by IS NULL').fetchone()[0]
+            data['first'] = db.execute("SELECT person_id FROM visitor WHERE who='person' ORDER BY address").fetchone()[0]
+            new_ = db.execute("SELECT address FROM visitor WHERE who='waits' ORDER BY address").fetchone()[0]
             data['door'] = dict(address=new_, likely=looking.likely(data, new_, (data['first'],)))
     originals, cache = folder + '/originals', folder + '/cache'
     os.makedirs(cache, exist_ok=True)

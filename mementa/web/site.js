@@ -31,6 +31,7 @@ let timers = [];
 // ---- who is looking ----
 /** S: the family through the eyes of one person, from see/<person>.js. people: [how near, side, what they call them, how they are related]; items, stories, places: [how much, how near, why]. null: the family as it is */
 let S = null, all = false;      // all: also those who are not on your side
+let guest = false;
 const OTHER = 8, keep = { get: k => { try { return localStorage.getItem('mementa ' + F.title + ' ' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('mementa ' + F.title + ' ' + k) : localStorage.setItem('mementa ' + F.title + ' ' + k, v); } catch { } } };
 const nm = id => S && S.people[id] ? S.people[id][2] : P[id].name, line = id => S && S.people[id] && S.people[id][3] || '';
 const near = id => S ? S.people[id][0] : 0, on = id => !S || all || near(id) < OTHER;
@@ -145,7 +146,7 @@ function mine() {
 /** "You are: Nora", and the switch between your side and everyone */
 function bar() {
   const e = $('bar'), page = location.hash; if (F.public) return;
-  e.hidden = page.startsWith('#/new');
+  e.hidden = page.startsWith('#/new') || guest && !S;
   e.replaceChildren(...[S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
     S && S.order.some(id => near(id) === OTHER) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
   const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|person|me|new)/.test(page);
@@ -207,7 +208,7 @@ const V = {
     const all = byBirth(Object.keys(P)), front = all.filter(id => looks(id).length).slice(0, 40), films = pictures.filter(x => x.kind === 'film' && x.s), rest = c => front.length % c ? c - front.length % c : c;
     const T = front.map((id, n) => changing(id, h('a', { class: 'face', href: '#/person/' + id }), n > 5)); let k = 0;
     if (!still && T.length) timers.push(setInterval(() => { if (document.hidden) return; T[(k += 3) % T.length].next(); if (k % T.length === 0) k++; }, 1300));
-    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['right', 'Is this right?']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
+    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['right', 'Is this right?'], ['lookers', 'Who may look']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
     return [h('h1', { class: T.length ? 'gone' : null }, F.title), can,
       T.length > 0 && h('div', { class: 'faces' }, T, h('a', { class: 'everyone', href: '#/people', style: `--c2:${rest(2)};--c3:${rest(3)};--c5:${rest(5)}` }, 'Everyone')),
       !T.length && all.length > 0 && part('', people(all)),
@@ -338,6 +339,7 @@ async function start(key) {
     window.ME = null;
     if (key) try { await script('see/k-' + key + '.js'); } catch { }
     else if (F.host) try { await script('see/me.js'); } catch { }      // a door that knows who signed in answers this one
+    guest = window.ME ? !window.ME.id : !!keep.get('guest'); keep.set('guest', guest ? 1 : null);      // a guest: the family as it is, and no question who they are
     await see(window.ME ? window.ME.id : FREE || keep.get('link') ? keep.get('me') || (F.sample === 'two-sides' && !keep.get('been') ? F.first : null) : null);
     if (window.ME) keep.set('link', 1); keep.set('been', 1);
   }

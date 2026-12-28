@@ -13,15 +13,23 @@ See it with a made-up family: `python3 mementa.py demo two-sides`
 
 At home you can look through anybody's eyes: press the name at the top. On a web host, each relative comes with their own link. This is how a relative gets one:
 
-1. They open the site and press "Which one are you?". They choose their face, or say how they are related. The page writes a short message for the person who keeps the archive. It sends nothing itself.
-2. The keeper says yes. Your AI can run this for you:
+**You know the address.** Start `python3 mementa.py serve` and press "Who may look". Write the email address, press who that is, and press Add. Mementa suggests somebody when the address holds their name. You can also choose "Not in the tree" or "A guest": they see the family as it is, with full names. The same page shows everybody on the list. There you change who somebody is, or take an address off.
 
-   `python3 mementa.py visitor kate@example.com --is "Kate Lowell" --by "Rosa"`
+The page opens only on the computer that holds the archive. The addresses stay in the archive. No page and no copy for a web host holds one. An address that you take off still stands in the list of changes, so that `undo` can bring it back.
+
+This list says who somebody is. It does not open the site. The lock of your web host has a list of its own: put the address there too, or take it off there. Then make the copy again and upload it.
+
+**They come first.**
+
+1. They open the site and press "Which one are you?". They choose their face, or say how they are related. The page writes a short message for the person who keeps the archive. It sends nothing itself.
+2. The keeper says yes, on the page "Who may look", or with this:
+
+   `python3 mementa.py visitor kate@example.org --is "Kate Lowell" --by "Rosa"`
 
    It prints the end of their own link.
 3. Make the copy for the web host again, upload it, and send them the link.
 
-Until the keeper says yes, they see the family as it is, with full names. A person who is not in the tree yet has to be added to it first.
+Until the keeper says yes, they see the family as it is, with full names.
 
 `python3 mementa.py looks "Kate Lowell"` prints the family through Kate's eyes, and which names you should still ask her for.
 

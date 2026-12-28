@@ -63,7 +63,7 @@ class Looking(unittest.TestCase):
         out = self.t.name + '/host'
         with quiet(): site.build(self.s.db, self.a, out, host=True)
         keys = {r['key']: r['yes_by'] for r in self.s.all('SELECT * FROM visitor')}; there = {f[2:-3] for f in os.listdir(out + '/see') if f.startswith('k-')}
-        self.assertEqual(there, {k for k, y in keys.items() if y}); self.assertNotIn(next(iter(there)), pathlib.Path(out, 'data.js').read_text('utf-8')); self.assertNotIn('example.com', pathlib.Path(out, 'data.js').read_text('utf-8'))
+        self.assertEqual(there, {k for k, y in keys.items() if y}); self.assertNotIn(next(iter(there)), pathlib.Path(out, 'data.js').read_text('utf-8')); self.assertNotIn('example.org', pathlib.Path(out, 'data.js').read_text('utf-8'))
 
     def test_a_public_copy_knows_no_visitors(self):
         out = self.t.name + '/public'
@@ -71,8 +71,8 @@ class Looking(unittest.TestCase):
         self.assertFalse(os.path.exists(out + '/see'))
 
     def test_likely(self):
-        self.assertEqual(looking.likely(self.d, 'theo.bell@example.com')[0], self.id['Theo Bell']); self.assertEqual(looking.likely(self.d, 'klowell@example.com')[0], self.id['Kate Lowell'])
-        self.assertNotIn(self.id['Walt Marsh'], looking.likely(self.d, 'walt@example.com'))
+        self.assertEqual(looking.likely(self.d, 'theo.bell@example.org')[0], self.id['Theo Bell']); self.assertEqual(looking.likely(self.d, 'klowell@example.org')[0], self.id['Kate Lowell'])
+        self.assertNotIn(self.id['Walt Marsh'], looking.likely(self.d, 'walt@example.org'))
 
     def test_two_fathers_and_one_picked(self):
         with self.assertRaises(ZeroDivisionError), self.s.change('try') as ch:      # everything in here is taken back
@@ -82,8 +82,21 @@ class Looking(unittest.TestCase):
             d = looking.settle(site.collect(self.s.db, 'family')[0]); self.assertEqual(set(looking.kin(d).parents(self.id['Will Marsh'])), {self.id['Dan Marsh'], self.id['Beth Lowell']})
             1 / 0
 
+    def test_a_guest_is_nobody_in_the_tree(self):
+        with self.assertRaises(ZeroDivisionError), self.s.change('try') as ch:
+            w = write.Writer(self.s, ch, 'Rosa'); w.do({'do': 'visitor', 'address': 'Lin@Example.org ', 'is': 'guest', 'says': 'Lin'}); r = self.s.one("SELECT * FROM visitor WHERE address='lin@example.org'")
+            self.assertEqual((r['who'], r['person_id'], r['yes_by'], r['says']), ('guest', None, 'Rosa', 'Lin'))
+            w.do({'do': 'visitor', 'address': 'lin@example.org', 'person': 'Theo Bell'}); r = self.s.one("SELECT * FROM visitor WHERE address='lin@example.org'"); self.assertEqual((r['who'], r['person_id'], r['says']), ('person', self.id['Theo Bell'], None))
+            w.do({'do': 'visitor', 'address': 'lin@example.org', 'off': True}); self.assertFalse(self.s.one("SELECT 1 FROM visitor WHERE address='lin@example.org'"))
+            for bad in ('lin', 'a b@example.org', 'lin@example', '<x@example.org>'):
+                with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': bad, 'is': 'guest'})
+            1 / 0
+
+    def test_sure_needs_a_hint(self):
+        self.assertEqual(looking.likely(self.d, 'theo.bell@example.org', sure=True)[0], self.id['Theo Bell']); self.assertEqual(looking.likely(self.d, 'xqz@example.org', sure=True), [])
+
     def test_the_keeper_says_yes(self):
-        with self.assertRaises(Stop): command.visitor(self.s, 'x@example.com', 'Theo Bell', None)
+        with self.assertRaises(Stop): command.visitor(self.s, 'x@example.org', 'Theo Bell', None)
 
 
 if __name__ == '__main__':

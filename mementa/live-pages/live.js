@@ -76,7 +76,7 @@ const V = {
   async ''() {
     top_(); const w = S.waits || {}, a = (to, t, s) => h('a', { href: '#' + to }, h('b', {}, t), h('span', { class: 'soft' }, s));
     show(h('h1', {}, 'What would you like to do?'), h('div', { class: 'doors' }, a('add', 'Add photos, films, and documents', 'From this computer, a phone, a scanner, Google or iCloud.'), a('tell', 'Tell me about this one', 'Look at one picture after the other and say what you know.'),
-      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.')));
+      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.'), a('lookers', 'Who may look', 'An email address, and which person of the family that is.')));
   },
 
   // ---- add photos ----
@@ -203,6 +203,32 @@ const V = {
       show(h('div', { class: 'gap' }, h('p', { class: 'soft' }, film ? '' : `${p.said_by} said${p.t0 != null ? ' at ' + clock(p.t0) : ''}:`), h('p', { class: 'said' }, film ? p.quote : `“${p.quote}”`), m, h('div', {}, h('h2', {}, 'So this would be written down:'), p.says.map(s => h('p', {}, s))), one && h('div', { class: 'row', style: 'max-width:640px;align-items:end' }, one.map(([k, i]) => h('label', { style: 'flex:1 1 200px' }, h('span', { class: 'soft' }, k === 'date' ? 'When' : 'Where'), i))),
         h('div', { class: 'row' }, h('button', { class: 'main', onclick: send(true) }, 'That is right'), h('button', { onclick: send(false) }, 'Not right'), h('button', { class: 'plain', onclick: () => { n++; step(); } }, 'Later'))));
     }; step();
+  },
+
+  // ---- who may look: one address, one person ----
+  async lookers() {
+    if (!by.get()) return who('Who keeps this archive?', () => V.lookers()); top_('Who may look'); const { lookers: L, born } = await ask('lookers'), P = S.people.filter(p => p.living !== 'no'), name = p => p.name + (born[p.id] ? ', born ' + born[p.id] : '');
+    /** who is it? Buttons for the likely ones, a field for all, and two for those outside the tree. get(): what to send, or null */
+    const pick = (likely, now) => {
+      let v = now && now.who !== 'waits' ? now.person ? { person: now.person } : { is: now.who, says: now.says || '' } : null; const row = h('div', { class: 'row' }), more = h('div'), t = h('input', { type: 'text', list: 'tree', maxlength: 90, autocomplete: 'off', placeholder: 'Or type a name in the tree', 'aria-label': 'A name in the tree', oninput: () => { const l = P.filter(p => name(p) === t.value || p.name === t.value.trim()); v = l.length === 1 ? { person: l[0].id } : null; draw(); } });
+      const draw = () => {
+        const ids = [...new Set([...likely, ...(v && v.person ? [v.person] : [])])], b = (words, on, f) => h('button', { type: 'button', class: 'pick', 'aria-pressed': String(!!on), onclick: f }, words);
+        put(row, ids.map(i => P.find(p => p.id === i)).filter(Boolean).map(p => b(name(p), v && v.person === p.id, () => { v = { person: p.id }; t.value = ''; draw(); })), ['not in the tree', 'guest'].map(k => b(k === 'guest' ? 'A guest' : 'Not in the tree', v && v.is === k, () => { v = { is: k, says: v && v.says || '' }; t.value = ''; draw(); more.querySelector('input').focus(); })));
+        put(more, v && v.is && h('input', { type: 'text', maxlength: 80, value: v.says, placeholder: v.is === 'guest' ? 'Their name, if you like' : 'Their name', 'aria-label': 'Their name', oninput: e => { v.says = e.target.value; } }));
+      };
+      draw(); return { box: [row, t, more], likely(l) { likely = l; draw(); }, get: () => v, stop() { bad('Say who that is first.'); t.focus(); } };
+    };
+    const send = o => ask('looker', { by: by.get(), ...o }).then(() => V.lookers()), address = h('input', { type: 'text', inputmode: 'email', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', maxlength: 254, placeholder: 'name@example.org', 'aria-label': 'Their email address' }), first = pick([]); let wait, turn = 0;
+    address.oninput = () => { clearTimeout(wait); const n = ++turn; wait = setTimeout(async () => { const l = address.value.includes('@') ? (await ask('guess', { address: address.value }).catch(() => ({ likely: [] }))).likely : []; if (n === turn) first.likely(l); }, 250); };
+    const line = x => {
+      const e = h('div'), is = x.name || x.says || (x.who === 'guest' ? 'A guest' : x.address), shut = () => put(e, h('p', {}, h('b', {}, x.who === 'waits' ? 'Waits for your yes' : is), h('br'), h('span', { class: 'soft' }, x.address, x.who === 'person' || x.who === 'waits' ? '' : x.who === 'guest' ? x.says ? ', a guest' : '' : ', not in the tree', x.who === 'waits' && x.says ? '. They say: ' + x.says : '')), h('div', { class: 'row small' }, h('button', { onclick: open }, x.who === 'waits' ? 'Say who that is' : 'Change'), h('button', { onclick: off }, 'Take off'), x.who !== 'waits' && h('button', { onclick: safely(async q => { const b = q.currentTarget; await navigator.clipboard.writeText('index.html#/i/' + x.key); b.textContent = 'Copied'; }) }, 'Copy the end of their link')));
+      const open = () => { const p = pick(x.likely || [], x); put(e, h('form', { class: 'gap', onsubmit: safely(async q => { q.preventDefault(); p.get() ? await send({ how: 'change', address: x.address, ...p.get() }) : p.stop(); }) }, h('p', {}, h('b', {}, x.address)), p.box, h('div', { class: 'row' }, h('button', { class: 'main' }, 'Keep this'), h('button', { type: 'button', class: 'plain', onclick: shut }, 'Leave it')))); };
+      const off = () => { put(e, h('p', {}, h('b', {}, `Take ${x.address} off this list?`)), h('div', { class: 'row' }, h('button', { class: 'main', onclick: safely(() => send({ how: 'off', address: x.address })) }, 'Take off'), h('button', { class: 'plain', onclick: shut }, 'Leave it'))); e.querySelector('button').focus(); };
+      shut(); return e;
+    };
+    show(h('div', { class: 'two' }, h('form', { class: 'gap', onsubmit: safely(async q => { q.preventDefault(); if (!address.value.trim()) return address.focus(); first.get() ? await send({ how: 'new', address: address.value, ...first.get() }) : first.stop(); }) }, h('h1', {}, 'Who may look'), address, h('datalist', { id: 'tree' }, P.map(p => h('option', { value: name(p) }))), first.box, h('button', { class: 'main' }, 'Add'),
+        h('p', { class: 'soft' }, 'This list says who somebody is. The site itself opens by its own lock: put the address there too, then make the copy for the web host again.')),
+      h('div', {}, h('h2', {}, L.length ? many(L.length, 'address').replace('addresss', 'addresses') : 'Nobody yet'), h('div', { class: 'lines' }, L.map(line)))));
   },
 
   // ---- repair ----
