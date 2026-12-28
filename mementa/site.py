@@ -23,13 +23,16 @@ def collect(db, who):
     I = {r['id']: r for r in q("SELECT * FROM item WHERE missing=0 ORDER BY date IS NULL, replace(date, 'about ', ''), path") if ok('item', r)}
     made = {r['item_id']: r for r in q('SELECT * FROM made')}
     I = {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}      # a copy of a held picture is held too
-    items, people, stories = {}, {}, []
+    T = {r['id']: r for r in q('SELECT * FROM thing ORDER BY rowid') if ok('thing', r)}
+    items, people, stories, things = {}, {}, [], {}
     for i, r in I.items():
         x = {k: r[k] for k in ('kind', 'title', 'note', 'date', 'place', 'seconds', 'credit', 'link') if r[k]}
         if not pub:
             x.update(date_from=r['date_from'], file=r['path'], at=[r['lat'], r['lon']] if r['lat'] is not None else None)
         x['who'] = [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
                     for w in q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i) if w['person_id'] in P]
+        x['things'] = [{k: v for k, v in dict(id=w['thing_id'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
+                       for w in q('SELECT * FROM item_thing WHERE item_id=? ORDER BY rowid', i) if w['thing_id'] in T]
         x['words'] = [[w['t0'], w['text']] for w in q('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
         h = q('SELECT by, checked FROM passage WHERE item_id=? LIMIT 1', i)
         if h and x['words']:
@@ -54,14 +57,23 @@ def collect(db, who):
                                                     item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by']), picked=f['picked'] or None).items() if v is not None})
         people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], sex=sexes.get(i), portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
                                            also=[] if pub else [o[0] for o in q('SELECT name FROM other_name WHERE person_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
+    for i, r in T.items():
+        facts = []
+        for f in q("SELECT * FROM thing_fact WHERE thing_id=? ORDER BY date IS NULL, replace(date, 'about ', ''), rowid", i):
+            if ok('thing_fact', f) and f['source_id'] in S and (not f['person_id'] or f['person_id'] in P):
+                s = S[f['source_id']]
+                facts.append({k: v for k, v in dict(id=f['id'], kind=f['kind'], person=f['person_id'], date=f['date'], place=f['place'], text=f['text'], sure=f['sure'], source=s['title'],
+                                                    item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by'])).items() if v is not None})
+        things[i] = {k: v for k, v in dict(kind=r['kind'], name=r['name'], what=r['what'], portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
+                                           also=[] if pub else [o[0] for o in q('SELECT name FROM thing_name WHERE thing_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
     for r in q('SELECT * FROM story ORDER BY date IS NULL, date, rowid'):
         if ok('story', r):
             l = q('SELECT * FROM story_link WHERE story_id=? ORDER BY rowid', r['id'])
-            stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=[x['item_id'] for x in l if x['item_id'] in I]))
-    used = {x.get('place') for x in items.values()} | {f.get('place') for p in people.values() for f in p['facts']} if pub else None
+            stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=[x['item_id'] for x in l if x['item_id'] in I], things=[x[0] for x in q('SELECT thing_id FROM story_thing WHERE story_id=? ORDER BY rowid', r['id']) if x[0] in T]))
+    used = {x.get('place') for x in items.values()} | {f.get('place') for p in (*people.values(), *things.values()) for f in p['facts']} if pub else None
     places = {r['name']: [round(r['lat'], 1 if pub else 4), round(r['lon'], 1 if pub else 4)] for r in q('SELECT * FROM place') if not pub or r['name'] in used}
     title = (q("SELECT value FROM setting WHERE id='title'") or [['Our family']])[0][0]
-    out = dict(title=title, public=pub, people=people, items=items, stories=stories, places=places)
+    out = dict(title=title, public=pub, people=people, items=items, stories=stories, places=places, things=things)
     if not pub:
         out['asked'] = [r['text'] for r in q("SELECT text FROM question WHERE state='open' ORDER BY rowid")]
         out['open'] = [r['text'] for r in q("SELECT text FROM question WHERE state='nobody knows' ORDER BY rowid")]

@@ -133,6 +133,17 @@ const V = {
     }; leave.push(() => clearInterval(step.t)); step();
   },
 
+  // ---- what is in this: a person, a thing or a pet ----
+  async inside(id) {
+    if (!by.get()) return who('Who knows what this is?', () => V.inside(id)); top_('What’s in this?'); const { x, there, known } = await ask('inside', { item: id }); if (!x) return show(h('h1', {}, 'This is not here.'));
+    const KIND = [['person', 'A person'], ['thing', 'A thing'], ['pet', 'A pet']], t = h('input', { type: 'text', list: 'names', maxlength: 60, autocomplete: 'off', placeholder: 'Rosa, the red car, Rex' }), row = h('div', { class: 'row' });
+    const send = o => safely(async () => { await ask('tag', { item: id, by: by.get(), ...o }); await V.inside(id); });
+    const say = () => { const n = t.value.trim(), l = known.filter(k => k.name.toLowerCase() === n.toLowerCase()); put(row, !n ? [] : l.length ? l.map(k => h('button', { type: 'button', class: 'main', onclick: send({ what: k.what, id: k.id }) }, `Add ${k.name}`)) : [h('span', { class: 'soft' }, `${n} is new here. What is it?`), KIND.map(([k, w]) => h('button', { type: 'button', onclick: send({ what: k, name: n }) }, w))]); };
+    t.oninput = say;
+    show(h('div', { class: 'two when' }, h('form', { class: 'gap', onsubmit: e => { e.preventDefault(); const b = row.querySelectorAll('button'); if (b.length === 1) b[0].click(); } }, h('h1', {}, 'What’s in this?'), there.map(w => h('p', { class: 'row' }, h('b', {}, w.name), h('button', { type: 'button', class: 'plain', 'aria-label': `${w.name} is not in it`, onclick: send({ out: w.id }) }, 'Not in it'))), h('label', {}, h('b', {}, 'A person, a thing or a pet'), t), h('datalist', { id: 'names' }, known.map(k => h('option', { value: k.name }))), row, h('p', {}, h('a', { href: '../index.html#/item/' + id }, 'Done'))), x.s && h('img', { class: 'this', src: M + 'm/' + (x.m && x.kind === 'photo' ? x.m : x.s), alt: x.title || 'The picture in question' })));
+    t.focus();
+  },
+
   // ---- when and where: the day of a picture, and its spot on the map ----
   async where(id) {
     if (!by.get()) return who('Who knows when and where?', () => V.where(id)); top_('When and where'); const { x, at, places: P } = await ask('spot', { item: id }); if (!x) return show(h('h1', {}, 'This is not here.'));

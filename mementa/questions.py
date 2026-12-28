@@ -45,6 +45,12 @@ def ask(store):
         put(40, 'maybe', f'{r["name"]}, {r["kind"]}{" " + r["date"] if r["date"] else ""}: only a maybe. Is there a paper, or somebody who knows?', [r['id']])
     for r in store.all("SELECT x.id, p.name, i.path FROM item_person x JOIN person p ON p.id=x.person_id JOIN item i ON i.id=x.item_id WHERE x.sure='maybe'"):
         put(40, 'maybe', f'Is that really {r["name"]} in {r["path"]}? Until now it is only a maybe.', [r['id']])
+    for r in store.all("SELECT x.id, t.name, i.path FROM item_thing x JOIN thing t ON t.id=x.thing_id JOIN item i ON i.id=x.item_id WHERE x.sure='maybe'"):
+        put(40, 'maybe', f'Is that really {r["name"]} in {r["path"]}? Until now it is only a maybe.', [r['id']])
+    for r in store.all("SELECT t.name, f.* FROM thing_fact f JOIN thing t ON t.id=f.thing_id WHERE f.sure='maybe'"):
+        put(40, 'maybe', f'{r["name"]}, {r["kind"]}{" " + r["date"] if r["date"] else ""}: only a maybe. Is there a paper, or somebody who knows?', [r['id']])
+    for r in store.all("SELECT id, kind, name FROM thing WHERE id NOT IN (SELECT thing_id FROM thing_fact WHERE kind='whose')"):
+        put(38, 'whose', f'{r["name"]}: whose {"pet was that" if r["kind"] == "pet" else "was that"}, and from when to when?', [r['id']])
     for (d, _), rows in group([{**dict(r), 'date': ''} for r in left([r for r in photos if r['date_from'] == 'file name'], 'file name')]):
         put(35, 'file name', f'{len(rows)} in {d} have a date only from the name of the file. Is it right?', [r['id'] for r in rows])
     for r in store.all('SELECT place, count(*) n, min(id) id FROM item WHERE place IS NOT NULL AND place NOT IN (SELECT name FROM place) GROUP BY place ORDER BY n DESC'):

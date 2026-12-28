@@ -120,6 +120,7 @@ Put what they said into a JSON file **outside** the originals, for example `Fami
 - `@max` holds only inside one file. In the next file write the full name, or the id that `find` gives.
 - `said_by` is the person who said it, not you, and not always the one at the keyboard: "My aunt Signe says" is `"said_by": "Signe"`.
 - A place comes on the map with a `place` record. While `serve` runs, they can do it themselves: **Say when and where** under a picture, and one press on the map. A picture whose camera kept the spot is on the map already, without a name: ask what the place is called. For a town that you know you may fill in the position yourself; for a house or a lake ask which town is next to it.
+- They talk about a dog, a car, or a boat? Give it a record of its own (`pet` or `thing`) and `tag` its pictures: `docs/THINGS.md`. Ask whose it was, and from when to when. While `serve` runs, **What's in this?** under a picture does the same.
 - A story is in their words and with their facts. Add no weather, no feelings, no talk that nobody told you. Read it to them, and write it down only after their yes. `written_by` is you.
 - Look for a person with `mementa.py find "Max"` before you make a new one. Two records that may be one person: ask, then `same`.
 - Two answers that disagree both stay. Ask who knows it from where.
