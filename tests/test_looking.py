@@ -95,7 +95,7 @@ class Looking(unittest.TestCase):
             for bad in ({'is': 'guest', 'says': ['a']}, {'is': 'guest', 'said_by': ['Rosa']}, {'is': 'guest', 'says': 'a' * 81}, {'off': 'no'}, {'off': 1}):
                 with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': 'new@example.org', **bad})
             w.do({'do': 'visitor', 'address': 'new@example.org', 'is': 'guest', 'says': 'Li\0n\u202e Ho'}); self.assertEqual(self.s.one("SELECT says FROM visitor WHERE address='new@example.org'")[0], 'Li n  Ho')
-            for good in ('a.b+c@mail.example.org', "o'neil@ex-ample.org", 'a@b.co'): w.do({'do': 'visitor', 'address': good, 'is': 'guest'}); self.assertTrue(self.s.one('SELECT 1 FROM visitor WHERE address=?', good), good)
+            for good in ('a.b+c@mail.example.org', "o'neil@mail-two.example.org", 'a@example.org'): w.do({'do': 'visitor', 'address': good, 'is': 'guest'}); self.assertTrue(self.s.one('SELECT 1 FROM visitor WHERE address=?', good), good)
             w.do({'do': 'living', 'person': 'Theo Bell', 'value': 'no'})
             with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': 'theo@example.org', 'person': 'Theo Bell'})      # who has died cannot look
             1 / 0
