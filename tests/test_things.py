@@ -66,6 +66,16 @@ class Things(test_all.Family):
         d = self.d(); v = looking.view(d, self.id('Leontine Wright'), site.eyes(self.s.db, d)[0]); self.assertLess(v['things'][t][1], looking.OTHER); self.assertTrue(v['things'][t][2].endswith(' it'))
         self.assertIn(self.thing('Scipio'), looking.only(d, v)['things'])
 
+    def test_a_guess_cannot_make_a_thing_yours(self):
+        t = self.boat({'do': 'whose', 'thing': '@b', 'person': 'Lorin Wright', 'sure': 'maybe'},
+                      {'do': 'tag', 'thing': '@b', 'item': 'photos/prints/1874 08396.jpg', 'sure': 'maybe'})
+        d = self.d(); v = looking.view(d, self.id('Leontine Wright'), site.eyes(self.s.db, d)[0])
+        self.assertEqual(v['things'][t][1], looking.OTHER)
+        self.assertFalse(v['things'][t][2])
+        self.assertEqual(d['things'][t]['facts'][0]['sure'], 'maybe')
+        self.assertEqual(d['items'][self.item('1874 08396.jpg')]['things'][0]['sure'], 'maybe')
+        self.assertNotIn(t, looking.only(d, v)['things'])
+
     def test_the_other_side_loses_the_thing(self):
         self.w({'do': 'person', 'as': '@z', 'name': 'Zeno Far'}, {'do': 'thing', 'as': '@c', 'name': 'The far car'}, {'do': 'whose', 'thing': '@c', 'person': '@z'}, {'do': 'tag', 'item': 'photos/prints/1874 08396.jpg', 'thing': '@c'}, {'do': 'whose', 'thing': 'Scipio', 'person': '@z'})
         d = self.d(); o = looking.only(d, looking.view(d, self.id('Leontine Wright'), site.eyes(self.s.db, d)[0])); self.assertNotIn(self.thing('The far car'), json.dumps(o)); self.assertNotIn(self.id('Zeno Far'), json.dumps(o)); self.assertIn(self.thing('Scipio'), o['things'])
@@ -95,7 +105,7 @@ class Things(test_all.Family):
         with tempfile.TemporaryDirectory() as t:
             db = sqlite3.connect(t + '/archive.sqlite')
             for n in ('', '-2', '-3'): db.executescript((ROOT / f'mementa/schema{n}.sql').read_text('utf-8'))
-            db.execute('PRAGMA user_version=3'); db.commit(); db.close(); s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('PRAGMA user_version')[0], s.one('SELECT count(*) FROM thing')[0]), (4, 0)); s.db.close()
+            db.execute('PRAGMA user_version=3'); db.commit(); db.close(); s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('PRAGMA user_version')[0], s.one('SELECT count(*) FROM thing')[0]), (5, 0)); s.db.close()
 
 
 if __name__ == '__main__': unittest.main()

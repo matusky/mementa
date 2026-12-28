@@ -131,7 +131,45 @@ header nav a.on,header a:hover{color:var(--ink)}
 .kin dd{margin:0}
 @media(max-width:699px){.kin{grid-template-columns:1fr;gap:4px}.kin dd{margin-bottom:10px}}
 @media(min-width:700px){.head{grid-template-columns:minmax(300px,460px) 1fr;gap:56px;align-items:end;margin:20px 0 84px}.head:has(>:only-child){grid-template-columns:1fr}}
-.thing .pic img{display:block;width:100%;height:auto}
+/* The whole picture, with its date and the people in it just below. */
+.thing,.recollections,.record{max-width:1440px;margin:16px auto 48px;overflow-wrap:anywhere}
+.thing{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.subject h1{margin:0 0 8px;font-size:clamp(40px,5vw,84px)}
+.subject p,.memory{font-size:clamp(17px,1.5vw,21px)}
+.subject .soft{margin-top:6px;font-size:16px}
+.memory:empty,.album figcaption:empty{display:none}
+.memory>*+*{margin-top:22px}
+.owner{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px}
+.owner .soft{font-size:16px}
+.thing .people a{min-height:44px}
+.album{min-width:0}
+.scene{position:relative;display:block;margin:0 calc(-1 * var(--edge));touch-action:pan-y pinch-zoom}
+.scene img{width:100%;max-height:65svh;object-fit:contain}
+.sequence .scene img{height:min(100vw,48svh);background:#f7f7f5}
+.album figcaption{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline;margin-top:12px}
+.album figcaption b{font-weight:550;letter-spacing:-.025em;font-size:21px}
+.album figcaption .people{width:100%}
+.browse{display:flex;align-items:center;gap:12px;margin-top:6px}
+.browse button{width:48px;height:48px;font-size:26px;touch-action:manipulation}
+.browse button:disabled{opacity:.26;cursor:default}
+.browse output{color:var(--soft);font-variant-numeric:tabular-nums;font-size:14px}
+.browse input{min-width:0;flex:1;height:46px;accent-color:var(--ink);margin:0}
+.recalled,.tale p{font:clamp(21px,1.8vw,28px)/1.42 Georgia,serif;max-width:48ch}
+.recalled .from,.tale .from{font:400 15px/1.5 Schibsted,system-ui,sans-serif;margin-top:10px}
+.tale{display:block;padding:24px 0;border-top:1px solid var(--line)}
+.tale:hover h2{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.tale p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.tale img{width:100%;max-height:42svh;object-fit:contain;margin-bottom:18px}
+.record summary{padding:16px 0;cursor:pointer;border-top:1px solid var(--line)}
+@media(min-width:850px){
+  .thing.illustrated{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:clamp(32px,4vw,72px)}
+  .illustrated .album{grid-column:1;grid-row:1/3}
+  .illustrated .subject,.illustrated .memory{grid-column:2}
+  .scene{margin:0}
+  .sequence .scene img{height:min(48vw,66svh)}
+  .tale{display:flex;align-items:center;gap:42px;padding:36px 0}
+  .tale img{width:36%;margin:0}
+}
 .lines{max-width:760px}
 .lines li,.lines>div{border-top:1px solid var(--line);padding:13px 0}
 .lines b{font-weight:600}

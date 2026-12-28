@@ -211,12 +211,12 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False, me
         raise Stop(f'{out} is there already and was not made by Mementa. Choose another folder.')
     shutil.copytree(WEB, new)
     os.makedirs(new + '/m')
-    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', host, [(w['id'], w['box']) for w in data['items'][i].get('who', []) if w.get('box')], [m[0] for m in data['items'][i].get('marks', []) if not m[1] and not m[2]]) for i, p in paths.items()]
+    jobs = [(i, p, data['items'][i]['kind'], originals, cache, new, who == 'public', host, [(w['id'], w['box']) for w in (*data['items'][i].get('who', []), *data['items'][i].get('things', [])) if w.get('box')], [m[0] for m in data['items'][i].get('marks', []) if not m[1] and not m[2]]) for i, p in paths.items()]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for n, (i, said, faces) in enumerate(pool.map(media, jobs), 1):
             data['items'][i].update(said)
-            for w in data['items'][i].get('who', []):
-                if w['id'] in faces:
+            for w in (*data['items'][i].get('who', []), *data['items'][i].get('things', [])):
+                if w.get('box') and w['id'] in faces:
                     w['px'] = faces[w['id']]
             if n % 500 == 0:
                 say(f'{n} of {len(jobs)} files')

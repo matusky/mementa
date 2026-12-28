@@ -29,6 +29,8 @@ CATALOG = {
     'reading': dict(does='reads typed letters, printed captions, and the date in the corner of a film', packages=[], needs='on a Mac Apple\'s own reader (made ready with swiftc); elsewhere Tesseract', mb=1,
                     license='Apple Vision is part of macOS; Tesseract Apache 2.0', page='https://github.com/tesseract-ocr/tesseract',
                     know='It is good with print and typewriters. Old handwriting mostly fails: docs/READING.md.', models=[]),
+    'animals': dict(does='finds cats and dogs in photos and films, and notes objects such as a car or a boat. It gives no names', packages=[], needs='a Mac with swiftc, for Apple\'s own Vision. On another system it is left out, and a person marks the pictures', mb=1,
+                    license='Apple Vision is part of macOS', page='https://developer.apple.com/documentation/vision', know='It knows only cats and dogs, no horse and no bird, and it takes a toy or a statue for an animal now and then. Nothing is loaded.', models=[]),
     'film': dict(does='splits a film into its scenes with a picture of each, and makes a copy that every browser plays', packages=['imageio-ffmpeg'], needs='nothing when ffmpeg is here already', mb=50,
                  license='ffmpeg LGPL or GPL', page='https://ffmpeg.org', know='The film itself stays as it is.', models=[]),
     'repair': dict(does='makes a repaired copy of a photo: turned, edges cut, faded color, dust and scratches, a little sharper', packages=CV, needs='Python 3.9 or later', mb=120,
@@ -44,6 +46,8 @@ CATALOG = {
                   license='DDColor Apache 2.0', page='https://github.com/piddnad/DDColor', know='Every color is a guess, and the copy says so.',
                   models=[('ddcolor.pth', 'https://huggingface.co/piddnad/DDColor-models/resolve/e9e7b527709c8aeb2f5e1bf701e72fd468a13baa/ddcolor_paper_tiny.pth', '81dd643904f4664c3718513e3320ae3db0c567f0d3e18398606659adee7bfc17', 220393145)]),
 }
+
+NO_ANIMALS = 'Looking for cats and dogs works only on a Mac with Apple\'s command line tools; here a person marks the pictures on the page "Which pet is this?".'
 
 
 def folder():
@@ -140,6 +144,8 @@ def get(name, by, say=print):
     more = {}
     if name == 'reading':
         more = reader(d, say)
+    if name == 'animals':
+        more = animals(d, say)
     packages = [] if name == 'film' and shutil.which('ffmpeg') else t['packages']
     if packages:
         torch = any(p.startswith('torch') for p in packages)
@@ -161,6 +167,15 @@ def get(name, by, say=print):
     with open(f'{d}/{name}.json', 'w', encoding='utf-8') as f:
         json.dump(dict(by=by, at=time.strftime('%Y-%m-%d'), license=t['license'], **more), f)
     say(f'{name} is here. {by} said yes.')
+
+
+def animals(d, say):
+    if sys.platform != 'darwin' or not shutil.which('swiftc'):
+        raise Stop(NO_ANIMALS)
+    say("Making Apple's Vision ready ...")
+    if subprocess.run(['swiftc', '-O', ROOT + '/helpers/animals.swift', '-o', d + '/find-animals'], stdin=subprocess.DEVNULL).returncode:
+        raise Stop("Apple's Vision could not be made ready. The lines above say why.")
+    return dict(vision=d + '/find-animals')
 
 
 def reader(d, say):

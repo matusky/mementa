@@ -76,7 +76,7 @@ const V = {
   async ''() {
     top_(); const w = S.waits || {}, a = (to, t, s) => h('a', { href: '#' + to }, h('b', {}, t), h('span', { class: 'soft' }, s));
     show(h('h1', {}, 'What would you like to do?'), h('div', { class: 'doors' }, a('add', 'Add photos, films, and documents', 'From this computer, a phone, a scanner, Google or iCloud.'), a('tell', 'Tell me about this one', 'Look at one picture after the other and say what you know.'),
-      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.'), a('lookers', 'Who may look', 'An email address, and which person of the family that is.')));
+      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('pets', 'Which pet is this?', w.pets ? many(w.pets, 'question') + ' left.' : 'The cats and dogs in your pictures, one after the other.'), a('worth', 'What else is worth a page?', 'Find things that turn up in several pictures or stories.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.'), a('lookers', 'Who may look', 'An email address, and which person of the family that is.')));
   },
 
   // ---- add photos ----
@@ -140,8 +140,72 @@ const V = {
     const send = o => safely(async () => { await ask('tag', { item: id, by: by.get(), ...o }); await V.inside(id); });
     const say = () => { const n = t.value.trim(), l = known.filter(k => k.name.toLowerCase() === n.toLowerCase()); put(row, !n ? [] : l.length ? l.map(k => h('button', { type: 'button', class: 'main', onclick: send({ what: k.what, id: k.id }) }, `Add ${k.name}`)) : [h('span', { class: 'soft' }, `${n} is new here. What is it?`), KIND.map(([k, w]) => h('button', { type: 'button', onclick: send({ what: k, name: n }) }, w))]); };
     t.oninput = say;
-    show(h('div', { class: 'two when' }, h('form', { class: 'gap', onsubmit: e => { e.preventDefault(); const b = row.querySelectorAll('button'); if (b.length === 1) b[0].click(); } }, h('h1', {}, 'What’s in this?'), there.map(w => h('p', { class: 'row' }, h('b', {}, w.name), h('button', { type: 'button', class: 'plain', 'aria-label': `${w.name} is not in it`, onclick: send({ out: w.id }) }, 'Not in it'))), h('label', {}, h('b', {}, 'A person, a thing or a pet'), t), h('datalist', { id: 'names' }, known.map(k => h('option', { value: k.name }))), row, h('p', {}, h('a', { href: '../index.html#/item/' + id }, 'Done'))), x.s && h('img', { class: 'this', src: M + 'm/' + (x.m && x.kind === 'photo' ? x.m : x.s), alt: x.title || 'The picture in question' })));
+    const animal = h('button', { type: 'button', class: 'plain', onclick: safely(async () => { await ask('animal', { item: id, by: by.get() }); animal.replaceWith(h('span', { class: 'soft', role: 'status' }, 'It waits on the page “Which pet is this?”.')); }) }, 'A pet, but I do not know which');
+    show(h('div', { class: 'two when' }, h('form', { class: 'gap', onsubmit: e => { e.preventDefault(); const b = row.querySelectorAll('button'); if (b.length === 1) b[0].click(); } }, h('h1', {}, 'What’s in this?'), there.map(w => h('p', { class: 'row' }, h('b', {}, (w.sure === 'maybe' ? 'Maybe ' : '') + w.name), h('button', { type: 'button', class: 'plain', 'aria-label': `${w.name} is not in it`, onclick: send({ out: w.id }) }, 'Not in it'))), h('label', {}, h('b', {}, 'A person, a thing or a pet'), t), h('datalist', { id: 'names' }, known.map(k => h('option', { value: k.name }))), row, (x.kind === 'photo' || x.kind === 'film') && h('p', {}, animal), h('p', {}, h('a', { href: '../index.html#/item/' + id }, 'Done'))), x.s && h('img', { class: 'this', src: M + 'm/' + (x.m && x.kind === 'photo' ? x.m : x.s), alt: x.title || 'The picture in question' })));
     t.focus();
+  },
+
+  // ---- which pet is this: a page of its own, pets.html ----
+  pets() { if (by.get()) localStorage.setItem('who-looks', by.person() || 'name:' + by.get()); location.replace('pets/'); },
+
+  // ---- what else is worth a page: it proposes, a person presses ----
+  async worth(state, drafts) {
+    if (!by.get()) return who('Who is choosing?', safely(() => V.worth()));
+    top_('Worth a page?');
+    const { ideas: L, said } = state?.ideas ? state : await ask('ideas');
+    if (!(drafts instanceof Map)) drafts = new Map();
+    let busy = false;
+    const send = (what, o) => safely(async () => {
+      if (busy) return;
+      const y = scrollY, root = $('main'), page = location.hash;
+      busy = true; root.inert = true;
+      try {
+        const result = await ask(what, { by: by.get(), ...o });
+        if (page !== location.hash) return;
+        drafts.delete(o.word); await V.worth(result, drafts); scrollTo(0, y);
+      } finally { busy = false; root.inert = false; }
+    });
+    const open = id => safely(async e => {
+      e.preventDefault(); const a = e.currentTarget;
+      for (let i = 0; i < 20 && a.isConnected; i++) {
+        if ((await ask('state', { thing: id })).ready) { if (a.isConnected) location.href = a.href; return; }
+        await sleep(400);
+      }
+      if (a.isConnected) bad('The page isn’t ready yet. Try again in a moment.');
+    });
+    const one = x => {
+      const d = drafts.get(x.word) || { on: new Set(), tales: new Set(), name: 'The ' + x.word };
+      drafts.set(x.word, d);
+      const { on, tales } = d;
+      const files = new Set([...x.pictures, ...x.papers].map(p => p.id));
+      for (const i of on) if (!files.has(i)) on.delete(i);
+      for (const i of tales) if (!x.stories.some(p => p.id === i)) tales.delete(i);
+      const t = h('input', { type: 'text', maxlength: 60, autocomplete: 'off', value: d.name, 'aria-label': 'Name of the page', oninput: e => { d.name = e.target.value; } });
+      const make = h('button', { class: 'main' }), count = () => {
+        const n = on.size + tales.size;
+        make.disabled = !n; make.textContent = n ? 'Make a page (' + n + ')' : 'Make a page';
+      };
+      const tile = p => {
+        const b = h('button', { type: 'button', 'aria-pressed': String(on.has(p.id)), onclick: () => {
+          on.has(p.id) ? on.delete(p.id) : on.add(p.id); b.setAttribute('aria-pressed', String(on.has(p.id))); count();
+        } }, h('img', { src: M + 'm/' + p.s, alt: p.title || p.date || 'Picture', loading: 'lazy' }), h('span', {}, p.why));
+        return b;
+      };
+      const line = (set, p, text) => h('label', { class: 'line' }, h('input', { type: 'checkbox', checked: set.has(p.id), onchange: e => { e.target.checked ? set.add(p.id) : set.delete(p.id); count(); } }), h('span', {}, text, p.why && p.why !== text && h('small', { class: 'soft' }, p.why)));
+      const dates = x.years && [...new Set(x.years)].join('–');
+      count();
+      return h('section', { class: 'idea' }, h('h2', {}, x.word[0].toUpperCase() + x.word.slice(1)),
+        h('p', { class: 'soft' }, [x.n + ' possible matches', dates].filter(Boolean).join(' · ')),
+        x.pictures.length > 0 && h('div', { class: 'thumbs' }, x.pictures.map(tile)),
+        x.papers.map(p => line(on, p, p.title)), x.stories.map(p => line(tales, p, 'Story — ' + p.title)),
+        h('form', { class: 'row', onsubmit: e => { e.preventDefault(); if (!make.disabled) send('worth', { word: x.word, answer: 'page', name: t.value, items: [...on], stories: [...tales] })(); } },
+          t, make, h('button', { type: 'button', onclick: send('worth', { word: x.word, answer: 'no' }) }, 'No')));
+    };
+    show(h('div', { class: 'gap' }, h('h1', {}, 'What else is worth a page?'),
+      h('p', { class: 'narrow' }, L.length ? 'These are guesses. Pick only the pictures and stories that belong together. Give the page a name.' : 'No more suggestions for now.'), L.map(one),
+      said.length > 0 && h('div', { class: 'lines narrow' }, h('h2', {}, 'Your answers'), said.map(a => h('div', {},
+        h('p', {}, h('b', {}, a.word[0].toUpperCase() + a.word.slice(1)), ' · ', a.answer === 'page' ? h('a', { href: '../index.html#/thing/' + a.thing, onclick: open(a.thing) }, a.name) : 'No page', h('span', { class: 'soft' }, ' · ' + a.by)),
+        h('button', { class: 'plain', onclick: send('unworth', { word: a.word, id: a.id }) }, 'Take it back'))))));
   },
 
   // ---- when and where: the day of a picture, and its spot on the map ----

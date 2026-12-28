@@ -1,7 +1,7 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, interview, looking, propose, repair, serve, site, tools, who, words, write
+from . import bring, door, faces, interview, looking, pets, propose, repair, serve, site, tools, who, words, worth, write
 from .imports import folder
 from .store import Stop, Store, read, short
 
@@ -16,6 +16,7 @@ class Work:
         self.a, self._add, self.sample, self.say = a, add, sample, say
         self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
         self.data, self.version, self.dirty, self.who = {}, 0, threading.Event(), who.Who(self)
+        self.pets = pets.Pets(self)
         os.makedirs(a + '/cache/rec', exist_ok=True)
 
     @contextlib.contextmanager
@@ -69,9 +70,12 @@ class Work:
 
     # ---- what a page may ask for. Each gets the words of the page and answers with words ----
     def state(self, o):
+        # A newly named pet or thing may still be waiting for the next build.
+        if 'thing' in o:
+            return dict(ready=str(o['thing']) in self.data.get('things', {}))
         with self.store() as s:
             people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
-            waits = dict(faces=len(faces.waiting(s)), right=len(propose.waiting(s)))
+            waits = dict(faces=len(faces.waiting(s)), right=len(propose.waiting(s)), pets=pets.waiting(s))
             may = faces.allowed(s)
         years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
         return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may,
@@ -134,7 +138,7 @@ class Work:
         i = str(o.get('item'))
         with self.store() as s:
             return dict(x=self.item(i),
-                        there=[dict(id=r['id'], what=r['what'], name=r['name']) for r in s.all("SELECT x.id, 'person' what, p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 AND x.role='in' AND p.sees<>'held' UNION ALL SELECT x.id, t.kind, t.name FROM item_thing x JOIN thing t ON t.id=x.thing_id WHERE x.item_id=?1 AND t.sees<>'held'", i)],
+                        there=[dict(id=r['id'], what=r['what'], name=r['name'], sure=r['sure']) for r in s.all("SELECT x.id, 'person' what, p.name, x.sure FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 AND x.role='in' AND p.sees<>'held' UNION ALL SELECT x.id, t.kind, t.name, x.sure FROM item_thing x JOIN thing t ON t.id=x.thing_id WHERE x.item_id=?1 AND t.sees<>'held'", i)],
                         known=[dict(id=r['id'], what=r['what'], name=r['name']) for r in s.all("SELECT id, 'person' what, name FROM person WHERE sees<>'held' UNION ALL SELECT id, kind, name FROM thing WHERE sees<>'held' ORDER BY name")])
 
     def tag(self, o):
@@ -163,6 +167,34 @@ class Work:
             write.run(s, dict(said_by=by, records=r))
         self.dirty.set()
         return {}
+
+    def animal(self, o):
+        """there is a cat or a dog in it, and somebody else may know which one"""
+        by, i = short(o.get('by')), str(o.get('item'))
+        if not by:
+            raise Stop('Say who you are first.')
+        with self.store() as s:
+            if not s.one("SELECT 1 FROM item WHERE id=? AND kind IN ('photo','film') AND missing=0 AND sees<>'held'", i):
+                raise Stop('This is not here.')
+            write.run(s, dict(said_by=by, records=[dict(do='animal', item=i)]))
+        return {}
+
+    # ---- what else is worth a page: a car, a boat, a piano ----
+    def ideas(self, o):
+        with self.store() as s:
+            return dict(ideas=worth.ideas(s, self.a, self.data.get('items', {})), said=worth.answers(s), looked=os.path.exists(pets.keep(s) + '/found.json'))
+
+    def worth(self, o):
+        with self.store() as s:
+            worth.say(s, self.a, self.data.get('items', {}), o)
+        self.dirty.set()
+        return self.ideas({})
+
+    def unworth(self, o):
+        with self.store() as s:
+            worth.back(s, o.get('word'), o.get('id'))
+        self.dirty.set()
+        return self.ideas({})
 
     # ---- recording: every few seconds a piece comes, so that nothing is lost when a battery ends ----
     def rec_begin(self, o):
@@ -407,7 +439,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'inside', 'tag', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'right', 'answer', 'lookers', 'guess', 'looker', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'inside', 'tag', 'animal', 'ideas', 'worth', 'unworth', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'right', 'answer', 'lookers', 'guess', 'looker', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:
@@ -492,6 +524,14 @@ def handler(work):
                 return self.page(PAGES + '/who.html', ('{KEY}', work.key))
             if p in ('/live/who/who.js', '/live/who/who.css'):
                 return self.file(PAGES + p[9:])
+            if p == '/live/pets/':
+                return self.page(PAGES + '/pets.html', ('{KEY}', work.key))
+            if p in ('/live/pets/pets.js', '/live/pets/pets.css'):
+                return self.file(PAGES + p[10:])
+            m = re.fullmatch(r'/live/pets/still/([\w-]+\.jpg)', p)
+            if m:
+                f = f'{work.a}/cache/animals/stills/{m[1]}'
+                return self.file(f) if os.path.isfile(f) else self.no(404)
             m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
             if m:
                 return self.file(work.trials[m[1]][2]) if m[1] in work.trials else self.no(404)
@@ -502,7 +542,7 @@ def handler(work):
                 self.close_connection = True
                 return self.no(403)
             name = self.path.partition('?')[0].removeprefix('/live/')
-            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
+            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
     return H
 
 

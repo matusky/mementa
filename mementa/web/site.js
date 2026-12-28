@@ -65,7 +65,7 @@ const best = id => { const l = looks(id); return l.find(q => q.x.id === P[id].po
 function img(look, lazy, small) {
   const x = look.x, i = h('img', { src: 'm/' + (small || !look.px ? x.s : x.l || x.m || x.s), alt: '', loading: lazy ? 'lazy' : null, decoding: 'async' });
   if (!look.box) return i;
-  const b = look.box, H = Math.min(1, x.r * 1.25, Math.max(b[3], b[2] * x.r * 1.15) * 2.1), W = H * .8 / x.r, X = Math.max(0, Math.min(1 - W, b[0] + b[2] / 2 - W / 2)), Y = Math.max(0, Math.min(1 - H, b[1] + b[3] / 2 - H * .47));
+  const b = look.box, H = Math.min(1, x.r * 1.25, Math.max(b[3], b[2] * x.r * 1.15) * (look.room || 2.1)), W = H * .8 / x.r, X = Math.max(0, Math.min(1 - W, b[0] + b[2] / 2 - W / 2)), Y = Math.max(0, Math.min(1 - H, b[1] + b[3] / 2 - H * (look.room ? .5 : .47)));
   i.style.cssText = `width:${100 / W}%;height:${100 / H}%;left:${-X / W * 100}%;top:${-Y / H * 100}%`;
   return h('span', { class: 'cut' }, i);
 }
@@ -73,9 +73,9 @@ const letter = id => h('span', { class: 'no', 'aria-hidden': 'true' }, nm(id)[0]
 const round = id => { const l = best(id); return l && h('span', { class: 'round' }, img(l, true, true)); };
 const called = (id, l) => (l && l.maybe ? 'Maybe ' : '') + nm(id);
 /** a face that changes through the years. e.show(n) shows one of them. */
-function changing(id, e, lazy) {
-  const L = looks(id), i = h('i'), tip = h('span', { class: 'tip' }); let at = Math.max(0, L.indexOf(best(id)));
-  const words = () => { const l = L[at]; i.textContent = l.x.date ? brief(l.x.date) : ''; tip.textContent = called(id, l); e.setAttribute('aria-label', called(id, l) + (l.x.date ? ', ' + say(l.x.date) : '')); if (e.told) e.told(at, l); };
+function changing(id, e, lazy, L = looks(id), first = best(id), word = called) {
+  const i = h('i'), tip = h('span', { class: 'tip' }); let at = Math.max(0, L.indexOf(first));
+  const words = () => { const l = L[at]; i.textContent = l.x.date ? brief(l.x.date) : ''; tip.textContent = word(id, l); e.setAttribute('aria-label', word(id, l) + (l.x.date ? ', ' + say(l.x.date) : '')); if (e.told) e.told(at, l); };
   e.show = n => {
     if (n === at) return; at = n; const now = img(L[n]), old = [...e.children].filter(c => c !== i && c !== tip), pic = now.querySelector('img') || now;
     now.classList.add('come'); i.before(now);
@@ -118,12 +118,68 @@ const stories = l => h('div', { class: 'cards' }, l.map(s => { const x = s.items
 const web = (u, t) => /^https?:/.test(u || '') ? h('a', { class: 'link', href: u, rel: 'noreferrer' }, t) : t;
 const by = f => ['Source: ', f.item ? h('a', { class: 'link', href: '#/item/' + f.item }, f.source) : web(f.link, f.source), f.source === f.by ? '.' : '. Said by ' + f.by + '.'];
 // ---- things and pets: a page like a person's, and never in the tree ----
-const onThing = id => !S || all || !S.things || !S.things[id] || S.things[id][1] < OTHER, inIt = id => list.filter(x => (x.things || []).some(w => w.id === id));
-const thingPic = id => { const l = inIt(id).filter(x => x.s && isPicture(x)); return l.find(x => x.id === T[id].portrait) || (has(items, T[id].portrait || '') && items[T[id].portrait].s ? items[T[id].portrait] : l.sort(byYear)[0]); };
-const thingYears = id => { const y = k => year((T[id].facts.find(f => k.includes(f.kind)) || {}).date), a = y(['birth', 'made']), b = y(['death', 'gone']); return a && b ? a + ' to ' + b : a ? (T[id].kind === 'pet' ? 'born ' : 'made ') + a : b ? 'until ' + b : ''; };
-const things = l => h('div', { class: 'people' }, l.map(w => { const id = w.id || w, x = thingPic(id); return h('a', { href: '#/thing/' + id }, x && h('span', { class: 'round' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), (w.sure === 'maybe' ? 'maybe ' : '') + T[id].name); }));
-const thingTiles = l => h('div', { class: 'kids spots' }, l.map(id => { const x = thingPic(id); return h('a', { href: '#/thing/' + id }, h('span', { class: 'pic' }, x ? h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' }) : h('span', { class: 'no', 'aria-hidden': 'true' }, T[id].name.replace(/^the /i, '')[0].toUpperCase())), h('b', {}, T[id].name), h('small', {}, why('things', id) || T[id].what)); }));
-const theirs = id => Object.keys(T).filter(t => T[t].facts.some(f => f.person === id));
+const onThing = id => !S || all || !S.things || !S.things[id] || S.things[id][1] < OTHER;
+const tagOf = (id, x) => (x.things || []).find(w => w.id === id);
+const inIt = id => list.filter(x => (x.things || []).some(w => w.id === id && w.sure !== 'maybe'));
+function thingPic(id) {
+  const x = items[T[id].portrait];
+  if (x?.s && tagOf(id, x)?.sure !== 'maybe') return x;
+  return inIt(id).filter(x => x.s && isPicture(x)).sort(byYear)[0];
+}
+function thingYears(t, pics) {
+  const dates = k => [...new Set(t.facts.filter(f => f.kind === k && f.date && f.sure !== 'maybe').map(f => f.date))];
+  const pet = t.kind === 'pet', a = dates(pet ? 'birth' : 'made'), b = dates(pet ? 'death' : 'gone');
+  const ends = [a.length === 1 && (pet ? 'Born ' : 'Made ') + say(a[0]), b.length === 1 && (pet ? 'Died ' : 'Gone ') + say(b[0])].filter(Boolean);
+  if (ends.length) return ends.join(' · ');
+  const years = [...new Set(pics.map(x => x.date && brief(x.date)).filter(Boolean))];
+  return years.length > 1 ? 'In pictures from ' + years[0] + ' to ' + years[years.length - 1] : '';
+}
+/** Keep the whole scene in view. Remember the picture when someone opens a story and comes back. */
+const lastPicture = new Map();
+function album(id, pics, first) {
+  const link = h('a', { class: 'scene', onclick: () => { trail = pics.map(x => x.id); } });
+  const caption = h('figcaption', { 'aria-live': 'polite', 'aria-atomic': 'true' });
+  const prev = h('button', { 'aria-label': 'Previous picture', onclick: () => show(at - 1) }, '←');
+  const next = h('button', { 'aria-label': 'Next picture', onclick: () => show(at + 1) }, '→');
+  const range = h('input', { type: 'range', min: 0, max: pics.length - 1, step: 1, 'aria-label': 'Through the years', oninput: e => show(+e.target.value) });
+  const number = h('output'), controls = h('div', { class: 'browse' }, prev, range, number, next);
+  let at, start;
+  function show(n) {
+    if (n === at || n < 0 || n >= pics.length) return;
+    at = n; const x = pics[n], when = say(x.date), film = x.kind === 'film';
+    lastPicture.set(id, x.id);
+    link.href = '#/item/' + x.id;
+    link.replaceChildren(h('img', { src: 'm/' + (x.kind === 'photo' && (x.l || x.m) || x.s), alt: about(x) }));
+    if (film) link.append(play());
+    prev.disabled = n === 0; next.disabled = n === pics.length - 1;
+    number.textContent = (n + 1) + ' of ' + pics.length;
+    range.value = n; range.setAttribute('aria-valuetext', [when, number.textContent].filter(Boolean).join(', '));
+    const withThem = (x.who || []).filter(w => w.role === 'in' && has(P, w.id));
+    const text = [x.title, x.place].filter(Boolean).join(' · ');
+    caption.replaceChildren(...[when && h('b', {}, when), text && h('span', {}, text), withThem.length > 0 && people(withThem)].filter(Boolean));
+  }
+  link.addEventListener('touchstart', e => { start = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+  link.addEventListener('touchend', e => {
+    if (!start) return;
+    const end = e.changedTouches[0], dx = end.clientX - start.clientX, dy = end.clientY - start.clientY;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) show(at + (dx < 0 ? 1 : -1));
+    start = null;
+  });
+  const saved = pics.findIndex(x => x.id === lastPicture.get(id));
+  show(saved >= 0 ? saved : Math.max(0, pics.indexOf(first)));
+  return h('figure', { class: 'album' + (pics.length > 1 ? ' sequence' : '') }, link, pics.length > 1 && controls, caption);
+}
+/** the small square picture of a thing: the part with it stays in sight */
+const thingImg = (id, x) => { const b = ((x.things || []).find(w => w.id === id) || {}).box; return h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy', style: b && `object-position:${Math.round(Math.max(0, Math.min(1, (b[0] + b[2] / 2 - .5) * 1.8 + .5)) * 100)}% ${Math.round(Math.max(0, Math.min(1, (b[1] + b[3] / 2 - .5) * 1.8 + .5)) * 100)}%` }); };
+const things = l => h('div', { class: 'people' }, l.map(w => { const id = w.id || w, x = thingPic(id); return h('a', { href: '#/thing/' + id }, x && h('span', { class: 'round' }, thingImg(id, x)), (w.sure === 'maybe' ? 'maybe ' : '') + T[id].name); }));
+const thingTiles = l => h('div', { class: 'kids spots' }, l.map(id => { const x = thingPic(id); return h('a', { href: '#/thing/' + id }, h('span', { class: 'pic' }, x ? thingImg(id, x) : h('span', { class: 'no', 'aria-hidden': 'true' }, T[id].name.replace(/^the /i, '').slice(0, 1).toUpperCase())), h('b', {}, T[id].name), h('small', {}, why('things', id) || T[id].what)); }));
+/** a face that one can move through the years */
+function grown(id, L, first, word) {
+  const e = h('a', { class: 'face grow' }), out = h('output'), r = L.length > 1 && h('input', { type: 'range', min: 0, max: L.length - 1, step: 1, 'aria-label': 'Year', oninput: () => e.show(+r.value) });
+  e.told = (n, l) => { e.href = '#/item/' + l.x.id; out.textContent = l.x.date ? brief(l.x.date) : 'No year'; out.className = out.textContent.length > 5 ? 'long' : ''; if (r) { r.value = n; r.setAttribute('aria-valuetext', out.textContent); } };
+  changing(id, e, false, L, first, word); return h('div', {}, e, h('div', { class: 'run' }, out, r));
+}
+const theirs = id => Object.keys(T).filter(t => T[t].facts.some(f => f.person === id && f.sure !== 'maybe'));
 const papersList = l => h('div', { class: 'lines' }, l.map(x => h('div', { class: x.s && 'seen' }, x.s && h('a', { class: 'small', href: '#/item/' + x.id, tabindex: -1, 'aria-hidden': 'true' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('a', { href: '#/item/' + x.id }, h('b', {}, name(x))), h('span', { class: 'from' }, [say(x.date), x.place].filter(Boolean).join(', ')))));
 
 let trail = [];      // the row somebody came along: the arrows go on in it
@@ -156,7 +212,7 @@ function bar() {
   e.hidden = page.startsWith('#/new') || guest && !S;
   e.replaceChildren(...[S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
     S && S.order.some(id => near(id) === OTHER) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
-  const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|person|me|new)/.test(page);
+  const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|thing\/|person|me|new)/.test(page);
   if (!strip.firstChild && !strip.hidden) strip.append(...byBirth(F.ask.filter(best)).map(id => h('button', { 'data-id': id, onclick: () => S && S.me === id || turn(() => see(id)) }, round(id), h('span', {}, P[id].name.split(' ')[0]))));
   for (const b of strip.children) { const me = !!S && b.dataset.id === S.me; b.setAttribute('aria-pressed', String(me)); if (me && strip.dataset.me !== b.dataset.id) { strip.dataset.me = b.dataset.id; strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + 30, behavior: still ? 'auto' : 'smooth' }); } }
 }
@@ -215,7 +271,7 @@ const V = {
     const all = byBirth(Object.keys(P)), front = all.filter(id => looks(id).length).slice(0, 40), films = pictures.filter(x => x.kind === 'film' && x.s), rest = c => front.length % c ? c - front.length % c : c;
     const T = front.map((id, n) => changing(id, h('a', { class: 'face', href: '#/person/' + id }), n > 5)); let k = 0;
     if (!still && T.length) timers.push(setInterval(() => { if (document.hidden) return; T[(k += 3) % T.length].next(); if (k % T.length === 0) k++; }, 1300));
-    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['right', 'Is this right?'], ['lookers', 'Who may look']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
+    const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['faces', 'Who is this?'], ['pets', 'Which pet is this?'], ['worth', 'What else is worth a page?'], ['right', 'Is this right?'], ['lookers', 'Who may look']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)));
     return [h('h1', { class: T.length ? 'gone' : null }, F.title), can,
       T.length > 0 && h('div', { class: 'faces' }, T, h('a', { class: 'everyone', href: '#/people', style: `--c2:${rest(2)};--c3:${rest(3)};--c5:${rest(5)}` }, 'Everyone')),
       !T.length && all.length > 0 && part('', people(all)),
@@ -266,12 +322,7 @@ const V = {
     if (!has(P, id)) return null;
     const p = P[id], mine = list.filter(x => (x.who || []).some(w => w.id === id)), pics = mine.filter(isPicture), other = mine.filter(x => !isPicture(x)), tales = F.stories.filter(s => s.people.includes(id)), word = { partner: 'With', birth: 'Born', death: 'Died', home: 'Home', work: 'Work', school: 'School', arrived: 'Arrived', left: 'Left', war: 'War', burial: 'Buried', note: 'Remembered' }, L = looks(id);
     const row = f => h('div', {}, h('b', {}, word[f.kind] || f.kind[0].toUpperCase() + f.kind.slice(1)), ' ', f.other && h('a', { class: 'link', href: '#/person/' + f.other }, nm(f.other)), f.other && ' ', [say(f.date), f.place].filter(Boolean).join(', '), f.text && [(f.date || f.place) ? '. ' : '', f.text], ' ', f.sure === 'maybe' && h('span', { class: 'maybe' }, 'maybe'), f.picked && h('span', { class: 'soft' }, '(the family picked this one)'), h('span', { class: 'from' }, by(f)));
-    let grow = null;
-    if (L.length) {
-      const e = h('a', { class: 'face grow' }), out = h('output'), r = L.length > 1 && h('input', { type: 'range', min: 0, max: L.length - 1, step: 1, 'aria-label': 'Year', oninput: () => e.show(+r.value) });
-      e.told = (n, l) => { e.href = '#/item/' + l.x.id; out.textContent = l.x.date ? brief(l.x.date) : 'No year'; out.className = out.textContent.length > 5 ? 'long' : ''; if (r) { r.value = n; r.setAttribute('aria-valuetext', out.textContent); } };
-      changing(id, e); grow = h('div', {}, e, h('div', { class: 'run' }, out, r));
-    }
+    const grow = L.length > 0 && grown(id, L, best(id), called);
     const sib = byBirth(new Set(kin(id, 'parent').flatMap(q => kin(q, 'child')).filter(q => q !== id))), close = [['Parents', byBirth(kin(id, 'parent'))], ['With', kin(id, 'partner')], ['Brothers and sisters', sib], ['Children', byBirth(kin(id, 'child'))]].filter(q => q[1].length), facts = p.facts.filter(f => f.kind !== 'parent' && f.kind !== 'child' && !(DOUBT.includes(f.kind) && versions(id, f.kind).length > 1));
     return [h('div', { class: 'head' }, grow, h('div', {}, h('h1', {}, nm(id)), S && h('p', { class: 'real' }, nm(id) !== p.name && h('b', {}, p.name), line(id) && h('span', {}, line(id) === 'you' ? 'This is you' : cap(line(id)))), h('p', { class: 'soft', style: 'font-size:18px' }, [years(id), (p.also || []).length > 0 && 'also ' + p.also.join(', ')].filter(Boolean).join('; '), DOUBT.filter(k => versions(id, k).length > 1).map(k => h('button', { class: 'two', onclick: () => { const e = document.querySelector('.disputed'); e.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }); } }, 'Two versions'))), close.length > 0 && h('dl', { class: 'kin' }, close.map(([t, l]) => [h('dt', {}, t), h('dd', {}, people(l))])), close.length > 0 && links(id))),
       tales.length > 0 && part('Stories', stories(tales)), pics.length > 0 && part('Through the years', rows(pics, true)),
@@ -285,12 +336,40 @@ const V = {
   },
   thing(id) {
     if (!has(T, id)) return null;
-    const t = T[id], x = thingPic(id), mine = inIt(id), pics = mine.filter(isPicture).sort(byYear), other = mine.filter(q => !isPicture(q)), tales = F.stories.filter(s => (s.things || []).includes(id)), had = t.facts.filter(f => f.person), facts = t.facts.filter(f => !f.person);
-    const word = { birth: 'Born', death: 'Died', made: 'Made', bought: 'Bought', home: 'Where', gone: 'Gone', note: 'Remembered' };
-    const row = f => h('div', {}, h('b', {}, f.person ? 'Whose' : word[f.kind] || cap(f.kind)), ' ', f.person && h('a', { class: 'link', href: '#/person/' + f.person }, nm(f.person)), f.person && ' ', [say(f.date), f.place].filter(Boolean).join(', '), f.text && [f.date || f.place ? '. ' : '', f.text], ' ', f.sure === 'maybe' && h('span', { class: 'maybe' }, 'maybe'), h('span', { class: 'from' }, by(f)));
-    return [h('div', { class: 'head thing' }, x && h('a', { class: 'pic', href: '#/item/' + x.id, 'aria-label': about(x) }, h('img', { src: 'm/' + (x.kind === 'photo' && x.m || x.s), alt: '' })), h('div', {}, h('h1', {}, t.name), h('p', { class: 'soft', style: 'font-size:18px' }, [t.what && cap(t.what), thingYears(id), (t.also || []).length > 0 && 'also ' + t.also.join(', ')].filter(Boolean).join('; ')), why('things', id) && h('p', { class: 'because' }, why('things', id) + '.'),
-      had.length > 0 && h('dl', { class: 'kin' }, h('dt', {}, 'Whose'), h('dd', {}, people([...new Map(had.map(f => [f.person, { id: f.person, sure: f.sure }])).values()]))))),
-      tales.length > 0 && part('Stories', stories(tales)), pics.some(q => q !== x) && part('Through the years', rows(pics, true)), t.facts.length > 0 && part('What we know, and from whom', h('div', { class: 'lines' }, [...had, ...facts].map(row))), other.length > 0 && part('Documents and sound', papersList(other))];
+    const t = T[id], first = thingPic(id), mine = inIt(id), pics = mine.filter(x => isPicture(x) && x.s);
+    if (first && !pics.includes(first)) pics.push(first);
+    pics.sort(byYear);
+    const other = mine.filter(x => !pics.includes(x)), guesses = list.filter(x => tagOf(id, x)?.sure === 'maybe');
+    const files = new Set(mine.map(x => x.id));
+    const storiesHere = F.stories.filter(s => (s.things || []).includes(id) || s.items.some(i => files.has(i)));
+    const together = new Map();
+    for (const x of pics) for (const w of x.who || []) {
+      if (w.role === 'in' && w.sure !== 'maybe' && has(P, w.id)) together.set(w.id, (together.get(w.id) || 0) + 1);
+    }
+    const often = [...together.keys()].filter(p => together.get(p) > 1).sort((a, b) => together.get(b) - together.get(a));
+    const owners = t.facts.filter(f => f.person && f.sure !== 'maybe'), note = t.facts.find(f => f.kind === 'note' && f.text && f.sure !== 'maybe');
+    const word = { birth: 'Born', death: 'Died', made: 'Made', bought: 'Bought', home: 'Where', gone: 'Gone', note: 'Note' };
+    const row = f => h('div', {}, f.sure === 'maybe' && h('span', { class: 'maybe' }, 'Maybe'), ' ', h('b', {}, f.person ? 'Belonged to' : word[f.kind] || cap(f.kind)), ' ',
+      f.person && h('a', { class: 'link', href: '#/person/' + f.person }, nm(f.person)), ' ', [say(f.date), f.place].filter(Boolean).join(', '),
+      f.text && [f.date || f.place ? '. ' : '', f.text], h('span', { class: 'from' }, by(f)));
+    const head = h('div', { class: 'subject' }, h('h1', {}, t.name), t.what && h('p', {}, cap(t.what)),
+      t.also?.length > 0 && h('p', { class: 'soft' }, 'Also called ' + t.also.join(', ')));
+    const span = thingYears(t, pics);
+    const details = h('div', { class: 'memory' }, span && h('p', { class: 'soft' }, span),
+      owners.length > 0 && h('div', {}, h('p', { class: 'soft' }, t.kind === 'pet' ? 'Whose pet' : 'Belonged to'),
+        owners.map(f => h('div', { class: 'owner' }, people([f.person]), h('span', { class: 'soft' }, say(f.date) || f.text)))),
+      often.length > 0 && h('div', {}, h('p', { class: 'soft' }, 'Often together'), people(often)),
+      note && h('div', { class: 'recalled' }, h('p', {}, note.text), h('span', { class: 'from' }, [say(note.date), note.by].filter(Boolean).join(' · '))));
+    const tale = s => {
+      const x = s.items.map(i => items[i]).find(x => x?.s && files.has(x.id));
+      return h('a', { class: 'tale', href: '#/story/' + s.id }, x && x !== first && h('img', { src: 'm/' + x.s, loading: 'lazy', alt: '' }),
+        h('div', {}, h('h2', {}, s.title), h('p', {}, s.text.split(/\n\s*\n/)[0]), h('span', { class: 'from' }, [say(s.date), 'Told by ' + s.by].filter(Boolean).join(' · '))));
+    };
+    return [h('div', { class: 'thing' + (pics.length ? ' illustrated' : '') }, head, pics.length > 0 && album(id, pics, first), details),
+      storiesHere.length > 0 && h('section', { class: 'recollections', 'aria-label': 'Stories' }, storiesHere.map(tale)),
+      other.length > 0 && part('More from the archive', papersList(other)),
+      guesses.length > 0 && part('Possible matches', h('p', { class: 'soft' }, 'No one has confirmed these yet.'), papersList(guesses)),
+      t.facts.length > 0 && h('details', { class: 'record' }, h('summary', {}, 'Details and sources'), h('div', { class: 'lines' }, t.facts.map(row)))];
   },
   tree(id) {
     // without a name: the person with the most people round them, two steps far

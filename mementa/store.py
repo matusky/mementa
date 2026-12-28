@@ -43,6 +43,8 @@ class Store:
             self._more('schema-3.sql', 3)
         if self.one('PRAGMA user_version')[0] < 4:
             self._more('schema-4.sql', 4)
+        if self.one('PRAGMA user_version')[0] < 5:
+            self._more('schema-5.sql', 5)
         self.cols = {t: [r['name'] for r in self.db.execute(f'PRAGMA table_info({t})')] for t in self._tables()}
 
     def _more(self, file, version):
@@ -82,24 +84,31 @@ class Store:
 
     def undo(self, number):
         """Put every row back as it was before that change. Refused when a later change touched one of them."""
-        c = self.one('SELECT * FROM change WHERE id=?', number)
-        if not c or c['undone_by']:
-            raise Stop('That change is not there, or it is undone already.')
-        with self.change(f'undo change {number}', undoes=number) as ch:
-            for r in self.all('SELECT * FROM change_row WHERE change_id=? ORDER BY seq DESC', number):
-                before, after = (json.loads(r[k]) if r[k] else None for k in ('before', 'after'))
-                if ch.row(r['tbl'], r['row_id']) != after:
-                    raise Stop('A later change touched one of these records. Undo that one first.')
-                try:
-                    ch.put(r['tbl'], r['row_id'], before, after)
-                except sqlite3.IntegrityError:
-                    raise Stop('Something that came later hangs on one of these records. Undo that one first.')
-            self.db.execute('UPDATE change SET undone_by=? WHERE id=?', (ch.id, number))
+        with self.change(f'undo change {number}') as ch:
+            ch.reverse(number)
 
 
 class Change:
     def __init__(self, store):
         self.store, self.db, self.id, self.seq = store, store.db, 0, 0
+
+    def reverse(self, number, keep=None):
+        """Look up and undo under the same write lock. A pet that has since been named by hand can stay."""
+        c = self.store.one('SELECT * FROM change WHERE id=?', number)
+        if not c or c['undone_by'] or number == self.id:
+            raise Stop('That change is not there, or it is undone already.')
+        for r in self.store.all('SELECT * FROM change_row WHERE change_id=? ORDER BY seq DESC', number):
+            before, after = (json.loads(r[k]) if r[k] else None for k in ('before', 'after'))
+            if keep and keep(r['tbl'], r['row_id'], before, after):
+                continue
+            if self.row(r['tbl'], r['row_id']) != after:
+                raise Stop('A later change touched one of these records. Undo that one first.')
+            try:
+                self.put(r['tbl'], r['row_id'], before, after)
+            except sqlite3.IntegrityError:
+                raise Stop('Something that came later hangs on one of these records. Undo that one first.')
+        self.db.execute('UPDATE change SET undoes=? WHERE id=?', (number, self.id))
+        self.db.execute('UPDATE change SET undone_by=? WHERE id=?', (self.id, number))
 
     def row(self, tbl, row_id):
         r = self.db.execute(f'SELECT * FROM {tbl} WHERE id=?', (row_id,)).fetchone()
