@@ -4,7 +4,7 @@ A family remembers more than people and places: the boat, the first car, a ring,
 
 **A thing** has a name, a few words about what it is, who had it and when, where it is now, its stories, and its pictures through the years.
 
-Swipe a picture, use the arrows, or drag the slider to move through the years. The date and the people change with the picture. Open a picture or story and come back to the same spot. Stories can name the pet or thing directly, or include a picture or letter linked to it. Possible matches stay separate.
+Swipe a picture or drag it with the mouse, use the arrows (or the arrow keys), or drag the slider to move through the years. The date and the people change with the picture. Open a picture or story and come back to the same spot. Stories can name the pet or thing directly, or include a picture or letter linked to it. Possible matches stay separate.
 
 **A pet** has the same page, with a birth and a death. It is never in the family tree and never in words such as aunt or cousin. "Whose" takes the place of parents.
 

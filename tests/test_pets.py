@@ -1,5 +1,5 @@
 """Which pet is this, and what else is worth a page. The family is the sample; the animals are drawings that this file makes, and what the program would have seen in them is written here. No Vision is used."""
-import array, base64, contextlib, http.client, io, json, os, pathlib, struct, sys, threading, unittest, zlib
+import array, base64, contextlib, http.client, io, json, os, pathlib, shutil, struct, subprocess, sys, threading, unittest, zlib
 from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_all
@@ -234,6 +234,12 @@ class Page(Drawn):
         with self.assertRaises(Stop): self.p.answer(dict(g=c, a='not sure'))      # nobody said who they are
         self.assertEqual(self.dump(), before)
 
+    def test_a_long_name_is_refused_and_not_cut(self):
+        self.one_day(); c = self.do('state')['card']; before = self.dump()
+        for o in (dict(pets=['new:' + 'x' * 41]), dict(each={c['pics'][0]['id']: ['new:Rex', 'new:' + 'x' * 41]})):
+            with self.assertRaisesRegex(Stop, 'at most 40 letters'): self.do('answer', g=c['id'], a='pet', **o)
+        self.assertEqual(self.dump(), before); self.do('answer', g=c['id'], a='pet', pets=['new:  ' + 'x' * 40 + ' ']); self.assertTrue(self.thing('x' * 40))
+
     def test_undo_and_take_out(self):
         self.one_day(); before = self.dump(); c = self.do('state')['card']['id']; self.do('answer', g=c, a='pet', pets=['new:Rex']); self.s.undo(self.s.one('SELECT max(id) FROM change')[0]); self.assertEqual(self.dump(), before)
         self.do('answer', g=c, a='pet', pets=[self.thing('Scipio')])
@@ -279,6 +285,17 @@ class Page(Drawn):
         key = {'X-Mementa': self.work.key}; self.assertEqual(ask('POST', '/live/pets/state', b'{}')[0], 403); st, b = ask('POST', '/live/pets/state', b'{}', **key); self.assertEqual(st, 200); self.assertIsNone(json.loads(b)['me']); self.assertIn('people', json.loads(b))
         for bad in ('card', 'rank', 'known'): self.assertEqual(ask('POST', '/live/pets/' + bad, b'{}', **key)[0], 400, bad)
         self.assertEqual(ask('POST', '/live/pets/look', b'{"from": "x"}', **key)[0], 400)
+
+
+class Buttons(unittest.TestCase):
+    def test_the_buttons_for_choosing_pictures(self):
+        """press.js runs the real pets.js with a small page of its own, and presses the buttons"""
+        node = shutil.which('node')
+        if not node: self.skipTest('NOT TESTED: the buttons of "Choose pictures with pets". That needs node, and it is not on this computer.')
+        for way in ('stop', 'more', 'name', 'done'):
+            with self.subTest(way):
+                r = subprocess.run([node, str(ROOT / 'tests/press.js'), str(ROOT / 'mementa/live-pages/pets.js'), way], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60)
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, 'pressed: ' + way), r.stderr)
 
 
 class Finding(Drawn):

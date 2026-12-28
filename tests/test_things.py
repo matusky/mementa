@@ -1,5 +1,5 @@
 """Things and pets: records, pages, sides, the public copy, and "What's in this?"."""
-import contextlib, io, json, pathlib, sqlite3, sys, tempfile, unittest
+import contextlib, io, json, pathlib, re, sqlite3, sys, tempfile, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import test_all
 from test_all import ROOT, command
@@ -106,6 +106,23 @@ class Things(test_all.Family):
             db = sqlite3.connect(t + '/archive.sqlite')
             for n in ('', '-2', '-3'): db.executescript((ROOT / f'mementa/schema{n}.sql').read_text('utf-8'))
             db.execute('PRAGMA user_version=3'); db.commit(); db.close(); s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('PRAGMA user_version')[0], s.one('SELECT count(*) FROM thing')[0]), (5, 0)); s.db.close()
+
+    def test_an_archive_of_version_four_keeps_every_row(self):
+        """the sample in an archive as version 4 made it, with its guards"""
+        f = self.t + '/four.sqlite'; db = sqlite3.connect(f); self.addCleanup(db.close); tables = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        for n in ('', '-2', '-3', '-4'): db.executescript((ROOT / f'mementa/schema{n}.sql').read_text('utf-8'))
+        old = [r[0] for r in db.execute(tables)]; db.execute('ATTACH ? AS sample', (self.a + '/archive.sqlite',))
+        for t in old: db.execute(f'INSERT INTO main.{t} SELECT * FROM sample.{t}')
+        for r in self.s.all("SELECT tbl_name, sql FROM sqlite_master WHERE type='trigger'"):
+            if r['tbl_name'] in old: db.execute(r['sql'])
+        db.execute('PRAGMA main.user_version=4'); db.commit()
+        rows = {t: db.execute(f'SELECT * FROM main.{t}').fetchall() for t in old}; db.close()
+        for t in ('change_row', 'person', 'item', 'story', 'thing', 'thing_fact', 'item_thing'): self.assertTrue(rows[t], t)
+        s = Store(f); self.addCleanup(s.db.close); self.assertEqual(s.one('PRAGMA user_version')[0], 5)
+        for t in old: self.assertEqual([tuple(r) for r in s.all(f'SELECT * FROM {t}')], rows[t], t)
+        new = set(re.findall(r'CREATE TABLE (\w+)', (ROOT / 'mementa/schema-5.sql').read_text('utf-8'))); self.assertEqual({r[0] for r in s.all(tables)}, {*old, *new}); self.assertEqual(new, {'animal', 'animal_in', 'animal_pet', 'worth'})
+        for t in new: self.assertEqual(s.one(f'SELECT count(*) FROM {t}')[0], 0, t)
+        self.assertEqual([tuple(r) for r in s.all('PRAGMA integrity_check')], [('ok',)]); self.assertEqual(s.all('PRAGMA foreign_key_check'), [])
 
 
 if __name__ == '__main__': unittest.main()

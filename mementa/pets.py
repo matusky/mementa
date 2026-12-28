@@ -452,7 +452,9 @@ class Pets:
             if t not in now.pets:
                 raise Stop('This pet is not here any more. Please load the page again.')
             return t
-        name = short(t[4:], 40)
+        name = short(t[4:], 41)
+        if len(name) > 40:
+            raise Stop('The name of a pet has at most 40 letters.')
         if not re.search(r'[^\W_]', name):
             raise Stop('Write the name first.')
         l = [i for i, n in now.pets.items() if n.casefold() == name.casefold()]

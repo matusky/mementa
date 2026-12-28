@@ -122,7 +122,7 @@ async function ending() {
 const mark = from => safely(() => browse(from))
 async function browse(from) {
   const d = await ask('look', { from }), on = new Set
-  const save = stop => safely(async () => {
+  const save = stop => () => safely(async () => {      // for a button: nothing is sent before the press
     if (on.size) Z = await ask('mark', { items: [...on] })
     if (stop) return ending()
     if (!d.left) return load('state')

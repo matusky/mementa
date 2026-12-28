@@ -137,13 +137,13 @@ function thingYears(t, pics) {
 /** Keep the whole scene in view. Remember the picture when someone opens a story and comes back. */
 const lastPicture = new Map();
 function album(id, pics, first) {
-  const link = h('a', { class: 'scene', onclick: () => { trail = pics.map(x => x.id); } });
+  const link = h('a', { class: 'scene', onclick: e => { if (dragged) e.preventDefault(); else trail = pics.map(x => x.id); } });
   const caption = h('figcaption', { 'aria-live': 'polite', 'aria-atomic': 'true' });
   const prev = h('button', { 'aria-label': 'Previous picture', onclick: () => show(at - 1) }, '←');
   const next = h('button', { 'aria-label': 'Next picture', onclick: () => show(at + 1) }, '→');
   const range = h('input', { type: 'range', min: 0, max: pics.length - 1, step: 1, 'aria-label': 'Through the years', oninput: e => show(+e.target.value) });
   const number = h('output'), controls = h('div', { class: 'browse' }, prev, range, number, next);
-  let at, start;
+  let at, start, down, dragged = false;
   function show(n) {
     if (n === at || n < 0 || n >= pics.length) return;
     at = n; const x = pics[n], when = say(x.date), film = x.kind === 'film';
@@ -158,16 +158,32 @@ function album(id, pics, first) {
     const text = [x.title, x.place].filter(Boolean).join(' · ');
     caption.replaceChildren(...[when && h('b', {}, when), text && h('span', {}, text), withThem.length > 0 && people(withThem)].filter(Boolean));
   }
+  const moved = (a, b) => {
+    const dx = b.clientX - a.clientX, dy = b.clientY - a.clientY;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) show(at + (dx < 0 ? 1 : -1));
+  };
   link.addEventListener('touchstart', e => { start = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
   link.addEventListener('touchend', e => {
     if (!start) return;
-    const end = e.changedTouches[0], dx = end.clientX - start.clientX, dy = end.clientY - start.clientY;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.6) show(at + (dx < 0 ? 1 : -1));
-    start = null;
+    moved(start, e.changedTouches[0]); start = null;
   });
+  // The same with a mouse. A drag is no press on the picture: the click that comes right after it opens nothing.
+  link.addEventListener('dragstart', e => e.preventDefault());
+  link.addEventListener('pointerdown', e => { down = e.pointerType === 'mouse' && e.button === 0 ? e : null; });
+  link.addEventListener('pointermove', e => {
+    if (!down || dragged) return;
+    if (!(e.buttons & 1)) { down = null; return; }      // let go outside of the picture
+    if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 6) { dragged = true; link.setPointerCapture(e.pointerId); }
+  });
+  const letGo = e => {
+    if (dragged && e.type === 'pointerup') moved(down, e);
+    down = null; if (dragged) setTimeout(() => { dragged = false; });
+  };
+  link.addEventListener('pointerup', letGo); link.addEventListener('pointercancel', letGo);
   const saved = pics.findIndex(x => x.id === lastPicture.get(id));
   show(saved >= 0 ? saved : Math.max(0, pics.indexOf(first)));
-  return h('figure', { class: 'album' + (pics.length > 1 ? ' sequence' : '') }, link, pics.length > 1 && controls, caption);
+  const figure = h('figure', { class: 'album' + (pics.length > 1 ? ' sequence' : '') }, link, pics.length > 1 && controls, caption);
+  figure.step = d => show(at + d); return figure;
 }
 /** the small square picture of a thing: the part with it stays in sight */
 const thingImg = (id, x) => { const b = ((x.things || []).find(w => w.id === id) || {}).box; return h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy', style: b && `object-position:${Math.round(Math.max(0, Math.min(1, (b[0] + b[2] / 2 - .5) * 1.8 + .5)) * 100)}% ${Math.round(Math.max(0, Math.min(1, (b[1] + b[3] / 2 - .5) * 1.8 + .5)) * 100)}%` }); };
@@ -402,6 +418,11 @@ function unnamed() {
   return Object.values(g).map(l => { const n = Object.keys(F.places).map(n => [km(l[0].at, F.places[n]), n]).sort((a, b) => a[0] - b[0])[0]; return { n: n && n[0] < 30 ? 'Near ' + n[1] : 'No name yet', at: l[0].at, l, camera: true }; });
 }
 function stepTo(d) { const m = /^#\/item\/(.+)/.exec(location.hash), n = m ? trail.indexOf(m[1]) : -1; if (n >= 0) location.replace('#/item/' + trail[(n + d + trail.length) % trail.length]); }
+/** the arrow keys: the next picture on the page of a picture, the years on the page of a thing while nothing has the focus (go() gives it to main) */
+function arrow(d) {
+  if (!location.hash.startsWith('#/thing/')) return stepTo(d);
+  if ([null, document.body, $('main')].includes(document.activeElement)) $('main').querySelector('.album')?.step(d);
+}
 // grandparents, parents, the person with partners, brothers and sisters, children, grandchildren
 function tree(id) {
   const up = byBirth(kin(id, 'parent')), upup = up.flatMap(q => byBirth(kin(q, 'parent'))), mates = kin(id, 'partner'), sib = byBirth(new Set(up.flatMap(q => kin(q, 'child')).filter(q => q !== id))), down = byBirth(kin(id, 'child')), kids = down.flatMap(q => byBirth(kin(q, 'child')));
@@ -447,4 +468,4 @@ async function start(key) {
   go();
 }
 if (!link()) start();
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest && e.target.closest('video,audio,input')) return; if (e.key === 'ArrowRight') stepTo(1); if (e.key === 'ArrowLeft') stepTo(-1); });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest && e.target.closest('video,audio,input')) return; if (e.key === 'ArrowRight') arrow(1); if (e.key === 'ArrowLeft') arrow(-1); });
