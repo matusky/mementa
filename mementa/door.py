@@ -41,12 +41,12 @@ class Door:
             def inside(self):
                 """the rest of the path, when the secret is right"""
                 m = re.fullmatch(r'/([\w-]+)/([\w./-]*)', self.path.partition('?')[0])
-                ok = self.headers.get('Host') == f'{d.ip}:{d.port}' and m and secrets.compare_digest(m[1], d.secret)
+                ok = self.headers.get('Host') == f'{d.ip}:{d.port}' and m and secrets.compare_digest(m[1].encode(errors='replace'), d.secret.encode())
                 return m[2] if ok else None
 
             def known(self):
                 c = re.search(r'(?:^|; )door=([\w-]+)', self.headers.get('Cookie') or '')
-                return bool(d.guest and c and secrets.compare_digest(c[1], d.guest))
+                return bool(d.guest and c and secrets.compare_digest(c[1].encode(errors='replace'), d.guest.encode()))
 
             def do_GET(self):
                 p = self.inside()

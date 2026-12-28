@@ -298,7 +298,7 @@ class Work:
                 raise Stop('This address is on the list already. Change it there.')
             if how != 'new' and not there:
                 raise Stop('This address is not on the list any more.')
-            r = dict(do='visitor', address=a)
+            r = dict(do='visitor', address=a, **(dict(change=True) if how == 'change' else {}))
             if how == 'off':
                 r['off'] = True
             elif o.get('person'):
@@ -463,7 +463,7 @@ def handler(work):
             super().do_GET()
 
         def do_POST(self):
-            if not self.here() or not secrets.compare_digest(self.headers.get('X-Mementa') or '', work.key):
+            if not self.here() or not secrets.compare_digest((self.headers.get('X-Mementa') or '').encode(errors='replace'), work.key.encode()):
                 self.close_connection = True
                 return self.no(403)
             name = self.path.partition('?')[0].removeprefix('/live/')

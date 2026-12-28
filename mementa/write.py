@@ -33,7 +33,7 @@ HELP = """{"said_by": "Rosa",                       who said it. Needed. Your ow
   {"do": "calls", "person": "@max", "looks": "Nora Example", "word": "Grandpa Max"}      what Nora calls Max. Without it: made from the tree, "Uncle Max", or the plain name
   {"do": "kin", "person": "@lin", "word": "cousin", "other": "@max"}      Lin is the cousin of Max, when nobody knows the people in between
   {"do": "visitor", "address": "nora@example.org", "person": "Nora Example"}      who somebody is that signs in with this address. said_by is the keeper, who says yes (docs/LOOKING.md). Without "person": they wait for a yes; "says" is what they wrote about themselves
-  {"do": "visitor", "address": "lin@example.org", "is": "guest", "says": "Lin"}      a "guest", or somebody "not in the tree". "off": true takes the address off the list
+  {"do": "visitor", "address": "lin@example.org", "is": "guest", "says": "Lin"}      a "guest", or somebody "not in the tree". "off": true takes the address off the list; "change": true says that an address on the list is somebody else now
   {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
   {"do": "same", "keep": "<person>", "gone": "<person>"} two records are one person, and somebody said so
   {"do": "hold", "id": "<id>"}   {"do": "release", "id": "<id>"}      off the private site too, and back
@@ -49,6 +49,13 @@ def where(db, row_id, tables=TABLES):
         if db.execute(f'SELECT 1 FROM {t} WHERE id=?', (row_id,)).fetchone():
             return t
     raise Stop(f'There is no record with the id {row_id}.')
+
+
+def plain(t, k):
+    """one line of text: no list, no signs that nobody sees (some of them turn the writing round)"""
+    if t is not None and not isinstance(t, str):
+        raise Stop(f'"{k}" is text.')
+    return re.sub(r'[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028-\u202e\u2066-\u2069]+', ' ', t or '').strip()
 
 
 class Writer:
@@ -95,6 +102,7 @@ class Writer:
         what, by, ch = o.pop('do', None), o.pop('said_by', self.by), self.ch
         if isinstance(o.get('date'), str):
             o['date'] = tidy(o['date'])
+        by = plain(by, 'said_by')
         if not by:
             raise Stop('Every record needs "said_by": the person who said it.')
         short, need = o.pop('as', None), lambda k: o[k] if o.get(k) not in (None, '') else self._need(what, k)
@@ -195,7 +203,7 @@ class Writer:
             a = a.lower()
             if len(a) > 254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+", a):
                 raise Stop('This is no email address.')
-            r = self.store.one('SELECT id FROM visitor WHERE address=?', a)
+            r = self.store.one('SELECT id, who, person_id FROM visitor WHERE address=?', a)
             if o.get('off'):
                 if not r:
                     raise Stop('This address is not on the list.')
@@ -203,9 +211,16 @@ class Writer:
             if o.get('is') not in (None, 'guest', 'not in the tree'):
                 raise Stop('"is" can be "guest" or "not in the tree".')
             if o.get('person'):
-                f = dict(person_id=self.person(o['person']), yes_by=by, who='person', says=None)
+                p = self.person(o['person'])
+                if ch.row('person', p)['sees'] == 'held':
+                    raise Stop('This person is not shown to anybody. Pick somebody else.')
+                if ch.row('person', p)['living'] == 'no' or self.store.one("SELECT 1 FROM fact WHERE person_id=? AND kind='death'", p):
+                    raise Stop('This person has died. Pick somebody who can look.')
+                f = dict(person_id=p, yes_by=by, who='person', says=None)
             else:
-                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=o.get('says') or None)
+                f = dict(person_id=None, yes_by=by if o.get('is') else None, who=o.get('is') or 'waits', says=plain(o.get('says'), 'says') or None)
+            if r and r[1] != 'waits' and (r[1], r[2]) != (f['who'], f['person_id']) and o.get('change') is not True:
+                raise Stop('This address is on the list already, as somebody else. Say "change": true to change it.')
             ch.set('visitor', r[0], **f) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f)
         elif what == 'pick':
             f = ch.row('fact', need('fact')) or self._need(what, 'fact')

@@ -8,6 +8,7 @@ from .store import Stop
 
 MAY = ('state', 'answer', 'new', 'back', 'name', 'tie', 'say')
 MANY = 200      # questions at once
+looking_name = lambda t: t.partition(',')[0].strip().casefold()      # "Milton Wright, Lorin's son" is a Milton Wright too
 short = lambda t, n=80: re.sub(r'\s+', ' ', str(t or '')).strip()[:n]
 
 
@@ -107,6 +108,12 @@ class Who:
             l, call = pics[i], k.call(me, i) if me else P[i]['name']
             step = max(1, len(l) // 6)
             out.append(dict(id=i, call=call, full=P[i]['name'], line=k.line(me, i) if me else None, pics=l[::step][:6], tree=True, me=i == me, also=sorted({*P[i].get('also', [])} - {call, P[i]['name']})))
+        same = collections.Counter(looking_name(p['full']) for p in out)
+        for p in out:      # two people of one name, and no word yet how one of them is related: say whose father or child it is
+            if same[looking_name(p['full'])] > 1 and not p['line']:
+                kids, up, y = k.children(p['id']), k.parents(p['id']), looking.born(P[p['id']])[0]
+                rel = lambda a, b, c: {'M': a, 'F': b}.get(P[p['id']].get('sex'), c)
+                p['hint'] = f"{P[kids[0]]['name']}'s {rel('father', 'mother', 'parent')}" if kids else f"{P[up[0]]['name']}'s {rel('son', 'daughter', 'child')}" if up else f'born {y}' if y and y < 9999 else None
         return out
 
     def case(self, g):

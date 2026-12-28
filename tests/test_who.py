@@ -83,6 +83,13 @@ class Page(unittest.TestCase):
         for p in ('', 'who.js', 'who.css'): self.assertEqual(self.ask('GET', '/live/who/' + p)[0], 200, p)
         self.assertIn(self.w.key.encode(), self.ask('GET', '/live/who/')[1]); self.assertEqual(self.post('state', key='x')[0], 403); self.assertEqual(self.post('look')[0], 400); self.assertEqual(self.post('take_back')[0], 400)
 
+    def test_a_key_of_other_letters_gets_an_answer(self):
+        self.assertEqual(self.post('state', key='\xe9')[0], 403)
+
+    def test_two_of_one_name(self):
+        self.post('new', name='Otto E. Example, the second'); self.post('name', person=self.id['otto'], call='', full='Otto E. Example'); r = self.people(self.post('state', me='name:A Friend')[1])
+        self.assertTrue(r[self.id['otto']]['hint'].endswith("'s father"), r[self.id['otto']])
+
     def test_first_it_asks_who_looks(self):
         self.assertTrue(self.post('state', me='')[1]['whoami']); self.assertFalse(self.post('state')[1]['whoami']); r = self.post('state', me='name:A Friend')[1]; self.assertFalse(r['whoami']); self.assertEqual(self.people(r)[self.id['ruth']]['call'], 'Ruth Example'); self.assertEqual(self.post('answer', me='', g=self.group(), a='unknown')[0], 400)
 

@@ -86,10 +86,17 @@ class Looking(unittest.TestCase):
         with self.assertRaises(ZeroDivisionError), self.s.change('try') as ch:
             w = write.Writer(self.s, ch, 'Rosa', 'Rosa told it'); w.do({'do': 'visitor', 'address': 'Lin@Example.org ', 'is': 'guest', 'says': 'Lin'}); r = self.s.one("SELECT * FROM visitor WHERE address='lin@example.org'")
             self.assertEqual((r['who'], r['person_id'], r['yes_by'], r['says']), ('guest', None, 'Rosa', 'Lin'))
-            w.do({'do': 'visitor', 'address': 'lin@example.org', 'person': 'Theo Bell'}); r = self.s.one("SELECT * FROM visitor WHERE address='lin@example.org'"); self.assertEqual((r['who'], r['person_id'], r['says']), ('person', self.id['Theo Bell'], None))
+            
+            with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': 'lin@example.org', 'person': 'Theo Bell'})      # never without a word
+            w.do({'do': 'visitor', 'address': 'lin@example.org', 'person': 'Theo Bell', 'change': True}); r = self.s.one("SELECT * FROM visitor WHERE address='lin@example.org'"); self.assertEqual((r['who'], r['person_id'], r['says']), ('person', self.id['Theo Bell'], None))
             w.do({'do': 'visitor', 'address': 'lin@example.org', 'off': True}); self.assertFalse(self.s.one("SELECT 1 FROM visitor WHERE address='lin@example.org'"))
             for bad in ('lin', 'a b@example.org', 'lin@example', '<x@example.org>', 'lin\0@example.org', 'l\u0130n@example.org', 'l\u0456n@example.org', '\u212aate@example.org', ['lin@example.org']):
                 with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': bad, 'is': 'guest'})
+            for bad in ({'is': 'guest', 'says': ['a']}, {'is': 'guest', 'said_by': ['Rosa']}):
+                with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': 'new@example.org', **bad})
+            w.do({'do': 'visitor', 'address': 'new@example.org', 'is': 'guest', 'says': 'Li\0n\u202e Ho'}); self.assertEqual(self.s.one("SELECT says FROM visitor WHERE address='new@example.org'")[0], 'Li n  Ho')
+            w.do({'do': 'living', 'person': 'Theo Bell', 'value': 'no'})
+            with self.assertRaises(Stop): w.do({'do': 'visitor', 'address': 'theo@example.org', 'person': 'Theo Bell'})      # who has died cannot look
             1 / 0
 
     def test_sure_needs_a_hint(self):

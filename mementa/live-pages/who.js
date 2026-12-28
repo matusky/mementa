@@ -39,7 +39,7 @@ function face(p, year) {
   const l = p.pics || []; if (!l.length) return el('span', 'letter', (p.call || '?').trim()[0].toUpperCase())
   return picture(l.reduce((a, b) => year && Math.abs((b[1] || 9999) - year) < Math.abs((a[1] || 9999) - year) ? b : a)[0])
 }
-const under = p => [p.full !== p.call && p.full, p.line].filter(Boolean).join(', ')
+const under = p => [p.full !== p.call && p.full, p.line || p.hint].filter(Boolean).join(', ')
 function row(p, go, { year, why, cls = '' } = {}) {
   const b = button('', go, 'person ' + cls), t = add(el('span'), el('b', '', p.call), under(p) && el('small', '', under(p)), why?.length && el('small', 'why', why.join('; ')))
   return add(b, face(p, year), t)
@@ -75,7 +75,7 @@ function choose(c, find = '') {
   main.append(el('h1', '', 'Who is it?'), s, wrong(), box, out)
   let later = false
   const show = () => {
-    out.textContent = ''; const w = fold(box.value).split(/\s+/).filter(Boolean), fits = p => { const t = ' ' + fold([p.call, p.full, p.line, ...(p.also || [])].join(' ')); return w.every(x => t.includes(' ' + x)) }
+    out.textContent = ''; const w = fold(box.value).split(/\s+/).filter(Boolean), fits = p => { const t = ' ' + fold([p.call, p.full, p.line, p.hint, ...(p.also || [])].join(' ')); return w.every(x => t.includes(' ' + x)) }
     const why = new Map(c.top), one = i => row(P.get(i), pick(P.get(i)), { year: c.year, why: why.get(i) })
     if (w.length) { const l = Z.people.filter(fits); l.sort((a, b) => (all.indexOf(a.id) + 1 || 999) - (all.indexOf(b.id) + 1 || 999)); add(out, ...l.map(p => add(one(p.id)))); if (!l.length) out.append(el('p', 'soft', 'Nobody has this name yet.')); return }
     add(out, c.top.length && el('h2', '', 'Most likely'), ...c.top.map(t => one(t[0])), c.top.length && el('h2', '', 'Everybody else'), ...c.rest.map(n => one(Z.people[n].id)))
@@ -90,7 +90,7 @@ const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 // ---- [Greta] is the [cousin] of [Mom] ----
 function relation(name, start = {}) {
   const w = el('select'), o = el('select'), who = el('b', '', name() || 'This person'); w.append(new Option('how? (may stay open)', '')); Z.words.forEach(x => w.append(new Option(x, x))); w.value = start.word || ''
-  o.append(new Option('whom?', '')); Z.people.filter(p => p.tree && p.id !== start.not).forEach(p => o.append(new Option(p.me ? 'me' : p.call === p.full || !p.line ? p.call : `${p.call} (${p.line})`, p.id)))
+  o.append(new Option('whom?', '')); Z.people.filter(p => p.tree && p.id !== start.not).forEach(p => o.append(new Option(p.me ? 'me' : !p.hint && (p.call === p.full || !p.line) ? p.call : `${p.call} (${p.line || p.hint})`, p.id)))
   w.setAttribute('aria-label', 'is the'); o.setAttribute('aria-label', 'of')
   const e = add(el('div', 'said-line'), add(el('span'), who, ' is the'), w, el('span', '', 'of'), o)
   return { e, name: () => { who.textContent = name() || 'This person' }, get: () => ({ word: w.value, of: o.value }), whole: () => !w.value === !o.value }
@@ -124,13 +124,13 @@ function people() {
   main.append(el('h1', '', 'People')); const q = Z.ask.filter(x => !x.done)
   if (q.length) { main.append(el('h2', '', `${plural(q.length, 'short question')} about names`), wrong()); q.forEach(x => main.append(small(x))) }
   const box = el('input'), out = el('div', 'list'); box.type = 'search'; box.placeholder = 'Find a name'; box.setAttribute('aria-label', 'Find a name')
-  const show = () => { out.textContent = ''; const w = fold(box.value).trim(); for (const p of Z.people) if (!w || fold([p.call, p.full, p.line, ...(p.also || [])].join(' ')).includes(w)) out.append(row(p, () => person(p))) }
+  const show = () => { out.textContent = ''; const w = fold(box.value).trim(); for (const p of Z.people) if (!w || fold([p.call, p.full, p.line, p.hint, ...(p.also || [])].join(' ')).includes(w)) out.append(row(p, () => person(p))) }
   box.oninput = show; show(); main.append(el('h2', '', 'Everybody'), el('p', 'soft', 'Tap somebody to correct a name.'), box, out, add(el('div', 'foot'), button('Add somebody', () => someone(null), 'go')))
 }
 function small(q) {
   const b = add(el('div', 'box'), el('p', '', q.text)), say = o => save('say', { q: q.id, ...o }, people)
   if (q.options) add(b, add(el('div', 'pair'), ...q.options.map(x => button(x, () => say({ text: x })))))
-  else if (q.kind === 'who') { const s = el('select'); s.append(new Option('Choose', '')); Z.people.filter(p => p.tree).forEach(p => s.append(new Option(p.line ? `${p.call} (${p.line})` : p.call, p.id))); s.onchange = () => s.value && say({ who: s.value }); s.setAttribute('aria-label', q.text); add(b, s, button('Nobody of these', () => say({ who: '' }), 'quiet')) }
+  else if (q.kind === 'who') { const s = el('select'); s.append(new Option('Choose', '')); Z.people.filter(p => p.tree).forEach(p => s.append(new Option(p.line || p.hint ? `${p.call} (${p.line || p.hint})` : p.call, p.id))); s.onchange = () => s.value && say({ who: s.value }); s.setAttribute('aria-label', q.text); add(b, s, button('Nobody of these', () => say({ who: '' }), 'quiet')) }
   else { const i = el('input'); i.setAttribute('aria-label', q.text); i.autocapitalize = 'words'; add(b, i, button('Keep', () => i.value.trim() && say({ text: i.value }))) }
   return b
 }
