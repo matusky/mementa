@@ -177,3 +177,62 @@ footer p{flex:1 1 100%;font-size:14px;color:var(--soft);max-width:80ch}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 footer .made{display:flex;align-items:center;gap:7px;color:var(--soft);font-size:14px}
 .made svg{width:15px;height:15px;fill:currentColor}
+
+/* who is looking */
+#bar{position:sticky;top:56px;z-index:19;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 var(--edge);background:#fff;border-bottom:1px solid var(--line)}
+#bar[hidden],#strip[hidden]{display:none}
+.iam{display:flex;align-items:center;gap:9px;font-size:17px;min-height:44px;white-space:nowrap}
+.iam small{font-size:15px;color:var(--soft)}
+.iam b{font-weight:600}
+.iam::after{content:"";width:7px;height:7px;border:solid var(--ink);border-width:0 1.6px 1.6px 0;rotate:45deg;translate:0 -2px}
+.switch{display:flex;background:var(--pale);border-radius:22px;padding:3px;font-size:14px}
+.switch button{padding:0 12px;min-height:36px;border-radius:19px;color:var(--soft);white-space:nowrap}
+.switch [aria-pressed=true]{background:var(--ink);color:#fff}
+#strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:12px var(--edge) 4px;position:relative}
+#strip::-webkit-scrollbar{display:none}
+#strip button{flex:0 0 62px;font-size:13px;color:var(--soft);line-height:1.2}
+#strip .round{width:50px;height:50px;margin:0 auto 6px;transition:box-shadow .3s}
+#strip [aria-pressed=true]{color:var(--ink);font-weight:600}
+#strip [aria-pressed=true] .round{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.ring h2,.ring:first-of-type h2{margin-top:26px}
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:14px var(--gap)}
+.r0 .wall,.likely{grid-template-columns:repeat(3,1fr)}
+.who{display:block;min-width:0}
+.who .in{display:block;position:relative;overflow:hidden;aspect-ratio:4/5;background:var(--pale)}
+.who .in>img{width:100%;height:100%;object-fit:cover}
+.who .cut{position:absolute;inset:0}
+.who b{display:block;font-weight:600;font-size:15px;line-height:1.18;margin-top:7px;position:relative;overflow-wrap:break-word}
+.who small,.spots small{display:block;color:var(--soft);font-size:12.5px;line-height:1.25;margin-top:2px}
+.who.big{grid-area:span 2/span 2;display:flex;flex-direction:column}
+.who.big .in{flex:1;aspect-ratio:auto;min-height:0}
+.who.big b{font-size:19px}
+.turned{animation:come .5s .55s backwards}
+.turned::before{content:attr(data-was);position:absolute;left:0;top:0;width:max-content;max-width:180%;animation:gone .5s forwards;color:var(--soft)}
+@keyframes come{from{color:#0000}}
+@keyframes gone{40%{opacity:1}to{opacity:0;translate:0 -10px;text-decoration:line-through}}
+.gone-by{position:fixed;z-index:1;pointer-events:none}
+.gone-by>*{width:100%;height:100%;position:static!important;margin:0!important;transform:none!important}
+.why{position:absolute;inset:auto 0 0;padding:24px 9px 7px;background:linear-gradient(#0000,#000a);color:#fff;font-size:13px;line-height:1.2;font-weight:500;text-wrap:balance}
+.why~.tip{display:none}
+.tile:has(.why) .play{bottom:auto;top:10px}
+.because{display:block;color:var(--ink);font-weight:500}
+.card .because{margin-top:4px}
+.real b{font-weight:600;font-size:20px;display:block}.real span{color:var(--soft);font-size:18px}
+.rest{margin:28px 0 0;color:var(--soft)}
+main .on{margin-top:18px;font-weight:600}
+button.link{text-decoration:underline;text-underline-offset:4px;color:var(--ink);min-height:44px}
+.spots .pic{aspect-ratio:1}.spots a{min-width:0}
+.two{border:1px solid var(--border);border-radius:20px;padding:1px 11px 3px;font-size:14px;margin-left:10px;min-height:32px;color:var(--ink)}
+.disputed .two{margin:10px 0 0}
+.disputed .soft{margin-top:6px;font-size:15px}
+.press{background:var(--ink);color:#fff;border-radius:26px;padding:0 22px;min-height:48px;font-weight:600}
+.lead{font-size:19px;max-width:38ch;margin-bottom:20px}
+.one{width:170px;margin-bottom:20px}
+main .able{align-items:center;margin:24px 0}
+.letter{border:1px solid var(--border);padding:14px 16px;max-width:42ch;margin-bottom:12px}
+.form{max-width:460px;display:grid;gap:14px}
+.form input,.form select{font:inherit;color:inherit;border:1px solid var(--border);background:#fff;min-height:46px;padding:0 10px;border-radius:0}
+.form input{width:100%}.form select{max-width:100%}
+.form p{line-height:2.6}.form p.soft,.form label span{line-height:1.4}
+@media(min-width:700px){#bar{top:72px}.wall{grid-template-columns:repeat(8,1fr);gap:24px 8px}.r0 .wall,.likely{grid-template-columns:repeat(6,1fr)}.who b{font-size:17px}.who small{font-size:14px}.who.big b{font-size:26px}#strip button{flex-basis:72px}}
+@media(min-width:1100px){.wall{grid-template-columns:repeat(10,1fr)}.r0 .wall{grid-template-columns:repeat(8,1fr)}}

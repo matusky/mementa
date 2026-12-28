@@ -63,7 +63,7 @@ def pages(folder, site):
     shut = "sees<>'public'" if pub else "sees='held'"
     for t in ('person', 'fact', 'source', 'item', 'story'):
         for (i,) in db.execute(f'SELECT id FROM {t} WHERE {shut}'):
-            if i in data or any(i in n for n in os.listdir(site + '/m')):
+            if i in data or any(i in t for n, t in files.items() if n.startswith('see')) or any(i in n for n in os.listdir(site + '/m')):
                 bad.append(f'{t} {i} is on the pages, but it is not open')
     if D.get('host'):
         for d, _, names in os.walk(site):

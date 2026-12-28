@@ -1,0 +1,1053 @@
+{
+ "said_by": "Nora Bell",
+ "source": "Nora wrote the family down",
+ "records": [
+  {
+   "do": "person",
+   "name": "Ezra Marsh",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Ezra Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Lena Marsh",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Lena Marsh",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Walt Marsh",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Walt Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Ida Marsh",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Ida Marsh",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "June Dorsey",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "June Dorsey",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Ray Dorsey",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Ray Dorsey",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Cal Dorsey",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Cal Dorsey",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Joe Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Joe Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Carol Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Carol Marsh",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Arthur Teller",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Arthur Teller",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Helen Teller",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Helen Teller",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Pete Teller",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Pete Teller",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Dan Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Dan Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Beth Lowell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Beth Lowell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Mike Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Mike Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Anna Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Anna Marsh",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Will Marsh",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Will Marsh",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Kate Lowell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Kate Lowell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Henry Bell",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Henry Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Etta Bell",
+   "living": "no"
+  },
+  {
+   "do": "sex",
+   "person": "Etta Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Samuel Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Samuel Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Dorothy Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Dorothy Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Lorraine Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Lorraine Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Curtis Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Curtis Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Marcus Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Marcus Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Denise Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Denise Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Tasha Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Tasha Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Andre Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Andre Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Renee Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Renee Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Miles Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Miles Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Nora Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Nora Bell",
+   "value": "F"
+  },
+  {
+   "do": "person",
+   "name": "Theo Bell",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Theo Bell",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Ben Adler",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Ben Adler",
+   "value": "M"
+  },
+  {
+   "do": "person",
+   "name": "Ivy Adler",
+   "living": "yes"
+  },
+  {
+   "do": "sex",
+   "person": "Ivy Adler",
+   "value": "F"
+  },
+  {
+   "do": "fact",
+   "person": "Ezra Marsh",
+   "kind": "birth",
+   "date": "1884",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Ezra Marsh",
+   "kind": "death",
+   "date": "1950",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Lena Marsh",
+   "kind": "birth",
+   "date": "1888",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Lena Marsh",
+   "kind": "death",
+   "date": "1961",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Walt Marsh",
+   "kind": "death",
+   "date": "1988",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Ida Marsh",
+   "kind": "birth",
+   "date": "1916",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Ida Marsh",
+   "kind": "death",
+   "date": "2010",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "June Dorsey",
+   "kind": "birth",
+   "date": "1938",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Ray Dorsey",
+   "kind": "birth",
+   "date": "1936",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Ray Dorsey",
+   "kind": "death",
+   "date": "2011",
+   "place": "Bayou Sorrel"
+  },
+  {
+   "do": "fact",
+   "person": "Cal Dorsey",
+   "kind": "birth",
+   "date": "1970",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Joe Marsh",
+   "kind": "birth",
+   "date": "1941",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Carol Marsh",
+   "kind": "birth",
+   "date": "1942",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Arthur Teller",
+   "kind": "birth",
+   "date": "1908",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "fact",
+   "person": "Arthur Teller",
+   "kind": "death",
+   "date": "1979",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "fact",
+   "person": "Helen Teller",
+   "kind": "birth",
+   "date": "1911",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "fact",
+   "person": "Helen Teller",
+   "kind": "death",
+   "date": "1996",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "fact",
+   "person": "Pete Teller",
+   "kind": "birth",
+   "date": "1944",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "fact",
+   "person": "Dan Marsh",
+   "kind": "birth",
+   "date": "1962",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Beth Lowell",
+   "kind": "birth",
+   "date": "1964",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Mike Marsh",
+   "kind": "birth",
+   "date": "1968",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Anna Marsh",
+   "kind": "birth",
+   "date": "1971",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Will Marsh",
+   "kind": "birth",
+   "date": "1994",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Kate Lowell",
+   "kind": "birth",
+   "date": "1992",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "fact",
+   "person": "Henry Bell",
+   "kind": "birth",
+   "date": "1918",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Henry Bell",
+   "kind": "death",
+   "date": "1994",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Etta Bell",
+   "kind": "birth",
+   "date": "1922",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Etta Bell",
+   "kind": "death",
+   "date": "2005",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Samuel Bell",
+   "kind": "birth",
+   "date": "1943",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Dorothy Bell",
+   "kind": "birth",
+   "date": "1946",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Lorraine Bell",
+   "kind": "birth",
+   "date": "1952",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Curtis Bell",
+   "kind": "birth",
+   "date": "1958",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "birth",
+   "date": "1967",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Denise Bell",
+   "kind": "birth",
+   "date": "1972",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Tasha Bell",
+   "kind": "birth",
+   "date": "1984",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Andre Bell",
+   "kind": "birth",
+   "date": "1993",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Renee Bell",
+   "kind": "birth",
+   "date": "1978",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Miles Bell",
+   "kind": "birth",
+   "date": "2009",
+   "place": "Chicago"
+  },
+  {
+   "do": "fact",
+   "person": "Nora Bell",
+   "kind": "birth",
+   "date": "1991",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "fact",
+   "person": "Theo Bell",
+   "kind": "birth",
+   "date": "1994",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "fact",
+   "person": "Ben Adler",
+   "kind": "birth",
+   "date": "1989",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "fact",
+   "person": "Ivy Adler",
+   "kind": "birth",
+   "date": "2013",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "fact",
+   "person": "Walt Marsh",
+   "kind": "parent",
+   "other": "Ezra Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Walt Marsh",
+   "kind": "parent",
+   "other": "Lena Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "June Dorsey",
+   "kind": "parent",
+   "other": "Walt Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "June Dorsey",
+   "kind": "parent",
+   "other": "Ida Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Joe Marsh",
+   "kind": "parent",
+   "other": "Walt Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Joe Marsh",
+   "kind": "parent",
+   "other": "Ida Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Cal Dorsey",
+   "kind": "parent",
+   "other": "June Dorsey"
+  },
+  {
+   "do": "fact",
+   "person": "Cal Dorsey",
+   "kind": "parent",
+   "other": "Ray Dorsey"
+  },
+  {
+   "do": "fact",
+   "person": "Carol Marsh",
+   "kind": "parent",
+   "other": "Arthur Teller"
+  },
+  {
+   "do": "fact",
+   "person": "Carol Marsh",
+   "kind": "parent",
+   "other": "Helen Teller"
+  },
+  {
+   "do": "fact",
+   "person": "Pete Teller",
+   "kind": "parent",
+   "other": "Arthur Teller"
+  },
+  {
+   "do": "fact",
+   "person": "Pete Teller",
+   "kind": "parent",
+   "other": "Helen Teller"
+  },
+  {
+   "do": "fact",
+   "person": "Dan Marsh",
+   "kind": "parent",
+   "other": "Joe Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Dan Marsh",
+   "kind": "parent",
+   "other": "Carol Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Beth Lowell",
+   "kind": "parent",
+   "other": "Joe Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Beth Lowell",
+   "kind": "parent",
+   "other": "Carol Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Mike Marsh",
+   "kind": "parent",
+   "other": "Joe Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Mike Marsh",
+   "kind": "parent",
+   "other": "Carol Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Anna Marsh",
+   "kind": "parent",
+   "other": "Joe Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Anna Marsh",
+   "kind": "parent",
+   "other": "Carol Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Will Marsh",
+   "kind": "parent",
+   "other": "Dan Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Kate Lowell",
+   "kind": "parent",
+   "other": "Beth Lowell"
+  },
+  {
+   "do": "fact",
+   "person": "Samuel Bell",
+   "kind": "parent",
+   "other": "Henry Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Samuel Bell",
+   "kind": "parent",
+   "other": "Etta Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Lorraine Bell",
+   "kind": "parent",
+   "other": "Henry Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Lorraine Bell",
+   "kind": "parent",
+   "other": "Etta Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Curtis Bell",
+   "kind": "parent",
+   "other": "Henry Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Curtis Bell",
+   "kind": "parent",
+   "other": "Etta Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "parent",
+   "other": "Samuel Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "parent",
+   "other": "Dorothy Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Denise Bell",
+   "kind": "parent",
+   "other": "Samuel Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Denise Bell",
+   "kind": "parent",
+   "other": "Dorothy Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Tasha Bell",
+   "kind": "parent",
+   "other": "Lorraine Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Andre Bell",
+   "kind": "parent",
+   "other": "Denise Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Nora Bell",
+   "kind": "parent",
+   "other": "Marcus Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Nora Bell",
+   "kind": "parent",
+   "other": "Anna Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Theo Bell",
+   "kind": "parent",
+   "other": "Marcus Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Theo Bell",
+   "kind": "parent",
+   "other": "Anna Marsh"
+  },
+  {
+   "do": "fact",
+   "person": "Miles Bell",
+   "kind": "parent",
+   "other": "Marcus Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Miles Bell",
+   "kind": "parent",
+   "other": "Renee Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Ivy Adler",
+   "kind": "parent",
+   "other": "Nora Bell"
+  },
+  {
+   "do": "fact",
+   "person": "Ivy Adler",
+   "kind": "parent",
+   "other": "Ben Adler"
+  },
+  {
+   "do": "fact",
+   "person": "Ezra Marsh",
+   "kind": "partner",
+   "other": "Lena Marsh",
+   "date": "1910"
+  },
+  {
+   "do": "fact",
+   "person": "Walt Marsh",
+   "kind": "partner",
+   "other": "Ida Marsh",
+   "date": "1936"
+  },
+  {
+   "do": "fact",
+   "person": "June Dorsey",
+   "kind": "partner",
+   "other": "Ray Dorsey",
+   "date": "1966"
+  },
+  {
+   "do": "fact",
+   "person": "Arthur Teller",
+   "kind": "partner",
+   "other": "Helen Teller",
+   "date": "1932"
+  },
+  {
+   "do": "fact",
+   "person": "Joe Marsh",
+   "kind": "partner",
+   "other": "Carol Marsh",
+   "date": "1961"
+  },
+  {
+   "do": "fact",
+   "person": "Henry Bell",
+   "kind": "partner",
+   "other": "Etta Bell",
+   "date": "1941"
+  },
+  {
+   "do": "fact",
+   "person": "Samuel Bell",
+   "kind": "partner",
+   "other": "Dorothy Bell",
+   "date": "1966"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "partner",
+   "other": "Anna Marsh",
+   "date": "1990 to 2003"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "partner",
+   "other": "Renee Bell",
+   "date": "2006"
+  },
+  {
+   "do": "fact",
+   "person": "Nora Bell",
+   "kind": "partner",
+   "other": "Ben Adler",
+   "date": "2012"
+  },
+  {
+   "do": "fact",
+   "person": "June Dorsey",
+   "kind": "home",
+   "place": "Bayou Sorrel",
+   "date": "1968 to 1980",
+   "text": "On a houseboat"
+  },
+  {
+   "do": "fact",
+   "person": "Anna Marsh",
+   "kind": "home",
+   "place": "Philadelphia",
+   "date": "1990"
+  },
+  {
+   "do": "fact",
+   "person": "Marcus Bell",
+   "kind": "home",
+   "place": "Philadelphia",
+   "date": "1990 to 2003"
+  },
+  {
+   "do": "fact",
+   "person": "Joe Marsh",
+   "kind": "work",
+   "place": "Cedar Fork",
+   "text": "Drove the school bus for thirty-one years"
+  },
+  {
+   "do": "fact",
+   "person": "Etta Bell",
+   "kind": "work",
+   "place": "Chicago",
+   "text": "Sang in the choir, and ran it"
+  },
+  {
+   "do": "fact",
+   "person": "Samuel Bell",
+   "kind": "work",
+   "place": "Chicago",
+   "text": "Repaired radios, then televisions, then computers"
+  },
+  {
+   "do": "place",
+   "name": "Cedar Fork",
+   "lat": 37.78,
+   "lon": -81.19
+  },
+  {
+   "do": "place",
+   "name": "Chicago",
+   "lat": 41.79,
+   "lon": -87.61
+  },
+  {
+   "do": "place",
+   "name": "Rainbow Beach",
+   "lat": 41.76,
+   "lon": -87.55
+  },
+  {
+   "do": "place",
+   "name": "Bayou Sorrel",
+   "lat": 30.16,
+   "lon": -91.33
+  },
+  {
+   "do": "place",
+   "name": "Philadelphia",
+   "lat": 39.95,
+   "lon": -75.17
+  },
+  {
+   "do": "place",
+   "name": "Quebec",
+   "lat": 46.81,
+   "lon": -71.21
+  },
+  {
+   "do": "place",
+   "name": "Cape May",
+   "lat": 38.94,
+   "lon": -74.91
+  },
+  {
+   "do": "place",
+   "name": "Pittsburgh",
+   "lat": 40.44,
+   "lon": -79.99
+  }
+ ]
+}

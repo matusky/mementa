@@ -1,0 +1,1278 @@
+{
+ "said_by": "Nora Bell",
+ "source": "The backs of the pictures",
+ "records": [
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1909 Ezra and Lena engaged.jpg",
+   "title": "Ezra and Lena, engaged",
+   "date": "1909",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1912 Walt four weeks old.jpg",
+   "title": "Walt, four weeks old",
+   "date": "1912",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1940 Walt Ida and June at home.jpg",
+   "title": "Walt, Ida, and June at home",
+   "date": "1940",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1946 The store on the main road.jpg",
+   "title": "The store on the main road",
+   "date": "1946",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1979 Lunch behind the house.jpg",
+   "title": "Lunch behind the house",
+   "date": "1979",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2008 Ida ninety-two.jpg",
+   "title": "Ida, ninety-two",
+   "date": "2008",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1972 June Ray and Cal on the houseboat.jpg",
+   "title": "June, Ray, and Cal on the houseboat",
+   "date": "1972",
+   "place": "Bayou Sorrel"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "title": "Six on the red couch",
+   "date": "1977",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1976 Anna and her doll on the train.jpg",
+   "title": "Anna and her doll on the train",
+   "date": "1976",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1979 Beth and the new stereo.jpg",
+   "title": "Beth and the new stereo",
+   "date": "1979",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1974 Anna meets the horse.jpg",
+   "title": "Anna meets the horse",
+   "date": "1974",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/1975 Where the school bus stopped.jpg",
+   "title": "Where the school bus stopped",
+   "date": "1975",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2016 Joe's truck still runs.jpg",
+   "title": "Joe's truck still runs",
+   "date": "2016",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2016 Hay on the Miller place.jpg",
+   "title": "Hay on the Miller place",
+   "date": "2016",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2017 Joe tells Will the one about the goat.jpg",
+   "title": "Joe tells Will the one about the goat",
+   "date": "2017",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2015 The cabin.jpg",
+   "title": "The cabin",
+   "date": "2015",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2015 Kate in the long grass.jpg",
+   "title": "Kate in the long grass",
+   "date": "2015",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2015 Kate the same evening.jpg",
+   "title": "Kate, the same evening",
+   "date": "2015",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Marsh album/2016 Kate in November.jpg",
+   "title": "Kate in November",
+   "date": "2016",
+   "place": "Cedar Fork"
+  },
+  {
+   "do": "item",
+   "item": "photos/Teller box/about 1931 Arthur and Helen before the wedding.jpg",
+   "title": "Arthur and Helen, before the wedding",
+   "date": "about 1931",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "item",
+   "item": "photos/Teller box/1949 Helen Pete and Arthur.jpg",
+   "title": "Helen, Pete, and Arthur",
+   "date": "1949",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "item",
+   "item": "photos/Teller box/1973 Pete at the ranger station.jpg",
+   "title": "Pete at the ranger station",
+   "date": "1973",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "title": "Easter on the steps",
+   "date": "1974",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 Samuel and Dorothy with Denise.jpg",
+   "title": "Samuel and Dorothy with Denise",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 Denise at church.jpg",
+   "title": "Denise at church",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 Signing the book.jpg",
+   "title": "Signing the book",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1974 Dorothy and Denise in the white bonnet.jpg",
+   "title": "Dorothy and Denise in the white bonnet",
+   "date": "1974",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1968 Lorraine laughing.jpg",
+   "title": "Lorraine laughing",
+   "date": "1968",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1974 Supper at the lake.jpg",
+   "title": "Supper at the lake",
+   "date": "1974",
+   "place": "Rainbow Beach"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1974 The blanket.jpg",
+   "title": "The blanket",
+   "date": "1974",
+   "place": "Rainbow Beach"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1974 Sunday everybody out.jpg",
+   "title": "Sunday, everybody out",
+   "date": "1974",
+   "place": "Rainbow Beach"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 The corner by the apartment.jpg",
+   "title": "The corner by the apartment",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 A girl at the red door.jpg",
+   "title": "A girl at the red door",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1988 Lorraine and Tasha.jpg",
+   "title": "Lorraine and Tasha",
+   "date": "1988",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1996 Tasha's fish.jpg",
+   "title": "Tasha's fish",
+   "date": "1996",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/2006 Samuel and Andre fishing.jpg",
+   "title": "Samuel and Andre fishing",
+   "date": "2006",
+   "place": "Rainbow Beach"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1999 Denise downtown.jpg",
+   "title": "Denise downtown",
+   "date": "1999",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/2017 Tasha on the porch.jpg",
+   "title": "Tasha on the porch",
+   "date": "2017",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/2016 Marcus and Renee.jpg",
+   "title": "Marcus and Renee",
+   "date": "2016",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/2016 Renee and Marcus's shoulder.jpg",
+   "title": "Renee, and Marcus's shoulder",
+   "date": "2016",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/2016 Miles on the Fourth of July.jpg",
+   "title": "Miles on the Fourth of July",
+   "date": "2016",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 The block party.jpg",
+   "title": "The block party",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2017 Mom hears good news.jpg",
+   "title": "Mom hears good news",
+   "date": "2017",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2017 Nora.jpg",
+   "title": "Nora",
+   "date": "2017",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2016 Nora in the parking lot.jpg",
+   "title": "Nora in the parking lot",
+   "date": "2016",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2017 Theo.jpg",
+   "title": "Theo",
+   "date": "2017",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2017 Ben and Ivy.jpg",
+   "title": "Ben and Ivy",
+   "date": "2017",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2016 A secret.jpg",
+   "title": "A secret",
+   "date": "2016",
+   "place": "Quebec"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2015 Ivy flies.jpg",
+   "title": "Ivy flies",
+   "date": "2015",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2015 The three of us at the river.jpg",
+   "title": "The three of us at the river",
+   "date": "2015",
+   "place": "Philadelphia"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2017 Into the water.jpg",
+   "title": "Into the water",
+   "date": "2017",
+   "place": "Cape May"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2016 The neighbor's dog.jpg",
+   "title": "The neighbor's dog",
+   "date": "2016",
+   "place": "Cape May"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2016 Last evening.jpg",
+   "title": "Last evening",
+   "date": "2016",
+   "place": "Cape May"
+  },
+  {
+   "do": "item",
+   "item": "photos/Nora's phone/2016 Theo and three friends.jpg",
+   "title": "Theo and three friends",
+   "date": "2016",
+   "place": "Quebec"
+  },
+  {
+   "do": "item",
+   "item": "photos/Teller box/1972 Pete fishing.jpg",
+   "title": "Pete fishing",
+   "date": "1972",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "item",
+   "item": "photos/Teller box/1973 Opening day.jpg",
+   "title": "Opening day",
+   "date": "1973",
+   "place": "Pittsburgh"
+  },
+  {
+   "do": "item",
+   "item": "photos/Bell album/1973 The way home from the playground.jpg",
+   "title": "The way home from the playground",
+   "date": "1973",
+   "place": "Chicago"
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1909 Ezra and Lena engaged.jpg",
+   "person": "Ezra Marsh",
+   "box": [
+    0.436,
+    0.178,
+    0.137,
+    0.131
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1909 Ezra and Lena engaged.jpg",
+   "person": "Lena Marsh",
+   "box": [
+    0.148,
+    0.231,
+    0.144,
+    0.147
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1912 Walt four weeks old.jpg",
+   "person": "Ezra Marsh",
+   "box": [
+    0.337,
+    0.202,
+    0.166,
+    0.186
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1912 Walt four weeks old.jpg",
+   "person": "Walt Marsh"
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1940 Walt Ida and June at home.jpg",
+   "person": "Walt Marsh",
+   "box": [
+    0.627,
+    0.251,
+    0.124,
+    0.24
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1940 Walt Ida and June at home.jpg",
+   "person": "Ida Marsh",
+   "box": [
+    0.358,
+    0.343,
+    0.119,
+    0.202
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1940 Walt Ida and June at home.jpg",
+   "person": "June Dorsey",
+   "box": [
+    0.177,
+    0.427,
+    0.1,
+    0.166
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1979 Lunch behind the house.jpg",
+   "person": "Walt Marsh",
+   "box": [
+    0.148,
+    0.363,
+    0.079,
+    0.154
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2008 Ida ninety-two.jpg",
+   "person": "Ida Marsh",
+   "box": [
+    0.412,
+    0.167,
+    0.235,
+    0.521
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1972 June Ray and Cal on the houseboat.jpg",
+   "person": "June Dorsey",
+   "box": [
+    0.476,
+    0.342,
+    0.062,
+    0.057
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1972 June Ray and Cal on the houseboat.jpg",
+   "person": "Ray Dorsey",
+   "box": [
+    0.624,
+    0.303,
+    0.07,
+    0.064
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1972 June Ray and Cal on the houseboat.jpg",
+   "person": "Cal Dorsey",
+   "box": [
+    0.559,
+    0.426,
+    0.056,
+    0.036
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Mike Marsh",
+   "box": [
+    0.227,
+    0.35,
+    0.048,
+    0.096
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Carol Marsh",
+   "box": [
+    0.328,
+    0.307,
+    0.058,
+    0.104
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Anna Marsh",
+   "box": [
+    0.426,
+    0.387,
+    0.049,
+    0.093
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Joe Marsh",
+   "box": [
+    0.503,
+    0.27,
+    0.068,
+    0.141
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Beth Lowell",
+   "box": [
+    0.625,
+    0.359,
+    0.055,
+    0.109
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1977 Six on the red couch.jpg",
+   "person": "Dan Marsh",
+   "box": [
+    0.779,
+    0.285,
+    0.058,
+    0.111
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1976 Anna and her doll on the train.jpg",
+   "person": "Anna Marsh",
+   "box": [
+    0.205,
+    0.092,
+    0.306,
+    0.277
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1979 Beth and the new stereo.jpg",
+   "person": "Beth Lowell",
+   "box": [
+    0.265,
+    0.153,
+    0.105,
+    0.09
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/1974 Anna meets the horse.jpg",
+   "person": "Anna Marsh"
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2016 Joe's truck still runs.jpg",
+   "person": "Joe Marsh"
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2017 Joe tells Will the one about the goat.jpg",
+   "person": "Joe Marsh",
+   "box": [
+    0.186,
+    0.189,
+    0.216,
+    0.492
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2017 Joe tells Will the one about the goat.jpg",
+   "person": "Will Marsh",
+   "box": [
+    0.5,
+    0.272,
+    0.18,
+    0.378
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2015 Kate in the long grass.jpg",
+   "person": "Kate Lowell",
+   "box": [
+    0.364,
+    0.291,
+    0.192,
+    0.199
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2015 Kate the same evening.jpg",
+   "person": "Kate Lowell",
+   "box": [
+    0.466,
+    0.348,
+    0.15,
+    0.142
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Marsh album/2016 Kate in November.jpg",
+   "person": "Kate Lowell",
+   "box": [
+    0.473,
+    0.286,
+    0.05,
+    0.103
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/about 1931 Arthur and Helen before the wedding.jpg",
+   "person": "Arthur Teller",
+   "box": [
+    0.54,
+    0.21,
+    0.074,
+    0.091
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/about 1931 Arthur and Helen before the wedding.jpg",
+   "person": "Helen Teller",
+   "box": [
+    0.444,
+    0.155,
+    0.063,
+    0.079
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/1949 Helen Pete and Arthur.jpg",
+   "person": "Helen Teller",
+   "box": [
+    0.264,
+    0.197,
+    0.146,
+    0.241
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/1949 Helen Pete and Arthur.jpg",
+   "person": "Pete Teller",
+   "box": [
+    0.42,
+    0.52,
+    0.144,
+    0.232
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/1949 Helen Pete and Arthur.jpg",
+   "person": "Arthur Teller",
+   "box": [
+    0.598,
+    0.152,
+    0.163,
+    0.275
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/1973 Pete at the ranger station.jpg",
+   "person": "Pete Teller",
+   "box": [
+    0.419,
+    0.143,
+    0.066,
+    0.06
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "person": "Henry Bell",
+   "box": [
+    0.367,
+    0.12,
+    0.079,
+    0.073
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "person": "Etta Bell",
+   "box": [
+    0.214,
+    0.419,
+    0.075,
+    0.067
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "person": "Marcus Bell",
+   "box": [
+    0.429,
+    0.598,
+    0.094,
+    0.083
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "person": "Lorraine Bell",
+   "box": [
+    0.764,
+    0.154,
+    0.085,
+    0.081
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Easter on the steps.jpg",
+   "person": "Curtis Bell",
+   "box": [
+    0.791,
+    0.051,
+    0.072,
+    0.065
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Samuel and Dorothy with Denise.jpg",
+   "person": "Samuel Bell",
+   "box": [
+    0.68,
+    0.218,
+    0.32,
+    0.297
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Samuel and Dorothy with Denise.jpg",
+   "person": "Dorothy Bell",
+   "box": [
+    0.14,
+    0.235,
+    0.223,
+    0.203
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Samuel and Dorothy with Denise.jpg",
+   "person": "Denise Bell",
+   "box": [
+    0.396,
+    0.388,
+    0.19,
+    0.173
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Denise at church.jpg",
+   "person": "Denise Bell",
+   "box": [
+    0.496,
+    0.361,
+    0.121,
+    0.235
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Denise at church.jpg",
+   "person": "Etta Bell",
+   "box": [
+    0.653,
+    0.007,
+    0.228,
+    0.331
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Signing the book.jpg",
+   "person": "Samuel Bell",
+   "box": [
+    0.571,
+    0.377,
+    0.083,
+    0.143
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 Signing the book.jpg",
+   "person": "Dorothy Bell",
+   "box": [
+    0.237,
+    0.331,
+    0.033,
+    0.061
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Dorothy and Denise in the white bonnet.jpg",
+   "person": "Dorothy Bell",
+   "box": [
+    0.588,
+    0.078,
+    0.285,
+    0.589
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Dorothy and Denise in the white bonnet.jpg",
+   "person": "Denise Bell",
+   "box": [
+    0.177,
+    0.152,
+    0.242,
+    0.497
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1968 Lorraine laughing.jpg",
+   "person": "Lorraine Bell",
+   "box": [
+    0.276,
+    0.285,
+    0.354,
+    0.348
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Supper at the lake.jpg",
+   "person": "Dorothy Bell",
+   "box": [
+    0.163,
+    0.249,
+    0.044,
+    0.099
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Supper at the lake.jpg",
+   "person": "Denise Bell",
+   "box": [
+    0.257,
+    0.31,
+    0.04,
+    0.07
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 Supper at the lake.jpg",
+   "person": "Samuel Bell",
+   "box": [
+    0.388,
+    0.496,
+    0.075,
+    0.131
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 The blanket.jpg",
+   "person": "Lorraine Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1974 The blanket.jpg",
+   "person": "Curtis Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1988 Lorraine and Tasha.jpg",
+   "person": "Lorraine Bell",
+   "box": [
+    0.244,
+    0.323,
+    0.366,
+    0.435
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1988 Lorraine and Tasha.jpg",
+   "person": "Tasha Bell",
+   "box": [
+    0.508,
+    0.441,
+    0.347,
+    0.405
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1996 Tasha's fish.jpg",
+   "person": "Tasha Bell",
+   "box": [
+    0.435,
+    0.315,
+    0.077,
+    0.149
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2006 Samuel and Andre fishing.jpg",
+   "person": "Samuel Bell",
+   "box": [
+    0.542,
+    0.219,
+    0.079,
+    0.082
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2006 Samuel and Andre fishing.jpg",
+   "person": "Andre Bell",
+   "box": [
+    0.722,
+    0.169,
+    0.06,
+    0.08
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1999 Denise downtown.jpg",
+   "person": "Denise Bell",
+   "box": [
+    0.372,
+    0.174,
+    0.267,
+    0.495
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2017 Tasha on the porch.jpg",
+   "person": "Tasha Bell",
+   "box": [
+    0.381,
+    0.279,
+    0.3,
+    0.243
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2016 Marcus and Renee.jpg",
+   "person": "Marcus Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2016 Marcus and Renee.jpg",
+   "person": "Renee Bell",
+   "box": [
+    0.441,
+    0.263,
+    0.258,
+    0.471
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2016 Renee and Marcus's shoulder.jpg",
+   "person": "Renee Bell",
+   "box": [
+    0.466,
+    0.116,
+    0.303,
+    0.475
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2016 Renee and Marcus's shoulder.jpg",
+   "person": "Marcus Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/2016 Miles on the Fourth of July.jpg",
+   "person": "Miles Bell",
+   "box": [
+    0.482,
+    0.074,
+    0.248,
+    0.561
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 The block party.jpg",
+   "person": "Henry Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Mom hears good news.jpg",
+   "person": "Anna Marsh",
+   "box": [
+    0.39,
+    0.084,
+    0.136,
+    0.217
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Nora.jpg",
+   "person": "Nora Bell",
+   "box": [
+    0.401,
+    0.377,
+    0.223,
+    0.302
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 Nora in the parking lot.jpg",
+   "person": "Nora Bell",
+   "box": [
+    0.408,
+    0.167,
+    0.19,
+    0.365
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Theo.jpg",
+   "person": "Theo Bell",
+   "box": [
+    0.468,
+    0.256,
+    0.133,
+    0.282
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Ben and Ivy.jpg",
+   "person": "Ben Adler",
+   "box": [
+    0.238,
+    0.12,
+    0.217,
+    0.409
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Ben and Ivy.jpg",
+   "person": "Ivy Adler",
+   "box": [
+    0.192,
+    0.507,
+    0.149,
+    0.266
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 A secret.jpg",
+   "person": "Nora Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 A secret.jpg",
+   "person": "Ivy Adler",
+   "box": [
+    0.614,
+    0.38,
+    0.064,
+    0.12
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2015 Ivy flies.jpg",
+   "person": "Ivy Adler",
+   "box": [
+    0.421,
+    0.162,
+    0.089,
+    0.177
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2015 Ivy flies.jpg",
+   "person": "Nora Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2015 The three of us at the river.jpg",
+   "person": "Nora Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2015 The three of us at the river.jpg",
+   "person": "Ben Adler"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2015 The three of us at the river.jpg",
+   "person": "Ivy Adler"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Into the water.jpg",
+   "person": "Nora Bell",
+   "box": [
+    0.421,
+    0.401,
+    0.013,
+    0.026
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Into the water.jpg",
+   "person": "Ben Adler",
+   "box": [
+    0.569,
+    0.369,
+    0.011,
+    0.021
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2017 Into the water.jpg",
+   "person": "Ivy Adler"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 The neighbor's dog.jpg",
+   "person": "Ivy Adler"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 The neighbor's dog.jpg",
+   "person": "Ben Adler"
+  },
+  {
+   "do": "in",
+   "item": "photos/Nora's phone/2016 Theo and three friends.jpg",
+   "person": "Theo Bell",
+   "box": [
+    0.372,
+    0.394,
+    0.033,
+    0.087
+   ]
+  },
+  {
+   "do": "in",
+   "item": "photos/Teller box/1972 Pete fishing.jpg",
+   "person": "Pete Teller"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 The way home from the playground.jpg",
+   "person": "Dorothy Bell"
+  },
+  {
+   "do": "in",
+   "item": "photos/Bell album/1973 The way home from the playground.jpg",
+   "person": "Marcus Bell"
+  },
+  {
+   "do": "item",
+   "item": "letters/1968 June to her mother.txt",
+   "title": "June to her mother",
+   "date": "1968-05",
+   "place": "Bayou Sorrel"
+  },
+  {
+   "do": "in",
+   "item": "letters/1968 June to her mother.txt",
+   "person": "June Dorsey",
+   "role": "wrote"
+  },
+  {
+   "do": "in",
+   "item": "letters/1968 June to her mother.txt",
+   "person": "Ida Marsh",
+   "role": "named"
+  }
+ ]
+}

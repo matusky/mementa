@@ -1,0 +1,94 @@
+{
+ "said_by": "Nora Bell",
+ "source": "Nora wrote them down",
+ "records": [
+  {
+   "do": "story",
+   "title": "Thirty-one years on Route 9",
+   "text": "Joe drove the school bus from 1965 on. In winter he left at five, because he stopped to put sand on the hill himself.\n\nThe little yellow hut was his idea. The children stood in the rain, and that made him angry, so he built it on a Saturday with Walt.",
+   "said_by": "Dan Marsh",
+   "source": "Told by Dan Marsh",
+   "people": [
+    "Joe Marsh",
+    "Walt Marsh"
+   ],
+   "items": [
+    "photos/Marsh album/1975 Where the school bus stopped.jpg",
+    "photos/Marsh album/2016 Joe's truck still runs.jpg",
+    "photos/Marsh album/1977 Six on the red couch.jpg"
+   ],
+   "date": "1975"
+  },
+  {
+   "do": "story",
+   "title": "The red robe",
+   "text": "Etta sewed the robe herself, for Easter of 1974. She said that a choir has to be seen before it is heard.\n\nMarcus hated the tie. You can see it.",
+   "said_by": "Lorraine Bell",
+   "source": "Told by Lorraine Bell",
+   "people": [
+    "Etta Bell",
+    "Henry Bell",
+    "Marcus Bell"
+   ],
+   "items": [
+    "photos/Bell album/1974 Easter on the steps.jpg",
+    "photos/Bell album/1973 Denise at church.jpg"
+   ],
+   "date": "1974"
+  },
+  {
+   "do": "story",
+   "title": "A radio in a dorm",
+   "text": "Marcus came to repair a radio in the dorm, as his father had shown him. It was not broken. Anna had pulled out one tube, because she had seen him in the hall.\n\nShe told him nineteen years later.",
+   "said_by": "Anna Marsh",
+   "source": "Told by Anna Marsh",
+   "people": [
+    "Anna Marsh",
+    "Marcus Bell",
+    "Samuel Bell"
+   ],
+   "items": [
+    "photos/Nora's phone/2017 Mom hears good news.jpg"
+   ],
+   "date": "1989"
+  },
+  {
+   "do": "story",
+   "title": "June goes down the river",
+   "text": "June married Ray and moved onto a boat. Ida did not speak of it for a year. Then she went to visit for a weekend and stayed until August.",
+   "said_by": "June Dorsey",
+   "source": "Told by June Dorsey",
+   "people": [
+    "June Dorsey",
+    "Ray Dorsey",
+    "Ida Marsh",
+    "Cal Dorsey"
+   ],
+   "items": [
+    "photos/Marsh album/1972 June Ray and Cal on the houseboat.jpg",
+    "photos/Marsh album/1940 Walt Ida and June at home.jpg"
+   ],
+   "date": "1968"
+  },
+  {
+   "do": "story",
+   "title": "Supper at the lake",
+   "text": "Every Sunday in summer the Bells took the bus to the beach with two pots in blankets. Who came late got the chicken necks.",
+   "said_by": "Curtis Bell",
+   "source": "Told by Curtis Bell",
+   "people": [
+    "Samuel Bell",
+    "Dorothy Bell",
+    "Lorraine Bell",
+    "Curtis Bell",
+    "Denise Bell"
+   ],
+   "items": [
+    "photos/Bell album/1974 Supper at the lake.jpg",
+    "photos/Bell album/1974 The blanket.jpg",
+    "photos/Bell album/1974 Sunday everybody out.jpg"
+   ],
+   "date": "1974"
+  }
+ ]
+}

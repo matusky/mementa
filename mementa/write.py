@@ -1,8 +1,9 @@
 """What an AI writes down for the family: one JSON file with records, each with the person who said it. All of it goes in, or nothing."""
-import json, os, re
+import json, os, re, secrets
 from .dates import tidy
 from .imports.folder import digest
 from .imports.takeout import label
+from .relations import WORDS
 from .store import Stop
 
 HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
@@ -28,6 +29,10 @@ HELP = """{"said_by": "Rosa",                       who said it. Needed. Your ow
   {"do": "answer", "question": "<id>", "answer": "Uncle Max"}                for a question with [asked]. Without "answer": nobody knows
   {"do": "nobody knows", "about": "date", "ids": ["<id>"]}     for every other question of mementa.py questions: about is its word in brackets, ids are the numbers under it. It is not asked again
   {"do": "living", "person": "@max", "value": "no"}      {"do": "name", "person": "@max", "name": "Maxl"}      {"do": "rename", "person": "@max", "name": "Max E. Example"}
+  {"do": "sex", "person": "@max", "value": "M"}         M or F, for words such as aunt and uncle
+  {"do": "calls", "person": "@max", "looks": "Nora Example", "word": "Grandpa Max"}      what Nora calls Max. Without it: made from the tree, "Uncle Max", or the plain name
+  {"do": "kin", "person": "@lin", "word": "cousin", "other": "@max"}      Lin is the cousin of Max, when nobody knows the people in between
+  {"do": "visitor", "address": "nora@example.com", "person": "Nora Example"}      who somebody is that signs in with this address. said_by is the keeper, who says yes (docs/LOOKING.md). Without "person": they wait for a yes; "says" is what they wrote about themselves
   {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
   {"do": "same", "keep": "<person>", "gone": "<person>"} two records are one person, and somebody said so
   {"do": "hold", "id": "<id>"}   {"do": "release", "id": "<id>"}      off the private site too, and back
@@ -104,7 +109,7 @@ class Writer:
             who = self.person(need('person'))
             if (o.get('kind') in ('parent', 'partner')) != bool(other) or other == who:
                 raise Stop('"parent" and "partner" need "other": another person. No other kind has it.')
-            i = ch.add('fact', person_id=who, other_id=other, kind=need('kind'), source_id=src, said_by=by, **some('date', 'place', 'text', 'sure'))
+            i = ch.add('fact', person_id=who, other_id=other, kind=need('kind'), source_id=src, said_by=by, picked=int(bool(o.get('picked'))), **some('date', 'place', 'text', 'sure'))
         elif what == 'item':
             f = some('title', 'note', 'date', 'place', 'credit', 'link')
             if f.get('date'):
@@ -172,9 +177,27 @@ class Writer:
             p = self.person(need('person'))
             ch.add('other_name', person_id=p, name=ch.row('person', p)['name'], said_by=by)
             ch.set('person', p, name=need('name'))
+        elif what == 'sex':
+            p = self.person(need('person'))
+            ch.set('sex', p, value=need('value'), said_by=by) if ch.row('sex', p) else ch.add('sex', id=p, value=need('value'), said_by=by)
+        elif what == 'calls':
+            looks, p = self.person(need('looks')), self.person(need('person'))
+            r = self.store.one('SELECT id FROM calls WHERE looks_id=? AND person_id=?', looks, p)
+            ch.set('calls', r[0], word=need('word'), said_by=by) if r else ch.add('calls', looks_id=looks, person_id=p, word=need('word'), said_by=by)
+        elif what == 'kin':
+            if need('word') not in WORDS:
+                raise Stop(f'"kin" knows these words: {", ".join(WORDS)}.')
+            ch.add('told_kin', person_id=self.person(need('person')), word=o['word'], other_id=self.person(need('other')), said_by=by)
+        elif what == 'visitor':
+            a = need('address').strip().lower()
+            f = dict(person_id=self.person(o['person']), yes_by=by) if o.get('person') else dict(person_id=None, yes_by=None)
+            r = self.store.one('SELECT id FROM visitor WHERE address=?', a)
+            ch.set('visitor', r[0], **f, **some('says')) if r else ch.add('visitor', address=a, key=secrets.token_urlsafe(18), **f, **some('says'))
         elif what == 'pick':
             f = ch.row('fact', need('fact')) or self._need(what, 'fact')
             for r in self.store.all('SELECT id FROM fact WHERE person_id=? AND kind=?', f['person_id'], f['kind']):
+                if f['kind'] == 'parent' and (self.ch.row('sex', self.ch.row('fact', r[0])['other_id']) or {}).get('value') != (self.ch.row('sex', f['other_id']) or {}).get('value'):
+                    continue      # picking the father leaves the mother alone
                 ch.set('fact', r[0], picked=int(r[0] == f['id']))
         elif what == 'same':
             self.same(self.person(need('keep')), self.person(need('gone')), by)
@@ -210,6 +233,21 @@ class Writer:
         for t, c in (('fact', 'person_id'), ('fact', 'other_id'), ('other_name', 'person_id'), ('label', 'person_id'), ('story_link', 'person_id')):
             for r in self.store.all(f'SELECT id FROM {t} WHERE {c}=?', gone):
                 ch.set(t, r[0], **{c: keep})
+        for r in self.store.all('SELECT * FROM calls WHERE looks_id=?1 OR person_id=?1', gone):
+            a, b = (keep if r[k] == gone else r[k] for k in ('looks_id', 'person_id'))
+            if a == b or self.store.one('SELECT 1 FROM calls WHERE looks_id=? AND person_id=?', a, b):
+                ch.take_out('calls', r['id'])
+            else:
+                ch.set('calls', r['id'], looks_id=a, person_id=b)
+        for r in self.store.all('SELECT * FROM told_kin WHERE person_id=?1 OR other_id=?1', gone):
+            a, b = (keep if r[k] == gone else r[k] for k in ('person_id', 'other_id'))
+            ch.take_out('told_kin', r['id']) if a == b else ch.set('told_kin', r['id'], person_id=a, other_id=b)
+        for r in self.store.all('SELECT id FROM visitor WHERE person_id=?', gone):
+            ch.set('visitor', r[0], person_id=keep)
+        if s := ch.row('sex', gone):
+            ch.take_out('sex', gone)
+            if not ch.row('sex', keep):
+                ch.add('sex', id=keep, value=s['value'], said_by=s['said_by'])
         for r in self.store.all('SELECT id FROM fact WHERE person_id=other_id'):
             raise Stop('One of them is the parent or partner of the other. Ask again who they are.')
         for r in self.store.all("SELECT id FROM ref WHERE tbl='person' AND row_id=?", gone):

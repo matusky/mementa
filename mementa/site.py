@@ -1,6 +1,6 @@
 """The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
 import concurrent.futures, json, os, shutil, time
-from . import picture, public
+from . import looking, picture, public
 from .store import Stop
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
@@ -42,6 +42,7 @@ def collect(db, who):
             m = made[i]
             x['made'] = {k: v for k, v in dict(how=m['how'], faces=m['faces'], color=m['color'], **{'from': m['from_id'] if m['from_id'] in I else None}).items() if v}
         items[i] = {k: v for k, v in x.items() if v not in (None, [], '')}
+    sexes = {} if pub else {r['id']: r['value'] for r in q('SELECT * FROM sex')}
     for i, r in P.items():
         facts = []
         for f in q('SELECT * FROM fact WHERE person_id=? OR other_id=? ORDER BY date IS NULL, date, rowid', i, i):
@@ -51,7 +52,7 @@ def collect(db, who):
                 kind = 'child' if back and f['kind'] == 'parent' else f['kind']
                 facts.append({k: v for k, v in dict(id=f['id'], kind=kind, other=(f['person_id'] if back else f['other_id']), date=f['date'], place=f['place'], text=f['text'], sure=f['sure'], source=s['title'],
                                                     item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by']), picked=f['picked'] or None).items() if v is not None})
-        people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
+        people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], sex=sexes.get(i), portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
                                            also=[] if pub else [o[0] for o in q('SELECT name FROM other_name WHERE person_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
     for r in q('SELECT * FROM story ORDER BY date IS NULL, date, rowid'):
         if ok('story', r):
@@ -65,6 +66,32 @@ def collect(db, who):
         out['asked'] = [r['text'] for r in q("SELECT text FROM question WHERE state='open' ORDER BY rowid")]
         out['open'] = [r['text'] for r in q("SELECT text FROM question WHERE state='nobody knows' ORDER BY rowid")]
     return out, {i: I[i]['path'] for i in items}
+
+
+def eyes(db, data):
+    """-> (the family for relations.py, everybody who may look). Only for the private pages: a public copy knows no visitors"""
+    P, q = data['people'], lambda sql: db.execute(sql).fetchall()
+    k = looking.kin(data, [(r['looks_id'], r['person_id'], r['word']) for r in q('SELECT * FROM calls')], [(r['person_id'], r['word'], r['other_id']) for r in q('SELECT * FROM told_kin') if r['person_id'] in P and r['other_id'] in P])
+    return k, [i for i, p in P.items() if p['living'] != 'no']
+
+
+def see(db, data, new, host, me=None):
+    """one small file for each person who may look: see/<person>.js. On a web host a visitor comes with their own link: see/k-<key>.js says who has it."""
+    k, all_ = eyes(db, data)
+    os.makedirs(new + '/see')
+
+    def put(name, what, value):
+        with open(f'{new}/see/{name}.js', 'w', encoding='utf-8') as f:
+            f.write(f'window.{what}=' + json.dumps(value, ensure_ascii=False, separators=(',', ':')).replace('\u2028', ' ').replace('\u2029', ' ') + ';\n')
+    for i in all_ if me is None else [me]:
+        if i in data['people']:
+            put(i, 'SEE', looking.view(data, i, k))
+    if me is not None:
+        put('me', 'ME', dict(id=me))
+    elif host:
+        for v in db.execute('SELECT * FROM visitor WHERE yes_by IS NOT NULL').fetchall():
+            if v['person_id'] in all_:
+                put('k-' + v['key'], 'ME', dict(id=v['person_id']))
 
 
 def media(job):
@@ -143,13 +170,23 @@ def media(job):
     return i, said, faces
 
 
-def build(db, folder, out, who='family', say=print, sample=False, host=False):
-    """host: the pages of the family with real files in place of pointers, for a web host"""
+def build(db, folder, out, who='family', say=print, sample=False, host=False, me=None):
+    """host: the pages of the family with real files in place of pointers, for a web host. me: only what is on the side of this person; the rest is not in the folder at all"""
     data, paths = collect(db, who)
+    looking.settle(data)
+    if me is not None:
+        data = looking.only(data, looking.view(data, me, eyes(db, data)[0]))
+        paths = {i: p for i, p in paths.items() if i in data['items']}
+    elif who != 'public':
+        data['ask'] = looking.likely(data, '')      # "Which one are you?"
     if host:
         data['host'] = time.strftime('%Y-%m-%d')
     if sample:
-        data['sample'] = True
+        data['sample'] = sample
+        if sample == 'two-sides':
+            data['first'] = db.execute('SELECT person_id FROM visitor WHERE yes_by IS NOT NULL').fetchone()[0]
+            new_ = db.execute('SELECT address FROM visitor WHERE yes_by IS NULL').fetchone()[0]
+            data['door'] = dict(address=new_, likely=looking.likely(data, new_, (data['first'],)))
     originals, cache = folder + '/originals', folder + '/cache'
     os.makedirs(cache, exist_ok=True)
     new = out + '.new'
@@ -175,6 +212,8 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False):
             raise Stop(f'{len(dead)} files cannot be cleaned of their hidden place and date on this computer: {", ".join(paths[i] for i in dead[:5])}. Films need ffmpeg; HEIC, WebP and TIFF need ImageMagick; a PDF cannot go out, its words can. No public copy was made.')
     with open(new + '/data.js', 'w', encoding='utf-8') as f:
         f.write('window.FAMILY=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('\u2028', ' ').replace('\u2029', ' ') + ';\n')
+    if who != 'public':
+        see(db, data, new, host, me)
     if host:
         with open(new + '/_headers', 'w', encoding='utf-8') as f:      # some hosts read this file; the others let it lie
             f.write('/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n')
