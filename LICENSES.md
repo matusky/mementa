@@ -23,6 +23,7 @@ Not inside, and only used when they are on the computer already: Python (PSF lic
 | `faces` | [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet); [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface); OpenCV | MIT; Apache 2.0; Apache 2.0. What they learned from: `docs/FACES.md` |
 | `speech` | [faster-whisper](https://github.com/SYSTRAN/faster-whisper); [Whisper small](https://huggingface.co/Systran/faster-whisper-small) | MIT; MIT |
 | `reading` | Apple Vision, or [Tesseract](https://github.com/tesseract-ocr/tesseract) | part of macOS; Apache 2.0 |
+| `animals` | Apple Vision | part of macOS |
 | `film` | [FFmpeg](https://ffmpeg.org/legal.html), when it is not here already through [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) | LGPL or GPL; BSD 2 |
 | `repair` | [OpenCV](https://github.com/opencv/opencv) | Apache 2.0 |
 | `scratches` | [LaMa](https://github.com/advimman/lama), as [the OpenCV Zoo gives it](https://github.com/opencv/opencv_zoo/tree/main/models/inpainting_lama) | Apache 2.0 |

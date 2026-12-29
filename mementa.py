@@ -20,6 +20,7 @@
   mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
   mementa.py tools   |   mementa.py tools get speech --by Rosa       bigger tools: what each does, its size and license. One command each, after a yes
   mementa.py faces find | forget | file.json   groups of faces: found here, thrown away, or from another program (docs/FACES.md)
+  mementa.py pets find | forget            looks for cats and dogs in the pictures, on a Mac; a person names them on the page "Which pet is this?" (docs/THINGS.md)
   mementa.py words <file|all>              writes down what is said in recordings and films
   mementa.py read <file|folder|all>        reads typed letters and printed captions
   mementa.py dates <film|all>              looks for the date in the corner of a film
@@ -42,7 +43,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import bring, check, faces, film, interview, live, looking, propose, public, questions, repair, site, tools, words, write
+from mementa import bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -93,6 +94,9 @@ def status(s):
     n_ = len(propose.waiting(s))
     if n_:
         print(f'  {n_} things that somebody said wait for a yes')
+    n_ = pets.waiting(s)
+    if n_:
+        print(f'  {n_} animals wait for a name: mementa.py serve, and there "Which pet is this?"')
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
 
@@ -235,6 +239,7 @@ def main():
     cmd('find', (('text',), {}))
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     cmd('faces', (('file',), dict(help='find, forget, or a file')))
+    cmd('pets', (('what',), dict(choices=('find', 'forget'))))
     cmd('serve', port)
     cmd('check', (('--all',), dict(action='store_true')))
     cmd('undo', (('number',), dict(type=int)))
@@ -286,6 +291,11 @@ def main():
     elif o.do == 'faces' and o.file == 'forget':
         faces.forget(s)
         print('The measurements and the groups without a name are gone. Names that people gave stay.')
+    elif o.do == 'pets' and o.what == 'find':
+        pets.find(s)
+    elif o.do == 'pets':
+        pets.forget(s)
+        print('What the program saw and its open questions are gone. Names that people gave stay.')
     elif o.do == 'propose':
         print(propose.add(s, load(o.file)), 'wait for a yes: mementa.py serve, and there "Is this right?"')
     elif o.do == 'interview':

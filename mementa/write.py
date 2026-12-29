@@ -39,6 +39,9 @@ HELP = """{"said_by": "Rosa",                       who said it. Needed. Your ow
   {"do": "whose", "thing": "@boat", "person": "@max", "date": "1950 to 1971"}             who had it, one record for each person. Also for a pet
   {"do": "thing fact", "thing": "@rex", "kind": "birth", "date": "1962"}      kind: birth, death, made, bought, home (where it is or was), gone, note, ... ; "date", "place", "text" and "sure" as in a fact
   {"do": "tag", "item": "photos/box 1/12.jpg", "thing": "@boat"}      it is in this picture. "items", "folder", "t0", "box" and "sure" as in "in". A face program never says this
+  {"do": "animal", "items": ["photos/box 1/12.jpg"]}      there is a cat or a dog in it, and which one is asked later, on the page "Which pet is this?" (docs/THINGS.md)
+  {"do": "which pet", "animal": "<id>", "pets": ["@rex"]}      the answer to one question of that page. Without "pets": "answer": not ours, no animal, not sure, or open, which takes the last answer back
+  {"do": "worth", "word": "boat", "answer": "page", "thing": "@boat"}      the kind of thing has its page now, or "answer": "no": it is not proposed any more. "stories": ids of stories that tell about it
         "thing" also goes into portrait, name and rename in place of "person", and a story takes "things": ["@boat"]
   {"do": "same thing", "keep": "<thing>", "gone": "<thing>"}
   {"do": "pick", "fact": "<id>"}                         the right one of two facts that disagree
@@ -183,13 +186,29 @@ class Writer:
             i = ch.add('thing_fact', thing_id=self.thing(need('thing')), person_id=self.person(need('person')) if what == 'whose' else None, kind='whose' if what == 'whose' else o['kind'], source_id=src, said_by=by, **some('date', 'place', 'text', 'sure'))
         elif what == 'tag':
             t = self.thing(need('thing'))
-            new = dict(said_by=by, **some('t0', 'sure'), **({'box': json.dumps(o['box'])} if o.get('box') else {}))
+            new = dict(said_by=by, sure=o.get('sure', 'told'), **some('t0'), **({'box': json.dumps(o['box'])} if o.get('box') else {}))
             for x in self.items(o):
                 r = self.store.one('SELECT id FROM item_thing WHERE item_id=? AND thing_id=?', x, t)
                 if r:
                     ch.set('item_thing', r[0], **new)
+                    for p in self.sights(x, t):      # said by itself now: it stays when the answer on the page "Which pet is this?" is taken back
+                        ch.set('animal_pet', p['id'], made=0)
                 else:
                     ch.add('item_thing', item_id=x, thing_id=t, **new)
+        elif what == 'animal':
+            for x in self.items(o):
+                if not self.store.one('SELECT 1 FROM animal_in WHERE item_id=?', x):
+                    ch.add('animal_in', animal_id=ch.add('animal', found_by=by), item_id=x)
+        elif what == 'which pet':
+            self.which_pet(need('animal'), o, by)
+        elif what == 'worth':
+            if self.store.one('SELECT 1 FROM worth WHERE word=?', need('word')):
+                raise Stop(f'"{o["word"]}" has an answer already.')
+            t = self.thing(need('thing')) if need('answer') == 'page' else None
+            ch.add('worth', word=o['word'], answer=o['answer'], thing_id=t, said_by=by)
+            for x in o.get('stories', []) if t else ():
+                if not self.store.one('SELECT 1 FROM story_thing WHERE story_id=? AND thing_id=?', x, t):
+                    ch.add('story_thing', story_id=x, thing_id=t)
         elif what == 'same thing':
             self.same_thing(self.thing(need('keep')), self.thing(need('gone')), by)
         elif what == 'portrait':
@@ -294,7 +313,10 @@ class Writer:
                     ch.take_out('story_link', r[0])
                 for r in self.store.all('SELECT id FROM story_thing WHERE story_id=?', o['id']):
                     ch.take_out('story_thing', r[0])
+            gone = ch.row(t, o['id'])
             ch.take_out(t, o['id'])
+            if t == 'item_thing':
+                self.not_in_it(gone)
         else:
             raise Stop(f'There is no "do": "{what}". See: mementa.py write --help')
         if short:
@@ -305,6 +327,91 @@ class Writer:
 
     def _need(self, what, k):
         raise Stop(f'"{what}" needs "{k}".')
+
+    # ---- "Which pet is this?" ----
+    def sights(self, item, thing):
+        """where the answers of that page name this pet in this picture"""
+        return self.store.all('SELECT p.*, a.animal_id FROM animal_pet p JOIN animal_in a ON a.id=p.in_id WHERE a.item_id=? AND p.thing_id=?', item, thing)
+
+    def which_pet(self, animal, o, by):
+        """one answer. The one before it goes, with everything that came with it"""
+        ch, a = self.ch, self.ch.row('animal', animal)
+        if not a:
+            raise Stop('This question is not there any more.')
+        rows = self.store.all('SELECT * FROM animal_in WHERE animal_id=? ORDER BY t0 IS NULL, t0, rowid', animal)
+        each, said = o.get('each'), o.get('answer') or 'pet'
+        leave = set(o.get('leave') or ())      # not this one: asked by itself
+        if said == 'pet':
+            pets = {r['id']: list(dict.fromkeys(self.thing(t) for t in (each.get(r['id']) or [] if each is not None else o.get('pets') or []))) for r in rows if r['id'] not in leave}
+            if any(ch.row('thing', t)['kind'] != 'pet' for l in pets.values() for t in l):
+                raise Stop('This is a thing, not a pet.')
+            leave |= {i for i, l in pets.items() if not l}
+            if not any(pets.values()):
+                raise Stop('Say which pet it is.')
+        elif said not in ('not ours', 'no animal', 'not sure', 'open'):
+            raise Stop('"answer" is pet, not ours, no animal, not sure or open.')
+        old = self._no_pet(rows)
+        rest = [r for r in rows if r['id'] not in leave]
+        for r in rows:
+            if r['id'] in leave and rest:
+                ch.set('animal_in', r['id'], animal_id=ch.add('animal', what=a['what'], found_by=a['found_by'], alone=1))
+        if said == 'pet':
+            for r in rest:
+                for t in pets[r['id']]:
+                    tag = self.store.one('SELECT * FROM item_thing WHERE item_id=? AND thing_id=?', r['item_id'], t)
+                    if not tag:
+                        ch.add('item_thing', item_id=r['item_id'], thing_id=t, t0=r['t0'], box=r['box'] if r['t0'] is None and len(pets[r['id']]) == 1 else None, said_by=by)
+                    elif tag['sure'] == 'maybe':
+                        ch.set('item_thing', tag['id'], sure='told', said_by=by)
+                    ch.add('animal_pet', in_id=r['id'], thing_id=t, made=int(not tag or tag['sure'] == 'maybe'))
+        ch.set('animal', animal, **(dict(answer=None, said_by=None, at=None) if said == 'open' else dict(answer=said, said_by=by, at=self.store.one('SELECT coalesce(max(at),0)+1 FROM animal')[0])))
+        for t in old:
+            self._typed_wrong(t, animal)
+
+    def _no_pet(self, rows):
+        """takes the names off these sights. A picture keeps its pet when another sight in it, or a person by hand, says so too. -> the pets that were named"""
+        ch, old = self.ch, set()
+        for r in rows:
+            for p in self.store.all('SELECT * FROM animal_pet WHERE in_id=?', r['id']):
+                old.add(p['thing_id'])
+                ch.take_out('animal_pet', p['id'])
+                if p['made']:
+                    other = self.sights(r['item_id'], p['thing_id'])
+                    tag = self.store.one('SELECT id FROM item_thing WHERE item_id=? AND thing_id=?', r['item_id'], p['thing_id'])
+                    if other:
+                        ch.set('animal_pet', other[0]['id'], made=1)
+                    elif tag:
+                        # A confirmation can have an earlier guess underneath it.
+                        last = self.store.one("SELECT before FROM change_row WHERE tbl='item_thing' AND row_id=? ORDER BY change_id DESC, seq DESC", tag[0])
+                        guess = last and last[0] and json.loads(last[0])
+                        if guess and guess['sure'] == 'maybe':
+                            ch.set('item_thing', tag[0], sure='maybe', said_by=guess['said_by'])
+                        else:
+                            ch.take_out('item_thing', tag[0])
+        return old
+
+    def _typed_wrong(self, t, animal):
+        """a pet that was made with the answer that is gone now, and about which nothing else is known, goes too"""
+        born = self.store.one("SELECT 1 FROM change_row x JOIN change_row y ON y.change_id=x.change_id WHERE x.tbl='thing' AND x.row_id=? AND x.before IS NULL AND x.after IS NOT NULL AND y.tbl='animal' AND y.row_id=?", t, animal)
+        if born and self.unused(t):
+            self.ch.take_out('thing', t)
+
+    def unused(self, t):
+        row = self.ch.row('thing', t)
+        return row and not row['portrait'] and not row['what'] and row['sees'] == 'family' and not any(
+            self.store.one(f'SELECT 1 FROM {x} WHERE thing_id=?', t) for x in ('item_thing', 'thing_fact', 'thing_name', 'story_thing', 'animal_pet', 'worth'))
+
+    def not_in_it(self, tag):
+        """Reopen just the sights left without a name, not their answered neighbors."""
+        for p in self.sights(tag['item_id'], tag['thing_id']):
+            self.ch.take_out('animal_pet', p['id'])
+            if self.store.one('SELECT 1 FROM animal_pet WHERE in_id=?', p['in_id']):
+                continue
+            a = self.ch.row('animal', p['animal_id'])
+            if self.store.one('SELECT 1 FROM animal_pet p JOIN animal_in a ON a.id=p.in_id WHERE a.animal_id=?', a['id']):
+                self.ch.set('animal_in', p['in_id'], animal_id=self.ch.add('animal', what=a['what'], found_by=a['found_by'], alone=1))
+            else:
+                self.ch.set('animal', a['id'], answer=None, said_by=None, at=None)
 
     def same(self, keep, gone, by):
         if keep == gone:
@@ -350,6 +457,13 @@ class Writer:
         ch, k, g = self.ch, self.ch.row('thing', keep), self.ch.row('thing', gone)
         if k['kind'] != g['kind']:
             raise Stop('One is a pet and the other is a thing. Ask again.')
+        for r in self.store.all('SELECT p.*, a.item_id FROM animal_pet p JOIN animal_in a ON a.id=p.in_id WHERE p.thing_id=?', gone):
+            if self.store.one('SELECT 1 FROM animal_pet WHERE in_id=? AND thing_id=?', r['in_id'], keep):
+                ch.take_out('animal_pet', r['id'])
+            else:
+                ch.set('animal_pet', r['id'], thing_id=keep, made=0 if self.store.one('SELECT 1 FROM item_thing WHERE item_id=? AND thing_id=?', r['item_id'], keep) else r['made'])
+        for r in self.store.all('SELECT id FROM worth WHERE thing_id=?', gone):
+            ch.set('worth', r[0], thing_id=keep)
         for t, c in (('item_thing', 'item_id'), ('story_thing', 'story_id')):
             for r in self.store.all(f'SELECT * FROM {t} WHERE thing_id=?', gone):
                 if self.store.one(f'SELECT 1 FROM {t} WHERE {c}=? AND thing_id=?', r[c], keep):

@@ -15,7 +15,7 @@ You build the site on your own computer with your own AI app. Then you can keep 
 - **Photos.** See who is in each one, and watch a person grow up through the years.
 - **Home movies.** Play your films, with who is in them, when, and where.
 - **Places.** See your photos on a map, and add a place with one press.
-- **Things and pets.** Give the boat, the first car, or the dog a page of its own, with who had it and its photos ([how](docs/THINGS.md)).
+- **Things and pets.** Give the boat, the first car, or the dog a page of its own, with who had it and its photos. Mementa shows you the animals in your pictures, and you say the names ([how](docs/THINGS.md)).
 - **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
 - **Family tree.** Bring one from another program, or build it as you talk.
 - **Your own view.** Say which one you are. Your closest people come first, by the names you use: Dad for you, Grandpa Joe for your daughter ([how](docs/LOOKING.md)).

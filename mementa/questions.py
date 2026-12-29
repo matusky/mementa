@@ -1,5 +1,6 @@
 """What is not known yet, the most useful question first. An AI asks these; it never answers them itself."""
 import os
+from . import pets
 
 FACES = 'faces on this computer'      # the groups of mementa.py faces find
 
@@ -33,6 +34,9 @@ def ask(store):
     photos = store.all("SELECT * FROM item WHERE kind IN ('photo','film') AND missing=0 AND id NOT IN (SELECT item_id FROM made) ORDER BY path")
     for (d, _), rows in group(left([r for r in photos if not r['date']], 'date')):
         put(70 + min(9, len(rows) // 10), 'date', f'{len(rows)} in {d} without a date. When was that, and where? The year is enough.', [r['id'] for r in rows])
+    l = pets.Now(store).open()
+    if l:
+        put(61, 'pet', f'{len(l)} times a cat or a dog without a name. Which pet is it? (The page "Which pet is this?" shows them: mementa.py serve)', l)
     seen = {r[0] for r in store.all('SELECT item_id FROM item_person UNION SELECT item_id FROM item_label')}
     for (d, day), rows in group(left([r for r in photos if r['id'] not in seen], 'who')):
         put(60 + min(9, len(rows) // 10), 'who', f'{len(rows)} in {d}{" of " + day if day else ""} with nobody named. Who is there?', [r['id'] for r in rows])

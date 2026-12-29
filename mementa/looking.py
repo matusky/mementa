@@ -161,9 +161,9 @@ def view(data, me, k):
         places[name] = [much, OTHER if n is None else n, cap(why)]
     things = {}
     for i, t in data.get('things', {}).items():      # a thing or a pet stands where the nearest person stands who had it; without an owner, where the people in its pictures stand
-        had = [f for f in t['facts'] if f.get('person')]
-        pics = [x for x in data['items'].values() if any(w['id'] == i for w in x.get('things', []))]
-        much, n, mine = weigh([f['person'] for f in had] or [w['id'] for x in pics for w in x.get('who', [])])
+        had = [f for f in t['facts'] if f.get('person') and f.get('sure') != 'maybe']
+        pics = [x for x in data['items'].values() if any(w['id'] == i and w.get('sure') != 'maybe' for w in x.get('things', []))]
+        much, n, mine = weigh([f['person'] for f in had] or [w['id'] for x in pics for w in x.get('who', []) if w.get('sure') != 'maybe' and w['role'] == 'in'])
         why = None
         if mine and had:
             has = {f['person']: P[f['person']]['living'] == 'yes' and not re.search(r' to |before', f.get('date') or '') for f in had}

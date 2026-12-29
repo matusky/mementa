@@ -116,3 +116,17 @@ progress{width:100%;height:10px;accent-color:var(--ink)}
 footer{padding:0 var(--edge) 28px}
 .made{display:flex;align-items:center;gap:7px;color:var(--soft);font-size:14px}
 .made svg{width:15px;height:15px;fill:currentColor}
+
+/* what else is worth a page */
+.idea{border-top:1px solid var(--line);padding-top:18px;max-width:980px}
+.idea>*+*{margin-top:12px}
+.idea form input{flex:1 1 220px;width:auto}
+.idea{overflow-wrap:anywhere;min-width:0}
+.idea form input{min-width:0}
+.idea small{display:block}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr));gap:12px}
+.thumbs button{padding:0;border:0;display:block;font-size:14px;font-weight:400;overflow-wrap:anywhere;text-align:left;align-self:start}
+.thumbs img{width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--pale);margin-bottom:5px}
+.thumbs button[aria-pressed=true] img{outline:4px solid var(--ink);outline-offset:-4px}
+.thumbs button[aria-pressed=true] span:before{content:"✓ ";font-weight:700}
+summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0}
