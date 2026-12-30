@@ -418,11 +418,8 @@ function unnamed() {
   return Object.values(g).map(l => { const n = Object.keys(F.places).map(n => [km(l[0].at, F.places[n]), n]).sort((a, b) => a[0] - b[0])[0]; return { n: n && n[0] < 30 ? 'Near ' + n[1] : 'No name yet', at: l[0].at, l, camera: true }; });
 }
 function stepTo(d) { const m = /^#\/item\/(.+)/.exec(location.hash), n = m ? trail.indexOf(m[1]) : -1; if (n >= 0) location.replace('#/item/' + trail[(n + d + trail.length) % trail.length]); }
-/** the arrow keys: the next picture on the page of a picture, the years on the page of a thing while nothing has the focus (go() gives it to main) */
-function arrow(d) {
-  if (!location.hash.startsWith('#/thing/')) return stepTo(d);
-  if ([null, document.body, $('main')].includes(document.activeElement)) $('main').querySelector('.album')?.step(d);
-}
+/** the arrow keys: the next picture on the page of a picture, the years on the page of a thing. Whatever was pressed last may keep the focus; only a slider or a player uses these keys itself (see keydown below) */
+function arrow(d) { if (location.hash.startsWith('#/thing/')) $('main').querySelector('.album')?.step(d); else stepTo(d); }
 // grandparents, parents, the person with partners, brothers and sisters, children, grandchildren
 function tree(id) {
   const up = byBirth(kin(id, 'parent')), upup = up.flatMap(q => byBirth(kin(q, 'parent'))), mates = kin(id, 'partner'), sib = byBirth(new Set(up.flatMap(q => kin(q, 'child')).filter(q => q !== id))), down = byBirth(kin(id, 'child')), kids = down.flatMap(q => byBirth(kin(q, 'child')));
