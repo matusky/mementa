@@ -229,7 +229,7 @@ class Family(unittest.TestCase):
         _, said = self.host('--by', 'Ines'); self.assertIn('1 is larger than 25 MiB', said); self.assertIn('long talk.mp3', said)
 
     def test_the_mark_is_the_same_everywhere(self):
-        d = re.search(r' d="(M16[^"]+)"', (ROOT / 'mementa/web/icon.svg').read_text())[1]
+        d = re.search(r' d="(M[^"]+)"', (ROOT / 'mementa/web/icon.svg').read_text())[1]
         for f in ('mementa/web/site.js', 'mementa/live-pages/live.html') + (('page/index.html', 'page/where.html') if (ROOT / 'page').exists() else ()): self.assertIn(d, (ROOT / f).read_text('utf-8'), f)
 
     def test_the_server(self):

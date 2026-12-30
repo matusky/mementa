@@ -418,11 +418,8 @@ function unnamed() {
   return Object.values(g).map(l => { const n = Object.keys(F.places).map(n => [km(l[0].at, F.places[n]), n]).sort((a, b) => a[0] - b[0])[0]; return { n: n && n[0] < 30 ? 'Near ' + n[1] : 'No name yet', at: l[0].at, l, camera: true }; });
 }
 function stepTo(d) { const m = /^#\/item\/(.+)/.exec(location.hash), n = m ? trail.indexOf(m[1]) : -1; if (n >= 0) location.replace('#/item/' + trail[(n + d + trail.length) % trail.length]); }
-/** the arrow keys: the next picture on the page of a picture, the years on the page of a thing while nothing has the focus (go() gives it to main) */
-function arrow(d) {
-  if (!location.hash.startsWith('#/thing/')) return stepTo(d);
-  if ([null, document.body, $('main')].includes(document.activeElement)) $('main').querySelector('.album')?.step(d);
-}
+/** the arrow keys: the next picture on the page of a picture, the years on the page of a thing. Whatever was pressed last may keep the focus; only a slider or a player uses these keys itself (see keydown below) */
+function arrow(d) { if (location.hash.startsWith('#/thing/')) $('main').querySelector('.album')?.step(d); else stepTo(d); }
 // grandparents, parents, the person with partners, brothers and sisters, children, grandchildren
 function tree(id) {
   const up = byBirth(kin(id, 'parent')), upup = up.flatMap(q => byBirth(kin(q, 'parent'))), mates = kin(id, 'partner'), sib = byBirth(new Set(up.flatMap(q => kin(q, 'child')).filter(q => q !== id))), down = byBirth(kin(id, 'child')), kids = down.flatMap(q => byBirth(kin(q, 'child')));
@@ -452,7 +449,7 @@ function go(stay) {
   bar(); document.querySelectorAll('.map,.tree').forEach(e => e.put()); if (stay !== true) scrollTo(0, where[key] || 0); if (now !== null) $('main').focus({ preventScroll: true }); now = key;
 }
 $('foot').append(...MORE.map(([k, t]) => h('a', { href: '#/' + k }, t)), h('p', {}, F.sample === 'two-sides' ? 'A sample. The family is made up. The photographs show other people, who have nothing to do with these names and stories; each picture says who made it.' : F.sample ? 'A sample, made from public photographs of the Wright family of Dayton. Mementa has nothing to do with the family, the Library of Congress or the National Archives.' : F.public ? 'A copy for everybody. Each thing in it was opened by the family, one by one.' : F.host ? 'Private, for the family. This copy was made on ' + say(F.host) + '.' : 'Private. These pages are only on this computer.'),
-  h('p', { class: 'made' }, h('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, h('path', { 'fill-rule': 'evenodd', d: 'M16 1a15 15 0 1 0 0 30a15 15 0 1 0 0-30zM12 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM12 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 9.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6zM20 17.7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 1 0 0-4.6z' })), 'Made with Mementa'));
+  h('p', { class: 'made' }, h('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, h('path', { 'fill-rule': 'evenodd', d: 'M0 30V9.83A9.05 9.05 0 0 1 9.05 0.78A9.05 9.05 0 0 1 18.08 9.41A9.05 9.05 0 0 1 32 17.03V30H27.14V24.67A4.19 4.19 0 0 0 18.76 24.67V30H13.24V17.47A4.19 4.19 0 0 0 4.86 17.47V30zM5.63 9.06a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0zM19.54 16.26a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0z' })), 'Made with Mementa'));
 addEventListener('hashchange', () => { if (!link()) go(); });
 /** a visitor's own link: index.html#/i/<key>. The key goes out of the address, so that nobody reads it off a screen */
 function link() { const m = /^#\/i\/([\w-]+)$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + '#/'); start(m[1]); } return !!m; }

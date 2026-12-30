@@ -297,6 +297,15 @@ class Buttons(unittest.TestCase):
                 r = subprocess.run([node, str(ROOT / 'tests/press.js'), str(ROOT / 'mementa/live-pages/pets.js'), way], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60)
                 self.assertEqual((r.returncode, r.stdout.strip()), (0, 'pressed: ' + way), r.stderr)
 
+    def test_the_arrow_keys(self):
+        """keys.js runs the real site.js the same way: the keys go on after a click, a drag and "Details and sources", on a pet's page and on its photos and film"""
+        node = shutil.which('node')
+        if not node: self.skipTest('NOT TESTED: the arrow keys. That needs node, and it is not on this computer.')
+        for way in ('pet', 'pictures'):
+            with self.subTest(way):
+                r = subprocess.run([node, str(ROOT / 'tests/keys.js'), str(ROOT / 'mementa/web/site.js'), way], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60)
+                self.assertEqual((r.returncode, r.stdout.strip()), (0, 'pressed: ' + way), r.stderr)
+
 
 class Finding(Drawn):
     def test_another_system_leaves_it_out(self):
