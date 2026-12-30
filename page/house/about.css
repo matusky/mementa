@@ -1,0 +1,6 @@
+/* only for the page on mementa.ai: what stands around the plan */
+header .home{display:inline-flex;align-items:center;gap:9px}.home .mark{width:26px;height:26px;fill:currentColor}
+.note{margin:0;padding:12px var(--edge);background:var(--pale);font-size:16px;line-height:1.45}.note p{max-width:75ch}
+.more{margin:0 var(--edge) 40px;border-top:1px solid var(--line);padding-top:24px}.more>*+*{margin-top:28px}.more .cols{display:grid;gap:28px 56px}.more p+p{margin-top:10px}
+.more ul{list-style:disc;padding-left:1.1em}.more li{margin:0 0 8px;max-width:38em}.more dl{margin:0;display:grid;grid-template-columns:5.5em 1fr;gap:8px 16px}.more dt{font-weight:650}.more dd{margin:0;max-width:34em}
+@media(min-width:1000px){.more .cols{grid-template-columns:1fr 1fr}.more dl{grid-template-columns:7em 1fr}}

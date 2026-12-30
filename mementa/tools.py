@@ -1,4 +1,4 @@
-"""Bigger tools that a family may add: faces, speech, reading, film, repair. None is inside. Each comes with one command, after a person's yes,
+"""Bigger tools that a family may add: faces, speech, reading, film, repair, places in a house. None is inside. Each comes with one command, after a person's yes,
 straight from its maker's own address, is checked by its checksum, and runs on this computer only.
 
 Everything lands in one folder, "tools" beside mementa.py (or MEMENTA_TOOLS). Throw that folder away and they are gone."""
@@ -11,6 +11,8 @@ SPEECH = 'https://huggingface.co/Systran/faster-whisper-small/resolve/536b066274
 # The upper ends are on purpose: a new main version of a part can break the others (PyAV 17 and later: see tests).
 CV = ['numpy', 'opencv-python-headless>=5,<6']
 TORCH = CV + ['torch>=2.4,<3', 'torchvision', 'spandrel>=0.4.1,<0.5']
+
+PLACES = ['numpy', 'pillow', 'torch>=2.4,<3', 'kornia>=0.10,<0.11', 'pycolmap==4.2.1']
 
 # (name of the file, where its maker keeps it, sha256, bytes)
 YUNET = ('yunet.onnx', ZOO + 'face_detection_yunet/face_detection_yunet_2026may.onnx', 'ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0', 229738)
@@ -45,6 +47,11 @@ CATALOG = {
     'color': dict(does='adds color to a black and white photo', packages=TORCH + ['spandrel_extra_arches>=0.2,<0.3'], needs='Python 3.11 or later; about 3 GB of free memory', mb=1050,
                   license='DDColor Apache 2.0', page='https://github.com/piddnad/DDColor', know='Every color is a guess, and the copy says so.',
                   models=[('ddcolor.pth', 'https://huggingface.co/piddnad/DDColor-models/resolve/e9e7b527709c8aeb2f5e1bf701e72fd468a13baa/ddcolor_paper_tiny.pth', '81dd643904f4664c3718513e3320ae3db0c567f0d3e18398606659adee7bfc17', 220393145)]),
+    'where': dict(does='works out where in a house each photo was taken, and draws a plan of the rooms. This extra is early', packages=PLACES, needs='Python 3.11 or later, and a Mac with an Apple chip (macOS 14 or later), or 64-bit Windows or Linux (there it takes several times the disk, for the parts of an NVIDIA card); about 4 GB of free memory', mb=900,
+                  license='ALIKED BSD 3, LightGlue and Kornia Apache 2.0, PyTorch BSD 3; COLMAP (pycolmap) BSD 3, with GPL parts', page='https://github.com/colmap/colmap',
+                  know='Early: tried only on made-up houses and on a Mac, not on a real house, Windows, or Linux. It needs many wide photos of the same rooms, best from different days. A dot can be wrong. Rooms that look alike get no dots. Read docs/WHERE.md first.',
+                  models=[('where/aliked-n16.pth', 'https://github.com/Shiaoming/ALIKED/raw/683d7c65197395c0b3f01ebe76e1084a27e73a65/models/aliked-n16.pth', '5be8704840ed662d9d8c561bf7279c222092674e7eb05fd0feab94899e9d82f2', 2738091),
+                          ('where/aliked-lightglue.pth', 'https://github.com/cvg/LightGlue/releases/download/v0.1_arxiv/aliked_lightglue.pth', 'd975e965b105311a6143194852297dff4f02aea5cc2e10cecfed966ca0e22503', 47632827)]),
 }
 
 NO_ANIMALS = 'Looking for cats and dogs works only on a Mac with Apple\'s command line tools; here a person marks the pictures on the page "Which pet is this?".'

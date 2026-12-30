@@ -230,7 +230,7 @@ class Family(unittest.TestCase):
 
     def test_the_mark_is_the_same_everywhere(self):
         d = re.search(r' d="(M[^"]+)"', (ROOT / 'mementa/web/icon.svg').read_text())[1]
-        for f in ('mementa/web/site.js', 'mementa/live-pages/live.html') + (('page/index.html', 'page/where.html') if (ROOT / 'page').exists() else ()): self.assertIn(d, (ROOT / f).read_text('utf-8'), f)
+        for f in ('mementa/web/site.js', 'mementa/live-pages/live.html', 'mementa/live-pages/house.html') + (('page/index.html', 'page/where.html', 'page/house/index.html') if (ROOT / 'page').exists() else ()): self.assertIn(d, (ROOT / f).read_text('utf-8'), f)
 
     def test_the_server(self):
         with contextlib.redirect_stdout(io.StringIO()): command.build(self.s, self.a)

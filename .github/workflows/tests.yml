@@ -14,5 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 --version
+      - run: python3 -m pip install --break-system-packages numpy      # the plan of a house is measured only where numpy is
       - run: python3 -m unittest discover -s tests
       - run: python3 mementa.py demo --only-make

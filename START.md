@@ -154,6 +154,7 @@ python3 mementa.py tools get speech --by "Rosa"
 | pets in many pictures, on a Mac | `animals` | `mementa.py pets find`; names come from people, on the page **Which pet is this?** (`docs/THINGS.md`). On another system they mark the pictures there themselves |
 | typed letters, captions | `reading` | `mementa.py read all` |
 | home videos with a date in the corner | `film`, `reading` | `mementa.py film all`, `mementa.py dates all`; the dates wait on the page **Is this right?** |
+| many photos of one house, and they wonder where in it each was taken | `where` | an early extra: say so, and what it cannot do yet, before they say yes. Read `docs/WHERE.md`; `mementa.py serve`, and there `/live/house/`. They mark two known sizes, not you |
 | a picture that they want repaired | `repair`, and only on request `scratches`, `portraits`, `color` | the button on the picture's page, or `mementa.py repair <id> --do edges,dust --by "Rosa"`; read `docs/REPAIR.md` |
 
 After an interview, and only when you may read words: look in the lines for facts that the speaker states about the family. Put each into a proposal with the exact words and their second (`mementa.py propose --help`), and give it to `mementa.py propose file.json`. It waits on the page **Is this right?** until a person says yes. Never write it down yourself.
@@ -178,5 +179,6 @@ Run `status`, then `questions`, and go to step 4. Do not run `new` again.
 - **Finding faces with a program:** `docs/FACES.md` in the folder `mementa`.
 - **Old tapes, letters by hand, dates in the corner of a film:** `docs/READING.md` there.
 - **Repairing a picture:** `docs/REPAIR.md` there.
+- **A plan of a house, with where each photo was taken (an early extra):** `docs/WHERE.md` there.
 - **Where to look for records, scan prints or copy tapes for free:** `docs/FREE.md` there.
 - **Taking a thing off the private pages too:** `hold` in `mementa.py write --help`.
