@@ -19,6 +19,7 @@ You build the site on your own computer with your own AI app. Then you can keep 
 - **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
 - **Family tree.** Bring one from another program, or build it as you talk.
 - **Your own view.** Say which one you are. Your closest people come first, by the names you use: Dad for you, Grandpa Joe for your daughter ([how](docs/LOOKING.md)).
+- **Search.** Type a name, a nickname, a place, a year, or a word. It forgives a wrong letter.
 - **Stories.** Each story opens with its people, photos, and films.
 - **Interviews.** Get one good question at a time, and record the answer.
 - **Talk about a photo.** Look at a photo and press Talk. Your voice stays with it.
@@ -90,7 +91,6 @@ The bigger tools, with size and license: `python3 mementa.py tools`. More: [Face
 - The code for a phone or tablet is untested on a real one.
 - The copy on a web host is only for looking. New photos, names, and interviews are added on your own computer, and then you upload the copy again.
 - We have not yet put a family’s site on a web host behind a lock. The steps come from the hosts’ own guides.
-- The site has no search box. Your AI can search it for you.
 
 ## Help to make it better
 

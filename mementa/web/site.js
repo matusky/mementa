@@ -104,7 +104,7 @@ function rows(l, numbers, reasons) {
   let last = null, n = 0; const out = h('div', { class: 'rows' + (reasons ? ' said' : '') });
   const more = () => {
     for (const end = Math.min(l.length, n + 120); n < end; n++) {
-      const x = l[n], y = brief(x.date), t = tile(x, reasons && why('items', x.id)); if (!numbers || y === last) { out.append(t); continue; }
+      const x = l[n], y = brief(x.date), t = tile(x, reasons && (reasons === true ? why('items', x.id) : reasons(x))); if (!numbers || y === last) { out.append(t); continue; }
       last = y; const r = y.length > 4 ? .8 : .95; out.append(h('div', { class: 'pair', style: '--r:' + (r + ratio(x)) }, h('div', { class: 'num' + (y.length > 4 ? ' long' : ''), style: '--r:' + r }, y), t));
     }
     if (n < l.length) end.observe(out.lastChild);
@@ -228,7 +228,7 @@ function bar() {
   e.hidden = page.startsWith('#/new') || guest && !S;
   e.replaceChildren(...[S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
     S && S.order.some(id => near(id) === far()) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
-  const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|thing\/|person|me|new)/.test(page);
+  const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|thing\/|person|me|new|find)/.test(page);
   if (!strip.firstChild && !strip.hidden) strip.append(...byBirth(F.ask.filter(best)).map(id => h('button', { 'data-id': id, onclick: () => S && S.me === id || turn(() => see(id)) }, round(id), h('span', {}, P[id].name.split(' ')[0]))));
   for (const b of strip.children) { const me = !!S && b.dataset.id === S.me; b.setAttribute('aria-pressed', String(me)); if (me && strip.dataset.me !== b.dataset.id) { strip.dataset.me = b.dataset.id; strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + 30, behavior: still ? 'auto' : 'smooth' }); } }
 }
@@ -294,7 +294,7 @@ const V = {
       F.stories.length > 0 && part('Stories', stories(F.stories.slice(0, 3)), F.stories.length > 3 && h('p', { style: 'margin-top:24px;font-weight:600' }, h('a', { class: 'more', href: '#/stories' }, `All ${F.stories.length} stories`))),
       films.length > 0 && part(films.length > 1 ? 'Films' : 'A film', rows(films)), pictures.length > 0 && part('Through the years', rows(pictures, true))];
   },
-  pictures: () => [h('h1', {}, 'Through the years'), rows(pictures.filter(shown), true)],
+  pictures: y => [h('h1', {}, y ? (y.endsWith('s') ? 'The ' : '') + y : 'Through the years'), rows(pictures.filter(x => shown(x) && year(x.date).startsWith(y.replace(/0s$/, ''))), !/^\d{4}$/.test(y)), y && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/pictures' }, 'All the years'))],
   stories: () => [h('h1', {}, 'Stories'), stories(tales())],
   letters: () => [h('h1', {}, 'Documents and sound'), papersList(papers.filter(shown))],
   me: () => which(false),
@@ -394,7 +394,8 @@ const V = {
     if (!has(P, id)) id = Object.keys(P).sort((a, b) => n(b) - n(a))[0];
     return id ? [h('h1', {}, S ? (id === S.me ? 'The tree round you' : 'The tree round ' + nm(id)) : 'The tree'), tree(id), links(id, ...kin(id, 'parent'), ...kin(id, 'child'))] : [h('h1', {}, 'The tree'), h('p', { class: 'soft' }, 'Nobody is in it yet.')];
   },
-  places() {
+  places(one) {
+    if (one) return place(one);
     const my = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, open = much('places', Object.keys(F.places), n => n).filter(n => !S || all || S.places[n][1] < far());
     const pts = [...open.map(n => ({ n, at: F.places[n], l: list.filter(x => x.place === n && shown(x)) })), ...unnamed()].map((p, k) => ({ ...p, id: 'p-' + k, x: p.at[1], y: my(p.at[0]) })); if (!S) pts.sort((a, b) => b.l.length - a.l.length);
     if (!pts.length) return [h('h1', {}, 'Places'), h('p', { class: 'soft' }, 'No place is on the map yet.')];
@@ -411,12 +412,98 @@ const V = {
     return [h('h1', { class: 'gone' }, 'Places'), box, pts.map(p => h('section', { id: p.id }, h('h2', {}, p.n), why('places', p.n) && h('p', { class: 'because', style: 'margin:-8px 0 14px' }, why('places', p.n)), p.camera && h('p', { class: 'soft', style: 'margin-bottom:14px' }, 'The camera kept this spot. Nobody has given it a name yet.'), p.l.length ? rows(p.l) : h('p', { class: 'soft' }, 'Known from the tree; no picture yet.')))];
   },
 };
+/** one place, also one that is not on the map: its pictures, and who was there */
+function place(n) {
+  const l = list.filter(x => x.place === n && shown(x)), who = byBirth(Object.keys(P).filter(id => on(id) && P[id].facts.some(f => f.place === n)));
+  return (l.length > 0 || who.length > 0 || has(F.places, n)) && [h('h1', {}, n), why('places', n) && h('p', { class: 'because', style: 'margin:-8px 0 14px' }, why('places', n)), who.length > 0 && h('div', { style: 'margin-bottom:28px' }, people(who)), l.length > 0 && rows(l), h('p', { class: 'on' }, h('a', { class: 'more', href: '#/places' }, 'All places'))];
+}
 /** pictures whose camera kept the spot, while nobody has named the place: those close together are one point on the map */
 function unnamed() {
   const g = {}, km = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111;
   for (const x of list) if (x.at && !x.place && !copyOf(x) && shown(x)) (g[x.at.map(v => Math.round(v * 5)).join()] ||= []).push(x);
   return Object.values(g).map(l => { const n = Object.keys(F.places).map(n => [km(l[0].at, F.places[n]), n]).sort((a, b) => a[0] - b[0])[0]; return { n: n && n[0] < 30 ? 'Near ' + n[1] : 'No name yet', at: l[0].at, l, camera: true }; });
 }
+
+// ---- search ----
+/** small letters without accents and signs, a space round each word: ' max ' is a whole word, ' max' the start of one */
+const ODD = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd' };
+const plain = t => ' ' + (t || '').toLowerCase().normalize('NFD').replace(/[\p{M}'’]/gu, '').replace(/[ßæœøłđ]/g, c => ODD[c]).replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+const GROUPS = ['People', 'Places', 'Years', 'Things and pets', 'Stories', 'Pictures', 'Films', 'Documents and sound'], SMALL = new Set('a an and at by for from in of on or the to with'.split(' '));
+/** "your mother's mother" is a grandmother, and people say grandma */
+function role(id) {
+  const t = line(id).split(',')[0].replace(/^your (?:mother|father)'s ((?:great-)*)(grand)?(?=(?:mother|father)$)/, (_, great, grand) => 'your ' + great + (grand ? 'great-' : '') + 'grand');
+  return /^your (?!.*'s )/.test(t) ? t.slice(5) + ' ' + ({ mother: 'mom mum mama', father: 'dad papa', grandmother: 'grandma granny nana', grandfather: 'grandpa granddad' }[/[a-z]*$/.exec(t)[0]] || '') : '';
+}
+/** everything that this reader may see now, the nearest first, and nothing else: what is not in this list cannot be found or counted. It is made again each time the page opens */
+function finder() {
+  const l = [], add = (g, href, name, tags, text, show) => l.push({ g, href, name: plain(name), tags: plain(tags), text: plain(text), show });
+  const hit = (pic, title, sub) => a => h('a', { class: 'hit', ...a }, h('span', { class: 'pic', 'aria-hidden': 'true' }, pic() || h('span', { class: 'no' }, title.replace(/^the /i, '')[0].toUpperCase())), h('span', {}, h('b', {}, title), h('small', {}, sub)));
+  const small = x => x && x.s && h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' }), count = n => n + (n > 1 ? ' pictures' : ' picture'), when = x => [say(x.date), x.place].filter(Boolean).join(', ');
+  const ids = S ? S.order.filter(on) : byBirth(Object.keys(P)), N = Object.fromEntries(ids.map(id => [id, [nm(id), P[id].name, ...P[id].also || [], role(id)].join(' ')])), names = l => (l || []).map(w => N[w.id || w] || '').join(' ');
+  const pets = much('things', Object.keys(T).filter(onThing), id => id), TN = Object.fromEntries(pets.map(id => [id, [T[id].name, ...T[id].also || []].join(' ')])), tags = l => (l || []).map(w => w.sure !== 'maybe' && TN[w.id || w] || '').join(' ');
+  const see = much('items', list.filter(x => !copyOf(x) && shown(x)), x => x.id), at = {}, years_ = {};
+  for (const x of see) { if (x.place) (at[x.place] ||= []).push(x); const y = isPicture(x) && year(x.date); if (y) for (const k of [y.slice(0, 3) + '0s', y]) (years_[k] ||= []).push(x); }
+  for (const id of ids) add(0, '#/person/' + id, N[id], years(id), '', hit(() => best(id) ? img(best(id), true, true) : null, nm(id), [nm(id) !== P[id].name && P[id].name, line(id) === 'you' ? 'this is you' : line(id), (P[id].also || []).length > 0 && 'also ' + P[id].also.join(', '), years(id)].filter(Boolean).join(', ')));
+  const spots = new Set([...Object.keys(F.places), ...Object.keys(at), ...ids.flatMap(id => P[id].facts.map(f => f.place).filter(Boolean))]);
+  for (const n of much('places', [...spots].filter(n => !S || all || S.places[n]?.[1] < far()), n => n)) { const p = at[n] || []; add(1, '#/places/' + encodeURIComponent(n), n, '', '', hit(() => small(p.find(x => x.s)), n, why('places', n) || p.length > 0 && count(p.length))); }
+  for (const y of Object.keys(years_).sort((a, b) => a.slice(0, 3) - b.slice(0, 3) || b.length - a.length || a - b)) add(2, '#/pictures/' + y, y, '', '', hit(() => small(years_[y].find(x => x.s)), (y.length > 4 ? 'The ' : '') + y, count(years_[y].length)));
+  for (const id of pets) add(3, '#/thing/' + id, TN[id], T[id].kind + ' ' + (T[id].what || ''), '', hit(() => thingPic(id) && thingImg(id, thingPic(id)), T[id].name, why('things', id) || T[id].what));
+  for (const s of tales()) add(4, '#/story/' + s.id, s.title, [names(s.people), tags(s.things), say(s.date)].join(' '), s.text, (a, w) => hit(() => small(s.items.map(i => items[i]).find(x => x.s && shown(x))), s.title, w ? quote(s.text.split(/(?<=[.?!])\s+/), w) : say(s.date) || 'Told by ' + s.by)(a));
+  for (const x of see) add(!isPicture(x) ? 7 : x.kind === 'film' ? 6 : 5, '#/item/' + x.id, name(x), [names(x.who), tags(x.things), when(x), x.kind].join(' '), [x.note, ...(x.words || []).map(w => w[1])].join(' '), x.kind === 'photo' && isPicture(x) ? x : (a, w) => hit(() => small(x), name(x), w ? quote([x.note || '', ...(x.words || []).map(w => w[1])], w) : when(x))(a));
+  return l;
+}
+/** the words round the first place where one of w stands */
+function quote(l, w) {
+  const t = l.find(t => w.some(v => plain(t).includes(v))) || '', at = Math.max(0, Math.min(...w.map(v => plain(t).indexOf(v)).filter(n => n >= 0)) - 40), from = at && t.indexOf(' ', at) + 1;
+  return '“' + (from ? '…' : '') + t.slice(from, from + 140).trim() + (t.length > from + 140 ? '…' : '') + '”';
+}
+/** how well one word fits: a whole word, the start of one, a part of one; in a name best, then in who, where and when, then in the text */
+const fits = (t, w, whole, start, inside) => t.includes(w) ? t.includes(' ' + w) ? t.includes(' ' + w + ' ') ? whole : start : w.length > 2 || w > '~' ? inside : 0 : 0;
+const points = (e, w) => { const n = fits(e.name, w, 6, 5, 3); return n > 3 ? n : Math.max(n, fits(e.tags, w, 4, 3, 2)) || fits(e.text, w, 2, 1.5, w.length > 3 ? 1 : 0); };
+/** the start of v that is w but for one letter: another one, one too many, one missing, or two that changed places. '' when there is none */
+const almost = (w, v) => { let i = 0; while (i < w.length && w[i] === v[i]) i++; const n = w.length, same = (a, b) => v.startsWith(w.slice(i + a), i + b); return v.slice(0, same(1, 1) || w[i] === v[i + 1] && w[i + 1] === v[i] && same(2, 2) ? n : same(1, 0) ? n - 1 : same(0, 1) ? n + 1 : 0); };
+const vocabulary = all => all.words ||= [...new Set(all.map(e => e.name + e.tags + e.text).join('').split(/ +/))];
+/** -> { l: what has every word, in any order, the best first; close: true when it is only written almost like that } */
+function search(all, q) {
+  const whole = plain(q).trimEnd(), said = whole.trim().split(' '), big = said.filter(w => !SMALL.has(w)), words = (big.length ? big : said).map(w => /^\d{3}0s$/.test(w) ? ' ' + w.slice(0, 3) : w);      // 1940s: every year that starts with 194
+  const run = ways => { const l = []; for (const e of all) { let n = e.name.startsWith(whole) ? .5 : 0; const w = []; for (const way of ways) { let p = 0, by; for (const v of way) { const k = points(e, v); if (k > p) { p = k; by = v; } } if (!p) { n = 0; break; } n += p / ways.length; w.push(by); } if (n && w.length === ways.length) l.push({ e, n, text: w.filter(v => !e.name.includes(v) && !e.tags.includes(v)) }); } return l.sort((a, b) => b.n - a.n); };
+  const l = whole.trim() ? run(words.map(w => [w])) : []; if (l.length || !words.some(w => w.length > 4)) return { l };
+  return { l: run(words.map(w => w.length > 4 && !/\d/.test(w) ? [...new Set([w, ...vocabulary(all).map(v => almost(w, v)).filter(Boolean)])] : [w])), close: true };
+}
+let asked = '', wide = null, went = null, came = false, next = null;      // what was typed; the group that is open in full; the result somebody went to; whether there is a page to go back to; where the focus goes on the next page
+const field = () => $('main').querySelector('.ask-for input'), finding = () => location.hash === '#/find';
+function openSearch() {      // at once, not after a hashchange: a phone shows its keyboard only for the touch itself
+  if (finding()) return field().focus();
+  asked = ''; wide = went = null; came = true; next = field; history.pushState(null, '', '#/find'); delete where.find; go();
+}
+function closeSearch() { next = () => document.querySelector('.find'); if (came) history.back(); else location.hash = '#/'; }
+V.find = () => {
+  const all_ = finder(), told = h('p', { class: 'soft', role: 'status' }), out = h('div', { onclick: e => { const a = e.target.closest('a'); if (a) went = a.getAttribute('href'); } });
+  const show = () => {
+    const { l, close } = search(all_, asked), q = asked.trim(), groups = GROUPS.map((t, g) => [t, l.filter(r => r.e.g === g), g]).filter(g => g[1].length).sort((a, b) => b[1][0].n - a[1][0].n || a[2] - b[2]);
+    told.textContent = !q ? 'People, places, years, things and pets, stories, pictures, films, and documents.' : !l.length ? `Nothing found for “${q}”${S && !all ? ' in your family' : ''}.` : close ? `Nothing found for “${q}”. Written almost like that: ${l.length.toLocaleString('en')}` : l.length.toLocaleString('en') + ' found';
+    out.replaceChildren(...groups.map(([t, l, g]) => {
+      const some = wide === g ? l : l.slice(0, g === 5 ? 8 : 6);
+      return part(t, g === 5 ? rows(some.map(r => r.e.show), false, x => x.title || say(x.date)) : h('div', { class: 'hits' }, some.map(r => r.e.show({ href: r.e.href }, r.text.length && r.text))),
+        some.length < l.length && h('p', { class: 'on' }, h('button', { class: 'more', onclick: () => { const n = some.length; wide = g; show(); [...out.querySelectorAll('section')][groups.findIndex(q => q[2] === g)].querySelectorAll('a')[n].focus(); } }, `All ${l.length.toLocaleString('en')}`)));
+    }));
+  };
+  show(); timers.push(setTimeout(vocabulary, 200, all_)); if (went && !next) next = () => [...out.querySelectorAll('a')].find(a => a.getAttribute('href') === went);
+  const input = h('input', { type: 'search', 'aria-label': 'Search', placeholder: 'A name, a place, a year', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: e => { asked = e.target.value; wide = went = null; show(); } }); input.value = asked;
+  return [h('h1', { class: 'gone' }, 'Search'), h('div', { class: 'ask-for', role: 'search' }, input, h('button', { 'aria-label': 'Close the search', onclick: closeSearch }, '×')), told, out];
+};
+/** "/" opens the search, the arrows go through what it found, Enter opens one, Escape closes it */
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  const typing = e.target.closest && e.target.closest('input,select,textarea');
+  if (e.key === '/' && !typing) { e.preventDefault(); openSearch(); return; }
+  if (!finding()) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeSearch(); return; }
+  const l = [...$('main').querySelectorAll('.hit,.tile,.more')], n = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1, ...n >= 0 && { ArrowRight: 1, ArrowLeft: -1 } }[e.key];
+  if (d) { e.preventDefault(); (n + d < 0 ? field() : l[Math.min(n + d, l.length - 1)] || field()).focus(); }
+  if (e.key === 'Enter' && typing === field()) matchMedia('(pointer: coarse)').matches ? typing.blur() : l[0] && l[0].click();      // on a phone this key only puts the keyboard away
+});
+
 function stepTo(d) { const m = /^#\/item\/(.+)/.exec(location.hash), n = m ? trail.indexOf(m[1]) : -1; if (n >= 0) location.replace('#/item/' + trail[(n + d + trail.length) % trail.length]); }
 /** the arrow keys: the next picture on the page of a picture, the years on the page of a thing. Whatever was pressed last may keep the focus; only a slider or a player uses these keys itself (see keydown below) */
 function arrow(d) { if (location.hash.startsWith('#/thing/')) $('main').querySelector('.album')?.step(d); else stepTo(d); }
@@ -446,7 +533,8 @@ function go(stay) {
   $('main').replaceChildren(...[page || [h('h1', {}, 'This page is not here'), h('p', { class: 'soft' }, 'It may have been taken out, or it never was.')]].flat(9).filter(Boolean));
   $('top').replaceChildren(h('a', { class: 'home', href: '#/' }, F.title), h('nav', { 'aria-label': 'Pages' }, NAV.map(([k, t]) => h('a', { href: '#/' + k, class: k === tab ? 'on' : null, 'aria-current': k === v ? 'page' : null }, t))));
   const t = $('main').querySelector('h1'); document.title = v && t ? t.textContent + ' · ' + F.title : F.title;
-  bar(); document.querySelectorAll('.map,.tree').forEach(e => e.put()); if (stay !== true) scrollTo(0, where[key] || 0); if (now !== null) $('main').focus({ preventScroll: true }); now = key;
+  bar(); $(innerWidth < 700 && !$('bar').hidden ? 'bar' : 'top').append(h('button', { class: 'find', 'aria-label': 'Search', 'aria-keyshortcuts': '/', title: 'Search (press /)', onclick: openSearch }, h('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13zM15.3 15.3L21 21' })), h('span', {}, 'Search')));      // on a phone the first row is full
+  document.querySelectorAll('.map,.tree').forEach(e => e.put()); if (stay !== true) scrollTo(0, where[key] || 0); if (now !== null) (next && next() || $('main')).focus({ preventScroll: true }); next = null; now = key;
 }
 $('foot').append(...MORE.map(([k, t]) => h('a', { href: '#/' + k }, t)), h('p', {}, F.sample === 'two-sides' ? 'A sample. The family is made up. The photographs show other people, who have nothing to do with these names and stories; each picture says who made it.' : F.sample ? 'A sample, made from public photographs of the Wright family of Dayton. Mementa has nothing to do with the family, the Library of Congress or the National Archives.' : F.public ? 'A copy for everybody. Each thing in it was opened by the family, one by one.' : F.host ? 'Private, for the family. This copy was made on ' + say(F.host) + '.' : 'Private. These pages are only on this computer.'),
   h('p', { class: 'made' }, h('svg', { viewBox: '0 0 32 32', 'aria-hidden': 'true' }, h('path', { 'fill-rule': 'evenodd', d: 'M0 30V9.83A9.05 9.05 0 0 1 9.05 0.78A9.05 9.05 0 0 1 18.08 9.41A9.05 9.05 0 0 1 32 17.03V30H27.14V24.67A4.19 4.19 0 0 0 18.76 24.67V30H13.24V17.47A4.19 4.19 0 0 0 4.86 17.47V30zM5.63 9.06a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0zM19.54 16.26a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0z' })), 'Made with Mementa'));
