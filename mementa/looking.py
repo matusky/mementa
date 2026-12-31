@@ -8,11 +8,13 @@ How two people are related, and what one calls the other, comes from relations.p
 import re
 from .relations import Kin
 
-# how near: 0 you, 1 parents, 2 sisters and brothers, 3 partner and children, 4 grandparents and grandchildren, 5 aunts and uncles, nieces and nephews, 6 cousins, 7 the rest of your side, 8 not on your side
-OTHER = 8
-BLOOD = {(0, 0): 0, (1, 0): 1, (1, 1): 2, (0, 1): 3, (2, 0): 4, (0, 2): 4, (2, 1): 5, (1, 2): 5, (2, 2): 6}
-MARRIED = {(0, 1): 4, (1, 1): 5}      # the wife of a son, the husband of a sister; everybody else stands where their partner stands
-BY_PARTNER = {(1, 0): 4, (1, 1): 5}      # the parents of your partner, the sisters and brothers of your partner
+# THE ONE LIST, the nearest first. How near somebody is = their place in it. It decides two things, and nothing else decides them: who comes first, and who is on your side (all but the last line: only() hands out nobody of that one).
+# Each line: the steps up to the common forebear and down from there, and the words for a heading. To change the order, move a line
+NEAREST = [((0, 0), 'you'), (None, 'your partner'), ((0, 1), 'children'), ((0, 2), 'grandchildren'), ((1, 0), 'parents'), ((1, 1), 'sisters and brothers'), ((2, 0), 'grandparents'),
+           ((1, 2), 'nieces, nephews'), ((2, 1), 'aunts, uncles'), ((2, 2), 'cousins'), (None, 'the rest of your side'), (None, 'not on your side')]
+AT = {steps: n for n, (steps, _) in enumerate(NEAREST) if steps}
+PARTNER, REST, OTHER = 1, len(NEAREST) - 2, len(NEAREST) - 1
+CLOSE = AT[1, 1]      # you and everybody up to your sisters and brothers
 year = lambda s: int(m[0]) if (m := re.search(r'\d{4}', s or '')) else 9999
 
 
@@ -57,30 +59,53 @@ def born(p):
 
 
 def near(k, me, x):
-    """-> (how near, side). side: 'own', the id of the parent on whose side x is, 'partner', or None: not on your side"""
+    """-> (how near: the place in NEAREST, side). side: 'own', the id of the parent on whose side x is, 'partner', or None: not on your side.
+    Who married in stands at the place of the one they married; the relatives of your partner, step and half relatives stand at the place that the same relative of your own has."""
     kind, w = k.kind(me, x)
     if kind == 'self':
         return 0, 'own'
+    if kind == 'partner':
+        return PARTNER, 'own'
+    n = AT.get((w.up, w.down if w.up else min(w.down, 2)), REST) if hasattr(w, 'up') else None      # a great-grandchild is as near as a grandchild
     if kind in ('blood', 'married'):
-        n = MARRIED.get((w.up, w.down)) if kind == 'married' else None
-        n = n or BLOOD.get((w.up, min(w.down, 2) if not w.up else w.down), 7)      # a great-grandchild is as near as a grandchild
         over = 'own'
         if w.up and not (w.up, w.down) == (1, 1) or w.up == 1 and k.half(me, w.last[-1]):
             over = w.first[1] if len(w.first) > 1 else 'own'
         return n, over
-    if kind == 'partner':
-        return 3, 'own'
     if kind in ('step-parent', 'step-sibling'):
-        return (1 if kind == 'step-parent' else 2), w.first[1]
-    if kind == 'step-child':
-        return 3, 'partner'
-    if kind == 'by partner':
-        return BY_PARTNER.get((w.up, w.down), 7), 'partner'
+        return n, w.first[1]
+    if kind in ('step-child', 'by partner'):
+        return n, 'partner'
     if shared(k, me, x):
-        return 7, 'own'
+        return REST, 'own'
     if k.word(me, x):      # told by somebody, without the people in between; or the family of somebody who married in
-        return (OTHER, None) if kind == 'far' else (7, 'own')
+        return (OTHER, None) if kind == 'far' else (REST, 'own')
     return OTHER, None
+
+
+def line_up(P, k, me, n):
+    """everybody, the nearest first. n: {id: how near}. At one place: your own, then step-parents, then the relatives of your partner; then by the year of birth, then as the record lists the children of each family. Who married in comes right after the one they married.
+    In the rest of your side fewer steps come first, so that nobody of 1700 stands before a great-grandmother."""
+    kids = {p: {f['other']: i for i, f in reversed(list(enumerate(q['facts']))) if f['kind'] == 'child'} for p, q in P.items()}
+    seat = lambda l, x: l.index(x) if x in l else 99
+
+    def key(x):
+        kind, w = k.kind(me, x)
+        way = hasattr(w, 'up')
+        steps = 0 if n[x] != REST else w.up + w.down if way else 2 if shared(k, me, x) else 99
+        by = w.last[-1] if kind == 'married' else x
+        path = [seat(k.parents(a), b) for a, b in zip(w.first, w.first[1:])] + [kids.get(a, {}).get(b, 99) for a, b in zip(w.last, w.last[1:])] if way else []
+        return n[x], steps, 1 if kind == 'step-parent' else 2 if kind == 'by partner' and w.up else 0, born(P[by]), path, by != x, born(P[x])
+    return sorted(P, key=key)
+
+
+def rings(n):
+    """the groups with their headings: [[first place, last place, heading]]. It names only who is there. n: {id: how near}"""
+    out = [[0, CLOSE, 'Closest to you'], [AT[2, 0], AT[2, 0], 'Grandparents']]
+    some = [NEAREST[i][1] for i in range(AT[2, 0] + 1, REST) if i in n.values()]
+    l = ', '.join(some).split(', ')
+    out.append([AT[2, 0] + 1, REST - 1, cap(', '.join(l[:-1]) + (',' if len(l) > 2 else '') + ' and ' + l[-1] if len(l) > 1 else l[0]) or ''])
+    return out + [[i, i, cap(NEAREST[i][1])] for i in (REST, OTHER)]
 
 
 def shared(k, me, x):
@@ -90,13 +115,13 @@ def shared(k, me, x):
 
 def phrase(k, me, x):
     """how you would say it: your mother, your brother Sam, your cousin Dee, Uncle Max"""
-    word, n = k.word(me, x), near(k, me, x)[0]
+    word, n, (kind, w) = k.word(me, x), near(k, me, x)[0], k.kind(me, x)
     if word == 'self':
         return 'you'
     if not word or "'s " in word or n == OTHER:
         return k.call(me, x)
     word = word.replace('first cousin', 'cousin').replace(' by marriage', '')
-    alone = n == 1 or word in ('wife', 'husband', 'partner')
+    alone = kind in ('blood', 'step-parent') and (w.up, w.down) == (1, 0) or word in ('wife', 'husband', 'partner')
     return f"your {word}{'' if alone else ' ' + (k.first.get(x) or k.full[x])}"
 
 
@@ -110,9 +135,9 @@ def view(data, me, k):
     people = {}
     for x in P:
         n, side = near(k, me, x)
-        kind = k.kind(me, x)[0]
-        people[x] = dict(near=n, side=side, call=k.call(me, x), line=k.line(me, x) or (c := shared(k, me, x)) and f"{k.call(me, c)}'s {k.word(c, x)}", late=kind not in ('self', 'blood', 'partner'))
-    order = sorted(P, key=lambda x: (people[x]['near'], people[x]['late'], born(P[x])))
+        people[x] = dict(near=n, side=side, call=k.call(me, x), line=k.line(me, x) or (c := shared(k, me, x)) and f"{k.call(me, c)}'s {k.word(c, x)}")
+    how = {x: p['near'] for x, p in people.items()}
+    order = line_up(P, k, me, how)
     rank = {x: n for n, x in enumerate(order)}
     say = {x: phrase(k, me, x) for x in P}
 
@@ -173,7 +198,7 @@ def view(data, me, k):
         elif mine:
             why = f'in a picture with {say[mine[0]]}'
         things[i] = [much, OTHER if n is None else n, cap(why)]
-    return dict(me=me, order=order, things=things, people={x: [p['near'], p['side'], p['call'], p['line']] for x, p in people.items()}, items=items, stories=stories, places=places,
+    return dict(me=me, order=order, far=OTHER, rings=rings(how), things=things, people={x: [p['near'], p['side'], p['call'], p['line']] for x, p in people.items()}, items=items, stories=stories, places=places,
                 asks=[x for x in order if k.asks(me, x)])
 
 
