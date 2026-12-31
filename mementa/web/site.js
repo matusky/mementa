@@ -32,10 +32,10 @@ let timers = [];
 /** S: the family through the eyes of one person, from see/<person>.js. people: [how near, side, what they call them, how they are related]; items, stories, places: [how much, how near, why]. null: the family as it is */
 let S = null, all = false;      // all: also those who are not on your side
 let guest = false;
-const OTHER = 8, keep = { get: k => { try { return localStorage.getItem('mementa ' + F.title + ' ' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('mementa ' + F.title + ' ' + k) : localStorage.setItem('mementa ' + F.title + ' ' + k, v); } catch { } } };
+const far = () => S ? S.far : 1, keep = { get: k => { try { return localStorage.getItem('mementa ' + F.title + ' ' + k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('mementa ' + F.title + ' ' + k) : localStorage.setItem('mementa ' + F.title + ' ' + k, v); } catch { } } };
 const nm = id => S && S.people[id] ? S.people[id][2] : P[id].name, line = id => S && S.people[id] && S.people[id][3] || '';
-const near = id => S ? S.people[id][0] : 0, on = id => !S || all || near(id) < OTHER;
-const nobody = x => !(x.who || []).length, shown = x => !S || all || !S.items[x.id] || S.items[x.id][1] < OTHER || nobody(x), why = (t, id) => S && S[t][id] && S[t][id][2];
+const near = id => S ? S.people[id][0] : 0, on = id => !S || all || near(id) < far();
+const nobody = x => !(x.who || []).length, shown = x => !S || all || !S.items[x.id] || S.items[x.id][1] < far() || nobody(x), why = (t, id) => S && S[t][id] && S[t][id][2];
 const much = (t, l, key) => S ? [...l].sort((a, b) => S[t][key(b)][0] - S[t][key(a)][0]) : l;
 const FREE = !F.public && !F.host;      // at home the keeper may look through every pair of eyes; a visitor of a web host comes with their own link
 const script = src => new Promise((yes, no) => { const e = h('script', { src }); e.onload = () => { e.remove(); yes(); }; e.onerror = () => { e.remove(); no(); }; document.head.append(e); });
@@ -118,7 +118,7 @@ const stories = l => h('div', { class: 'cards' }, l.map(s => { const x = s.items
 const web = (u, t) => /^https?:/.test(u || '') ? h('a', { class: 'link', href: u, rel: 'noreferrer' }, t) : t;
 const by = f => ['Source: ', f.item ? h('a', { class: 'link', href: '#/item/' + f.item }, f.source) : web(f.link, f.source), f.source === f.by ? '.' : '. Said by ' + f.by + '.'];
 // ---- things and pets: a page like a person's, and never in the tree ----
-const onThing = id => !S || all || !S.things || !S.things[id] || S.things[id][1] < OTHER;
+const onThing = id => !S || all || !S.things || !S.things[id] || S.things[id][1] < far();
 const tagOf = (id, x) => (x.things || []).find(w => w.id === id);
 const inIt = id => list.filter(x => (x.things || []).some(w => w.id === id && w.sure !== 'maybe'));
 function thingPic(id) {
@@ -203,21 +203,21 @@ addEventListener('click', e => { const a = e.target.closest && e.target.closest(
 
 // ---- the family through one person's eyes ----
 const cap = t => t[0].toUpperCase() + t.slice(1), DOUBT = ['birth', 'death'];
-const tales = () => much('stories', F.stories, s => s.id).filter(s => !S || all || S.stories[s.id][1] < OTHER);
+const tales = () => much('stories', F.stories, s => s.id).filter(s => !S || all || S.stories[s.id][1] < far());
 const versions = (id, kind) => { const l = P[id].facts.filter(f => f.kind === kind && f.date); return new Set(l.map(f => f.date)).size > 1 ? l.sort((a, b) => (b.picked || 0) - (a.picked || 0)) : []; };
 /** a fact that is known in two ways: the picked one, and with one touch the other */
 function disputed(l, row) {
   const all = l.map(row), e = h('div', { class: 'disputed' }), show = n => { e.replaceChildren(all[n], h('p', { class: 'soft' }, l[n].picked ? 'The family shows this one.' : l.some(f => f.picked) ? 'This is the other version. It stays, with the person who said it.' : 'Nobody has picked one yet.'), h('button', { class: 'two', onclick: () => { show((n + 1) % all.length); e.querySelector('button').focus(); if (!still) e.firstChild.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 350); } }, n + 1 < all.length ? 'Show the other version' : 'Back to the first one')); };
   show(0); return e;
 }
-const RINGS = [[0, 3, () => 'Closest to you'], [4, 4, l => kin(S.me, 'child').some(c => kin(c, 'child').some(q => l.includes(q))) ? 'Next to them' : 'Grandparents'], [5, 6, () => 'Aunts, uncles, and cousins'], [7, 7, () => 'The rest of your side'], [8, 8, () => 'Not on your side']];
 const person = (id, big) => { const l = best(id); return h('a', { class: 'who' + (big ? ' big' : ''), href: '#/person/' + id, 'data-fly': 'p:' + id, 'aria-label': nm(id) + (line(id) ? ', ' + line(id) : '') }, h('span', { class: 'in' }, l ? img(l, false, !big) : letter(id)), h('b', {}, nm(id)), h('small', {}, line(id) || years(id))); };
-const wall = () => RINGS.map(([a, b, t]) => { const l = S.order.filter(id => near(id) >= a && near(id) <= b && on(id)); return l.length > 0 && h('section', { class: 'ring r' + a }, h('h2', {}, t(l)), h('div', { class: 'wall' }, l.map(id => person(id, id === S.me)))); });
+/** the groups come from see/<person>.js, so the one list in looking.py decides them */
+const wall = () => S.rings.map(([a, b, t]) => { const l = S.order.filter(id => near(id) >= a && near(id) <= b && on(id)); return l.length > 0 && h('section', { class: 'ring r' + a }, h('h2', {}, t), h('div', { class: 'wall' }, l.map(id => person(id, id === S.me)))); });
 function mine() {
-  const l = much('items', pictures.filter(x => x.s && shown(x)), x => x.id), near8 = S.order.filter(id => near(id) === OTHER).length, spots = much('places', Object.keys(F.places), n => n).filter(on2), s = tales();
-  function on2(n) { return all || S.places[n][1] < OTHER; }
+  const l = much('items', pictures.filter(x => x.s && shown(x)), x => x.id), away = S.order.filter(id => near(id) === far()).length, spots = much('places', Object.keys(F.places), n => n).filter(on2), s = tales();
+  function on2(n) { return all || S.places[n][1] < far(); }
   return [h('h1', { class: 'gone' }, F.title), wall(),
-    !all && near8 > 0 && h('p', { class: 'rest' }, `${near8} more ${near8 > 1 ? 'people are' : 'person is'} in this archive, not on your side. `, h('button', { class: 'link', onclick: () => turn(() => { all = true; }) }, 'Show everyone')),
+    !all && away > 0 && h('p', { class: 'rest' }, `${away} more ${away > 1 ? 'people are' : 'person is'} in this archive, not on your side. `, h('button', { class: 'link', onclick: () => turn(() => { all = true; }) }, 'Show everyone')),
     l.length > 0 && part('Pictures', rows(l.slice(0, 14), false, true), h('p', { class: 'on' }, h('a', { class: 'more', href: '#/pictures' }, `All ${l.length} through the years`))),
     spots.length > 0 && part('Places', h('div', { class: 'kids spots' }, spots.slice(0, 6).map(n => { const x = much('items', list.filter(x => x.place === n && x.s && shown(x)), x => x.id)[0]; return h('a', { href: '#/places', 'data-fly': 's:' + n }, x ? h('span', { class: 'pic' }, h('img', { src: 'm/' + x.s, alt: '' })) : h('span', { class: 'pic' }), h('b', {}, n), h('small', {}, why('places', n))); }))),
     s.length > 0 && part('Stories', stories(s.slice(0, 3)))];
@@ -227,7 +227,7 @@ function bar() {
   const e = $('bar'), page = location.hash; if (F.public) return;
   e.hidden = page.startsWith('#/new') || guest && !S;
   e.replaceChildren(...[S ? h('a', { class: 'iam', href: '#/me', 'aria-label': 'You are: ' + P[S.me].name + '. Change' }, round(S.me) || h('span', { class: 'round' }), h('span', {}, h('small', {}, 'You are: '), h('b', {}, P[S.me].name.split(' ')[0]))) : h('a', { class: 'iam', href: FREE ? '#/me' : '#/new' }, h('b', {}, 'Which one are you?')),
-    S && S.order.some(id => near(id) === OTHER) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
+    S && S.order.some(id => near(id) === far()) && h('div', { class: 'switch', role: 'group', 'aria-label': 'Whom to show' }, [['My family', false], ['Everyone', true]].map(([t, v]) => h('button', { 'aria-pressed': String(all === v), onclick: () => all !== v && turn(() => { all = v; }) }, t)))].filter(Boolean));
   const strip = $('strip'); strip.hidden = !(F.sample === 'two-sides') || /^#\/(item|story|thing\/|person|me|new)/.test(page);
   if (!strip.firstChild && !strip.hidden) strip.append(...byBirth(F.ask.filter(best)).map(id => h('button', { 'data-id': id, onclick: () => S && S.me === id || turn(() => see(id)) }, round(id), h('span', {}, P[id].name.split(' ')[0]))));
   for (const b of strip.children) { const me = !!S && b.dataset.id === S.me; b.setAttribute('aria-pressed', String(me)); if (me && strip.dataset.me !== b.dataset.id) { strip.dataset.me = b.dataset.id; strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + 30, behavior: still ? 'auto' : 'smooth' }); } }
@@ -395,7 +395,7 @@ const V = {
     return id ? [h('h1', {}, S ? (id === S.me ? 'The tree round you' : 'The tree round ' + nm(id)) : 'The tree'), tree(id), links(id, ...kin(id, 'parent'), ...kin(id, 'child'))] : [h('h1', {}, 'The tree'), h('p', { class: 'soft' }, 'Nobody is in it yet.')];
   },
   places() {
-    const my = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, open = much('places', Object.keys(F.places), n => n).filter(n => !S || all || S.places[n][1] < OTHER);
+    const my = la => -Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, open = much('places', Object.keys(F.places), n => n).filter(n => !S || all || S.places[n][1] < far());
     const pts = [...open.map(n => ({ n, at: F.places[n], l: list.filter(x => x.place === n && shown(x)) })), ...unnamed()].map((p, k) => ({ ...p, id: 'p-' + k, x: p.at[1], y: my(p.at[0]) })); if (!S) pts.sort((a, b) => b.l.length - a.l.length);
     if (!pts.length) return [h('h1', {}, 'Places'), h('p', { class: 'soft' }, 'No place is on the map yet.')];
     const X = pts.map(p => p.x), Y = pts.map(p => p.y), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);

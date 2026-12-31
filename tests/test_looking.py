@@ -30,7 +30,24 @@ class Looking(unittest.TestCase):
 
     def test_the_order(self):
         s = self.see('Nora Bell'); n = [s['people'][i][0] for i in s['order']]; self.assertEqual(n, sorted(n)); self.assertEqual(s['order'][0], self.id['Nora Bell'])
-        for x, near in (('Anna Marsh', 1), ('Renee Bell', 1), ('Theo Bell', 2), ('Miles Bell', 2), ('Ben Adler', 3), ('Ivy Adler', 3), ('Joe Marsh', 4), ('Dan Marsh', 5), ('Kate Lowell', 6), ('Walt Marsh', 7)): self.assertEqual(s['people'][self.id[x]][0], near, x)
+        for x, near in (('Ben Adler', 1), ('Ivy Adler', 2), ('Anna Marsh', 4), ('Renee Bell', 4), ('Theo Bell', 5), ('Miles Bell', 5), ('Joe Marsh', 6), ('Dan Marsh', 8), ('Kate Lowell', 9), ('Walt Marsh', 10)): self.assertEqual(s['people'][self.id[x]][0], near, x)
+
+    def first(self, name, n): return [self.d['people'][i]['name'] for i in self.see(name)['order'][:n]]
+
+    def test_first_to_last(self):
+        """you, partner, children, grandchildren, parents, sisters and brothers, grandparents, nieces and nephews, aunts and uncles, cousins"""
+        self.assertEqual(self.first('Joe Marsh', 19), ['Joe Marsh', 'Carol Marsh', 'Dan Marsh', 'Beth Lowell', 'Mike Marsh', 'Anna Marsh', 'Nora Bell', 'Ben Adler', 'Kate Lowell', 'Will Marsh', 'Theo Bell', 'Ivy Adler', 'Walt Marsh', 'Ida Marsh', 'Arthur Teller', 'Helen Teller', 'June Dorsey', 'Ray Dorsey', 'Pete Teller'])      # who married in comes right after the one they married, the family of the partner after the own
+        self.assertEqual(self.first('Nora Bell', 8), ['Nora Bell', 'Ben Adler', 'Ivy Adler', 'Marcus Bell', 'Anna Marsh', 'Renee Bell', 'Theo Bell', 'Miles Bell'])      # a stepmother after the parents, a half-brother among the brothers
+        s = self.see('Anna Marsh'); far = [self.d['people'][i]['name'] for i in s['order'] if s['people'][i][0] == looking.REST]; self.assertEqual(far, ['Marcus Bell', 'Ezra Marsh', 'Lena Marsh'])      # fewer steps first
+
+    def test_no_year_of_birth(self):
+        for i, p in self.d['people'].items(): p['facts'] = [f for f in p['facts'] if f['kind'] != 'birth']
+        kids = [f['other'] for f in self.d['people'][self.id['Joe Marsh']]['facts'] if f['kind'] == 'child']; s = self.see('Joe Marsh'); self.assertEqual([i for i in s['order'] if i in kids], kids)      # as the record lists them
+
+    def test_one_list_for_the_order_and_for_what_is_shown(self):
+        for name in self.id:
+            s = self.see(name); near = [s['people'][i][0] for i in s['order']]; self.assertEqual(near, sorted(near)); self.assertEqual(s['far'], looking.OTHER); self.assertEqual([r[0] for r in s['rings']], [0] + [r[1] + 1 for r in s['rings'][:-1]]); self.assertEqual(s['rings'][-1][1], s['far'])
+            mine = {i for i in s['order'] if s['people'][i][0] < s['far']}; self.assertEqual(set(looking.only(self.d, s)['people']), mine); self.assertEqual(set(s['order'][:len(mine)]), mine)      # who may be seen is the first part of the same line
 
     def test_a_child_of_both_sides_sees_both(self):
         self.assertFalse([1 for p in self.see('Nora Bell')['people'].values() if p[0] == looking.OTHER])
@@ -39,7 +56,7 @@ class Looking(unittest.TestCase):
         for me, no in (('Miles Bell', 'Joe Marsh'), ('Miles Bell', 'Anna Marsh'), ('Kate Lowell', 'Samuel Bell'), ('Joe Marsh', 'Etta Bell'), ('Anna Marsh', 'Renee Bell')): self.assertEqual(self.of(me, no)[0], looking.OTHER, (me, no))
 
     def test_a_marriage_that_ended(self):
-        self.assertEqual(self.of('Anna Marsh', 'Marcus Bell')[0], 7); self.assertEqual(self.of('Anna Marsh', 'Marcus Bell')[3], "Nora's father")
+        self.assertEqual(self.of('Anna Marsh', 'Marcus Bell')[0], looking.REST); self.assertEqual(self.of('Anna Marsh', 'Marcus Bell')[3], "Nora's father")
 
     def test_the_side_has_a_parent(self):
         self.assertEqual(self.of('Nora Bell', 'Joe Marsh')[1], self.id['Anna Marsh']); self.assertEqual(self.of('Nora Bell', 'Samuel Bell')[1], self.id['Marcus Bell'])

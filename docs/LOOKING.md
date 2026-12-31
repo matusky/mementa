@@ -2,7 +2,7 @@
 
 A family has one tree, and everybody in it stands somewhere else. Mementa keeps one archive, and shows it to each person from where they stand:
 
-- **Your closest people come first.** You, your parents, your sisters and brothers, your partner and children, your grandparents, aunts and uncles, cousins, and then the rest of your side.
+- **Your closest people come first.** You, your partner, your children, your grandchildren, your parents, your sisters and brothers, your grandparents, nieces and nephews, aunts and uncles, cousins, and then the rest of your side. One list decides this order and who is on your side: `NEAREST` in `mementa/looking.py`.
 - **They have the names you use.** The same man is Joe, Dad, and Grandpa Joe.
 - **Pictures, stories, and places follow.** Each one says why it is there: "Your mother is in it."
 - **The other side is out of sight.** One press on Everyone shows it.
