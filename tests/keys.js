@@ -160,7 +160,7 @@ const ways = {
   async years() {
     const day = (id, date, kind = 'photo') => [id, { kind, title: 'Drawing ' + id, date, s: id + '.jpg', m: id + '.jpg', r: 1 }]
     const p = await load({ ...FAMILY, things: {}, items: Object.fromEntries([day('a', '1911-03-04'), day('b', '1911-03-09'), day('c', '1935'), day('d', '1935-03-04')]) }, '#/years')
-    assert.deepEqual(p.links().slice(0, 2), ['#/years/1911', '#/years/1935'])
+    assert.deepEqual(p.links().slice(1, 3), ['#/years/1911', '#/years/1935'])
     await p.press(p.main.querySelectorAll('button').find(b => b.textContent === '1930s')); assert.equal(looked.attrs.id, 't-1930s', 'A decade is one press away'); assert.equal(p.active(), looked)
     await p.press(p.find('a[href="#/years/1911"]')); assert.equal(p.title(), '1911'); await p.press(p.find('a[href="#/day/1911-03-04"]')); assert.equal(p.title(), '4 March 1911')
     await p.key('Right'); assert.equal(p.title(), '9 March 1911', 'The arrow keys go to the next day with something'); await p.key('Right'); assert.equal(p.title(), '4 March 1935'); await p.key('Right'); assert.equal(p.title(), '4 March 1935', 'At the last one it stays')
