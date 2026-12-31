@@ -16,7 +16,7 @@ Not inside, and only used when they are on the computer already: Python (PSF lic
 
 ## Bigger tools, not inside
 
-`mementa.py tools get <name>` loads these from their makers after a person's yes. Each stays under its own license; we hand none of them out. Looked at on 27 December 2026.
+`mementa.py tools get <name>` loads these from their makers after a person's yes. Each stays under its own license; we hand none of them out. Looked at on 27 December 2026; `where` on 29 December.
 
 | Tool | Parts | License |
 |---|---|---|
@@ -29,8 +29,11 @@ Not inside, and only used when they are on the computer already: Python (PSF lic
 | `scratches` | [LaMa](https://github.com/advimman/lama), as [the OpenCV Zoo gives it](https://github.com/opencv/opencv_zoo/tree/main/models/inpainting_lama) | Apache 2.0 |
 | `portraits` | [GFPGAN](https://github.com/TencentARC/GFPGAN); PyTorch; [spandrel](https://github.com/chaiNNer-org/spandrel) | Apache 2.0 **with parts for non-commercial use only** (StyleGAN2 from NVIDIA, DFDNet CC BY-NC-SA 4.0); BSD 3; MIT |
 | `color` | [DDColor](https://github.com/piddnad/DDColor); PyTorch; spandrel and its extra architectures | Apache 2.0; BSD 3; MIT. The extra package also holds code for other models, some under non-commercial licenses; Mementa loads only DDColor with it |
+| `where` | [ALIKED](https://github.com/Shiaoming/ALIKED); [LightGlue](https://github.com/cvg/LightGlue); [Kornia](https://github.com/kornia/kornia); PyTorch; Pillow; NumPy; [COLMAP](https://github.com/colmap/colmap) as the ready-made package [pycolmap](https://pypi.org/project/pycolmap/) | BSD 3; Apache 2.0; Apache 2.0; BSD 3; MIT-CMU; BSD 3; BSD 3, **with GPL parts** (SuiteSparse, GPL 2 or later). ALIKED and LightGlue learned from [MegaDepth](https://www.cs.cornell.edu/projects/megadepth/), photos of tourists from the internet |
 
-Looked at and not used: CodeFormer and the face models of InsightFace (not for commercial use); [AuraFace](https://huggingface.co/fal/AuraFace-v1) (Apache 2.0, about 260 MB; not tried).
+Looked at and not used: CodeFormer and the face models of InsightFace (not for commercial use); [AuraFace](https://huggingface.co/fal/AuraFace-v1) (Apache 2.0, about 260 MB; not tried). For `where`: Depth Anything 3 Large, the plain weights of MapAnything, SuperGlue and MASt3R (not for commercial use, or not settled).
+
+**COLMAP and the GPL.** The package pycolmap says BSD, but GPL parts are inside. Mementa hands out no part of it. The person's own computer loads it from PyPI after a yes, and only one small program uses it, `helpers/where_solve.py`; the rest of Mementa starts that program and talks with it through files. Whether using it this way touches the license of Mementa's own code is a question for a lawyer. It is **not settled**.
 
 ## The photographs of the sample
 

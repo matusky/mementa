@@ -1,7 +1,7 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, interview, looking, pets, propose, repair, serve, site, tools, who, words, worth, write
+from . import bring, door, faces, interview, looking, pets, propose, repair, serve, site, tools, where, who, words, worth, write
 from .imports import folder
 from .store import Stop, Store, read, short
 
@@ -16,7 +16,7 @@ class Work:
         self.a, self._add, self.sample, self.say = a, add, sample, say
         self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
         self.data, self.version, self.dirty, self.who = {}, 0, threading.Event(), who.Who(self)
-        self.pets = pets.Pets(self)
+        self.pets, self.house = pets.Pets(self), where.Where(self)
         os.makedirs(a + '/cache/rec', exist_ok=True)
 
     @contextlib.contextmanager
@@ -515,7 +515,7 @@ def handler(work):
             if not self.here():
                 return self.no(403)
             if p in ('/', '/index.html'):
-                return self.page(work.a + '/site/index.html', ('<html lang="en">', '<html lang="en" data-live>'))
+                return self.page(work.a + '/site/index.html', ('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""}>'))      # the extra shows only where somebody asked for it
             if p == '/live/':
                 return self.page(PAGES + '/live.html', ('{KEY}', work.key), ('{DOOR}', ''))
             if p in ('/live/live.js', '/live/live.css'):
@@ -532,6 +532,14 @@ def handler(work):
             if m:
                 f = f'{work.a}/cache/animals/stills/{m[1]}'
                 return self.file(f) if os.path.isfile(f) else self.no(404)
+            if p == '/live/house/':
+                return self.page(PAGES + '/house.html', ('{KEY}', work.key))
+            if p in ('/live/house/house.js', '/live/house/house.css'):
+                return self.file(PAGES + p[11:])
+            m = re.fullmatch(r'/live/house/img/([^/]+)/([^/]+)', p)
+            if m:
+                f = work.house.picture(m[1], m[2])
+                return self.file(f) if f else self.no(404)
             m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
             if m:
                 return self.file(work.trials[m[1]][2]) if m[1] in work.trials else self.no(404)
@@ -542,7 +550,7 @@ def handler(work):
                 self.close_connection = True
                 return self.no(403)
             name = self.path.partition('?')[0].removeprefix('/live/')
-            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
+            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work.house, name[6:], where.MAY) if name.startswith('house/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
     return H
 
 

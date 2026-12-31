@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="An early extra of Mementa: a plan of a house, with a dot where each photo was taken. Shown on a made-up house.">
+<meta name="referrer" content="no-referrer">
+<meta name="key" content="none">
+<title>Where was this taken? An early extra of Mementa</title>
+<link rel="icon" href="../icon-32.png" sizes="32x32">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="house.css">
+<link rel="stylesheet" href="about.css">
+<header><a class="home" href="../index.html"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="M0 30V9.83A9.05 9.05 0 0 1 9.05 0.78A9.05 9.05 0 0 1 18.08 9.41A9.05 9.05 0 0 1 32 17.03V30H27.14V24.67A4.19 4.19 0 0 0 18.76 24.67V30H13.24V17.47A4.19 4.19 0 0 0 4.86 17.47V30zM5.63 9.06a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0zM19.54 16.26a3.42 3.42 0 1 0 6.84 0a3.42 3.42 0 1 0 -6.84 0z"/></svg>Mementa</a><span id="where"></span></header>
+<div class="note"><p><b>Where was this taken?</b> is an early extra of Mementa. We have tried it only on made-up houses, not yet on a real one. This house and its photos were drawn by a computer. You can press the dots; nothing new is worked out on this page.</p></div>
+<main id="main" tabindex="-1"></main>
+<p id="bad" role="alert" hidden></p>
+<section class="more"><div class="cols">
+<div><h2>What it cannot do yet</h2><ul>
+<li>We have not tried it on a real house, on Windows, or on Linux.</li>
+<li>It does one floor with square corners. It cannot do stairs, slanted walls, or films.</li>
+<li>It often misses a room with few photos.</li>
+<li>Where big furniture hides a wall, the wall can be a foot off.</li>
+<li>Scans and photos without a date get no dot when the others have dates.</li>
+<li>Close-ups and plain walls get no dot. Rooms that look alike, or the same from both ends, get none either.</li>
+<li>A dot can be wrong.</li>
+<li>A house with new wallpaper and furniture can look like two houses.</li>
+<li>Older Macs with an Intel chip cannot run it.</li></ul></div>
+<div><h2>What you need</h2><dl>
+<dt>Your yes</dt><dd>Mementa works without it. Your AI adds this extra only when you ask for it.</dd>
+<dt>Computer</dt><dd>A Mac with an Apple chip (macOS 14 or later). 64-bit Windows and Linux are not tried yet.</dd>
+<dt>Disk</dt><dd>About 900 MB on a Mac, and about 1 MB for each photo. On Linux several times as much.</dd>
+<dt>Time</dt><dd>112 photos took 4 to 10 minutes on a fast Mac (M5 Max). An older computer takes longer. Then you mark two sizes that you know, about 5 minutes.</dd>
+<dt>Photos</dt><dd>About 30 wide photos of each room, best from different days, with the date still in the file.</dd>
+<dt>Privacy</dt><dd>Everything runs on your own computer. No photo leaves it.</dd></dl></div>
+</div>
+<div><h2>How right is it here?</h2><p class="narrow">We know the true plan of this house, because we made it. The middle dot is 0.9 cm (0.4 inch) from its true place, and the worst one 1.7 cm (0.7 inch). The walls are right within 3.1 cm (about an inch).</p>
+<p class="narrow">Then we made two new houses to test it. In an ordinary one, 87 of 118 photos got a dot, and none was wrong. In one with a hall that looks the same from both ends and two twin bedrooms, no photo got a dot and no room was drawn: Mementa could not tell the ends apart. An earlier version gave false dots in such a house. Two houses are a small sample, so a dot can still be wrong.</p></div>
+<div><h2>Whose work it is</h2><p class="narrow">This extra uses a separate program, <a href="https://github.com/colmap/colmap">COLMAP</a>, which works out where the cameras stood. COLMAP is not in Mementa: you install it yourself, on your own computer, with one command.</p>
+<p class="narrow">The same command loads the two other helpers from their makers: <a href="https://github.com/Shiaoming/ALIKED">ALIKED</a> finds marks in a photo, and <a href="https://github.com/cvg/LightGlue">LightGlue</a> finds them again in others.</p></div></section>
+<noscript>This page needs JavaScript.</noscript>
+<script src="recorded.js"></script>
+<script src="house.js"></script>
+</html>

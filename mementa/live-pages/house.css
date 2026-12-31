@@ -1,0 +1,77 @@
+/* beside live.css: the plan of a house, and the marks on a photo */
+main>*+*{margin-top:18px}
+main>h1{margin-bottom:0}
+.lead{font-size:20px;max-width:46ch}
+.houses a{display:flex;justify-content:space-between;gap:16px;align-items:baseline;padding:16px 0;border-top:1px solid var(--line);text-decoration:none}
+.houses b{font-weight:600;font-size:22px;letter-spacing:-.015em;overflow-wrap:anywhere}
+.houses a:hover b{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1.5px}
+.houses span{color:var(--soft);font-size:16px;white-space:nowrap}
+
+/* the photos to choose from */
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.shots button,.shots figure{padding:0;border:0;display:block;text-align:left;font-size:14px;font-weight:400;overflow-wrap:anywhere;color:var(--soft);min-height:0;align-self:start}
+.shots img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--pale);margin-bottom:5px}
+.shots button:hover img{outline:3px solid var(--ink)}
+
+/* one size: a form, then marks */
+.size{display:grid;gap:16px;max-width:620px}
+.size label b{display:block;font-weight:600;margin-bottom:6px}
+.size .row>*{flex:1 1 120px}
+input[type=number],select{font:inherit;width:100%;min-height:54px;padding:10px 14px;border:1.5px solid var(--ink);border-radius:0;background:#fff;color:inherit}
+.marking{display:grid;gap:18px}
+.shot{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;width:min(100%,calc(66svh*var(--r)));aspect-ratio:var(--r);background:var(--pale)}
+.shot img{width:100%;height:100%;pointer-events:none}
+.shot .mark{position:absolute;width:26px;height:26px;margin:-13px;min-height:0;padding:0;border:3px solid #fff;border-radius:50%;background:none;box-shadow:0 0 0 2px var(--ink),inset 0 0 0 1.5px var(--ink)}
+.shot .mark:hover{background:none}
+.shot .mark::after{content:attr(data-n);position:absolute;left:24px;top:-24px;min-width:24px;height:24px;background:var(--ink);color:#fff;font:600 15px/24px Schibsted,system-ui,sans-serif;text-align:center}
+.shot .mark[data-n="1"]::after{left:auto;right:24px}
+.shot.small{width:min(100%,calc(30svh*var(--r)));cursor:default}
+.loupe{position:absolute;top:8px;width:min(38%,170px);aspect-ratio:1;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--ink);background-repeat:no-repeat;background-color:var(--pale);pointer-events:none}
+.loupe::before,.loupe::after{content:"";position:absolute;background:var(--ink)}
+.loupe::before{left:50%;top:30%;bottom:30%;width:1px}.loupe::after{top:50%;left:30%;right:30%;height:1px}
+@media(min-width:1000px){.marking.two-up{grid-template-columns:2fr 1fr;align-items:start}}
+
+/* the plan */
+.house{display:grid;gap:24px}
+.house>*{min-width:0}
+@media(min-width:1000px){.house{grid-template-columns:1.35fr 1fr;gap:44px;align-items:start}.see-it{position:sticky;top:16px}}
+.plan{display:block;width:100%;height:auto;max-height:80svh}
+.plan .room{fill:var(--pale)}
+.plan .wall{stroke:var(--ink);stroke-width:.09;stroke-linecap:square}
+.plan .wall.back{stroke-dasharray:.02 .17}
+.plan .dust{stroke:#c3c9cd;stroke-width:.03;stroke-linecap:round;fill:none}
+.plan .door,.plan .window{stroke:#fff;stroke-width:.12}
+.plan .window{stroke:#9db6c4;stroke-width:.05}
+.plan text{font-family:Schibsted,system-ui,sans-serif;text-anchor:middle;fill:var(--ink)}
+.plan .length{font-size:calc(var(--t)*.8px);fill:var(--soft)}
+.plan .called{font-size:calc(var(--t)*1.1px);font-weight:600;letter-spacing:-.02em;paint-order:stroke;stroke:var(--pale);stroke-width:.12px;stroke-linejoin:round;pointer-events:none}
+.plan .cam{cursor:pointer;outline:0}
+.plan .cam path{fill:var(--ink);opacity:.13}
+.plan .cam circle{fill:var(--ink);stroke:#fff;stroke-width:.03}
+.plan .cam.about circle{fill:#fff;stroke:var(--ink);stroke-width:.045}
+.plan .cam .touch{fill:transparent;stroke:none}
+.plan .cam:hover path,.plan .cam.on path{opacity:.5}
+.plan .cam.on circle:not(.touch){fill:var(--red);stroke:#fff}
+.plan .cam:focus-visible circle:not(.touch){stroke:var(--ink);stroke-width:.09}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;color:var(--soft);font-size:16px}
+.key i{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--ink);margin-right:8px}
+.key i.o{background:none;border:2.5px solid var(--ink)}
+.see-it img{width:100%;max-height:60svh;object-fit:contain;object-position:left top;margin-bottom:10px}
+.see-it .row{margin-top:14px;justify-content:space-between}
+.rest section{border-top:1px solid var(--line);padding:18px 0}
+.rest h3{font-size:18px;font-weight:600}
+.rest p{margin:2px 0 14px;color:var(--soft)}
+.warn{border-left:4px solid var(--red);padding-left:14px;max-width:58ch}
+.names form{display:flex;gap:10px;align-items:center;padding:8px 0}
+.names label{flex:none;color:var(--soft);font-size:16px;width:17em}
+@media(max-width:520px){.names form{flex-wrap:wrap}.names label{width:100%}}
+
+/* an extra that is still being tried says so */
+.early{display:inline-block;vertical-align:middle;font-size:15px;font-weight:600;line-height:1;letter-spacing:0;padding:6px 9px;border:1.5px solid var(--ink)}
+.early-word{max-width:58ch;color:var(--soft)}
+.alike section,.alike h3{margin-top:26px}
+.alike section h3{margin-top:0}
+.alike h3{font-size:18px;font-weight:600}
+.alike p{margin:4px 0 14px}
+.alike ul{margin:6px 0 14px;padding-left:20px;list-style:disc}
+.alike li{margin:6px 0}

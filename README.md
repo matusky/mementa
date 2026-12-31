@@ -79,9 +79,10 @@ Start while the people who remember can still tell you. They can say who is in a
 - **Words.** The program that writes down speech mishears names, so a person confirms every fact. Typed letters read well. Old handwriting mostly fails.
 - **Movies.** A tool can split a film into scenes and read the dates in its corner. It can also copy an old format into one that plays in every browser.
 - **Repairs.** A repair is always a copy beside the original. Redrawn faces may not look like the person, and added color is a guess. The copy says so.
-- **Extra tools.** Faces, speech, reading, film, and repair need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.
+- **Where was this taken? (early)** An extra, only if you ask for it. From a folder of photos of one house it draws a plan of the rooms, with a dot where a photo was taken. It leaves out photos and rooms that fit more than one place, but a dot can still be wrong ([how](docs/WHERE.md)).
+- **Extra tools.** Faces, speech, reading, film, repair, and the plan of a house need tools from other makers. Your AI adds each one after your yes, and it runs on your computer. The largest is about 1.2 GB.
 
-The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Things and pets](docs/THINGS.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Where your site can live](docs/HOST.md), [Free places and programs](docs/FREE.md).
+The bigger tools, with size and license: `python3 mementa.py tools`. More: [Faces](docs/FACES.md), [Things and pets](docs/THINGS.md), [Old films, tapes and letters](docs/READING.md), [Repairing a picture](docs/REPAIR.md), [Where was this taken?](docs/WHERE.md), [Where your site can live](docs/HOST.md), [Free places and programs](docs/FREE.md).
 
 ## What it cannot do yet
 
@@ -91,6 +92,7 @@ The bigger tools, with size and license: `python3 mementa.py tools`. More: [Face
 - The code for a phone or tablet is untested on a real one.
 - The copy on a web host is only for looking. New photos, names, and interviews are added on your own computer, and then you upload the copy again.
 - We have not yet put a family’s site on a web host behind a lock. The steps come from the hosts’ own guides.
+- The early extra **Where was this taken?** has been tried only on made-up houses drawn by a computer, on a Mac. It has not been tried on a real house, on Windows, or on Linux. It cannot do stairs or films. It often misses a room with few photos, and it can put a wall behind big furniture a foot off.
 
 ## Help to make it better
 

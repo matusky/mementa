@@ -26,6 +26,7 @@
   mementa.py dates <film|all>              looks for the date in the corner of a film
   mementa.py film <film|all>               its scenes, and a copy that every browser plays
   mementa.py repair <photo> --do edges,color,dust,sharp --by Rosa      a repaired copy beside the original, only when somebody asked
+  mementa.py where <folder>                works out where in one house each photo of a folder was taken (docs/WHERE.md); then the page “Where was this taken?”. An early extra
   mementa.py check [--all]                 what is wrong. --all reads every file again
   mementa.py changes   |   mementa.py undo 12  the last changes, and one of them back
   mementa.py backup <folder>               a copy of the archive file (not of the pictures)
@@ -43,7 +44,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, words, write
+from mementa import bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, where, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -240,6 +241,7 @@ def main():
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     cmd('faces', (('file',), dict(help='find, forget, or a file')))
     cmd('pets', (('what',), dict(choices=('find', 'forget'))))
+    cmd('where', (('folder',), {}))
     cmd('serve', port)
     cmd('check', (('--all',), dict(action='store_true')))
     cmd('undo', (('number',), dict(type=int)))
@@ -309,6 +311,8 @@ def main():
         words.dates(s, o.item)
     elif o.do == 'film':
         film.run(s, o.item)
+    elif o.do == 'where':
+        where.run(a, o.folder)
     elif o.do == 'repair':
         steps = {k: v or True for k, _, v in (x.strip().partition('=') for x in o.steps.split(','))}
         i, done = repair.run(s, o.item, steps, o.by)

@@ -111,6 +111,20 @@ def long(date):
     return f'{int(m[3])} {MONTHS[int(m[2]) - 1]} {m[1]}' if m else html.escape(date or '')
 
 
+def house(to):
+    """the early extra, shown on a made-up house: the real page of the program, with a finished run (page/house/run.json) in place of the program"""
+    shutil.copytree(ROOT + '/page/house', to)
+    os.makedirs(to + '/img/the-made-up-house')
+    for f in os.listdir(to + '/img'):
+        if f.endswith('.webp'):
+            os.replace(f'{to}/img/{f}', f'{to}/img/the-made-up-house/{f}')
+    for f in ('live.css', 'house.css', 'house.js'):
+        with open(f'{ROOT}/mementa/live-pages/{f}', encoding='utf-8') as h:
+            text = h.read()
+        with open(f'{to}/{f}', 'w', encoding='utf-8') as h:
+            h.write(text.replace("${small ? '-s' : ''}.jpg", "${small ? '-s' : ''}.webp"))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('out')
@@ -157,6 +171,7 @@ def main():
     os.remove(o.out + '/demo/.made-by-mementa')
     demo = read('demo-archive/site/index.html')
     write('demo/index.html', demo.replace('<footer id="foot"></footer>', '<footer id="foot"><a href="../index.html">About Mementa</a></footer>'))
+    house(o.out + '/house')
     files = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z'], capture_output=True, text=True, check=True).stdout.split('\0')
     with zipfile.ZipFile(o.out + '/mementa.zip', 'w', zipfile.ZIP_DEFLATED) as z:
         for f in sorted(x for x in files if x and not x.startswith(('page/', '.github/'))):
