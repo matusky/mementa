@@ -5,11 +5,11 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm')
 
 class Element {      // only what these pages use
-  constructor(tag) { this.tag = tag; this.at = {}; this.kids = []; this.on = {}; this.style = { setProperty() { } }; this.dataset = {}; this.parentNode = null }
-  setAttribute(k, v) { this.at[k] = String(v) }
-  getAttribute(k) { return k in this.at ? this.at[k] : null }
-  get href() { return this.at.href } set href(v) { this.at.href = v }
-  get hash() { return this.at.href || '' }
+  constructor(tag) { this.tag = tag; this.attrs = {}; this.kids = []; this.on = {}; this.style = { setProperty() { } }; this.dataset = {}; this.parentNode = null }
+  setAttribute(k, v) { this.attrs[k] = String(v) }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
+  get href() { return this.attrs.href } set href(v) { this.attrs.href = v }
+  get hash() { return this.attrs.href || '' }
   get children() { return this.kids.filter(k => k instanceof Element) }
   get firstChild() { return this.kids[0] || null }
   get textContent() { return this.kids.map(k => k instanceof Element ? k.textContent : k).join('') }
@@ -18,8 +18,8 @@ class Element {      // only what these pages use
   replaceChildren(...l) { for (const k of this.children) k.parentNode = null; this.kids = []; this.append(...l) }
   up() { return this.parentNode ? [this.parentNode, ...this.parentNode.up()] : [] }
   is(one) {      // a tag, classes, and [name] or [name^="start"]
-    const [, tag, classes, more] = /^([a-z0-9]*)((?:\.[\w-]+)*)((?:\[[^\]]+\])*)$/.exec(one), mine = (this.at.class || '').split(' ')
-    return (!tag || tag === this.tag) && classes.split('.').filter(Boolean).every(c => mine.includes(c)) && [...more.matchAll(/\[([\w-]+)(?:\^?="([^"]*)")?\]/g)].every(([, k, v]) => k in this.at && this.at[k].startsWith(v || ''))
+    const [, tag, classes, more] = /^([a-z0-9]*)((?:\.[\w-]+)*)((?:\[[^\]]+\])*)$/.exec(one), mine = (this.attrs.class || '').split(' ')
+    return (!tag || tag === this.tag) && classes.split('.').filter(Boolean).every(c => mine.includes(c)) && [...more.matchAll(/\[([\w-]+)(?:\^?="([^"]*)")?\]/g)].every(([, k, v]) => k in this.attrs && this.attrs[k].startsWith(v || ''))
   }
   matches(what) { return what.split(',').some(w => { const l = w.trim().split(/\s+/), last = l.pop(); return this.is(last) && l.every(q => this.up().some(e => e.is(q))) }) }
   closest(what) { return [this, ...this.up()].find(e => e.matches(what)) || null }
@@ -28,7 +28,7 @@ class Element {      // only what these pages use
   remove() { if (this.parentNode) this.parentNode.kids = this.parentNode.kids.filter(q => q !== this); this.parentNode = null }
   addEventListener(what, f) { (this.on[what] ||= []).push(f) }
   setPointerCapture() { }
-  get canFocus() { return !this.disabled && (this.matches('a[href],button,input,summary,video,audio') || 'tabindex' in this.at) }
+  get canFocus() { return !this.disabled && (this.matches('a[href],button,input,summary,video,audio') || 'tabindex' in this.attrs) }
   focus() { if (this.canFocus) focused = this }
 }
 let focused = null
@@ -46,8 +46,8 @@ async function open() { const p = await load(FAMILY, '#/thing/rex'); assert.equa
 /** any page of any family. site: the folder with see/<person>.js, me: who looks */
 async function load(FAMILY, hash, site, me) {
   const body = new Element('body'), ids = {}, on = {}, turn = () => new Promise(done => setTimeout(done, 5))
-  for (const [id, tag] of [['top', 'header'], ['bar', 'div'], ['strip', 'div'], ['main', 'main'], ['foot', 'footer']]) { ids[id] = new Element(tag); ids[id].at.id = id; body.append(ids[id]) }
-  ids.main.at.tabindex = '-1'
+  for (const [id, tag] of [['top', 'header'], ['bar', 'div'], ['strip', 'div'], ['main', 'main'], ['foot', 'footer']]) { ids[id] = new Element(tag); ids[id].attrs.id = id; body.append(ids[id]) }
+  ids.main.attrs.tabindex = '-1'
   const tell = (what, e) => (on[what] || []).forEach(f => f(e))
   const past = [], to = v => { hash = v; setTimeout(() => tell('hashchange', {})) }
   const location = { get hash() { return hash }, set hash(v) { if (v !== hash) { past.push(hash); to(v) } }, replace(v) { if (v !== hash) to(v) } }
@@ -65,7 +65,7 @@ async function load(FAMILY, hash, site, me) {
   }
   window.window = window
   window.document.head.append = e => {      // a script of the site: it runs, or it is not there
-    let there = true; try { vm.runInContext(fs.readFileSync(site + '/' + e.at.src, 'utf8'), window) } catch { there = false }
+    let there = true; try { vm.runInContext(fs.readFileSync(site + '/' + e.attrs.src, 'utf8'), window) } catch { there = false }
     setTimeout(there ? e.onload : e.onerror)
   }
   /** an event goes from its element up to the window; false when somebody stopped what the browser would do */
@@ -91,9 +91,9 @@ async function load(FAMILY, hash, site, me) {
     async tap(key) { const free = send('keydown', active(), { key }); await turn(); return free },
     async type(words) { const e = page.find('.ask-for input'); e.value = words; send('input', e, {}); await turn() },
     back: async () => { window.history.back(); await turn() },
-    said: () => page.main.querySelectorAll('p').find(e => e.at.role === 'status').textContent,
+    said: () => page.main.querySelectorAll('p').find(e => e.attrs.role === 'status').textContent,
     async key(name) { send('keydown', active(), { key: 'Arrow' + name }); await turn() },
-    button: name => { const l = ids.main.querySelectorAll('button').filter(b => b.at['aria-label'] === name); assert.equal(l.length, 1, `There is one button “${name}”`); return l[0] },
+    button: name => { const l = ids.main.querySelectorAll('button').filter(b => b.attrs['aria-label'] === name); assert.equal(l.length, 1, `There is one button “${name}”`); return l[0] },
     find: what => { const e = ids.main.querySelector(what); assert.ok(e, 'There is ' + what); return e },
     at: () => +page.find('output').textContent.split(' ')[0],
     title: () => page.find('h1').textContent,
@@ -143,7 +143,7 @@ const ways = {
     assert.equal(p.active(), input(), 'Up from the first one is the field')
     await p.type('5 drawing'); await p.tap('Enter'); assert.equal(p.title(), 'Drawing 5', 'Enter opens the best one')
     await p.back(); assert.equal(p.title(), 'Search'); assert.equal(input().value, '5 drawing', 'Back from there the words are still there'); assert.equal(at(), '#/item/i5')
-    await p.tap('Escape'); assert.equal(p.title(), 'Rex', 'Escape goes back to the page before'); assert.equal(p.active().at['aria-label'], 'Search', 'and the focus to the button')
+    await p.tap('Escape'); assert.equal(p.title(), 'Rex', 'Escape goes back to the page before'); assert.equal(p.active().attrs['aria-label'], 'Search', 'and the focus to the button')
     await p.tap('/'); assert.equal(input().value, '', 'A new search starts empty')
   },
   async find() {
@@ -152,7 +152,7 @@ const ways = {
     await p.tap('/')
     for (const words of asked) {
       await p.type(words); out[words] = { said: p.said() }
-      for (const s of p.main.querySelectorAll('section')) out[words][s.querySelector('h2').textContent] = s.querySelectorAll('a').map(a => a.at['aria-label'] || a.querySelector('b').textContent)
+      for (const s of p.main.querySelectorAll('section')) out[words][s.querySelector('h2').textContent] = s.querySelectorAll('a').map(a => a.attrs['aria-label'] || a.querySelector('b').textContent)
     }
     console.log(JSON.stringify(out))
   },
