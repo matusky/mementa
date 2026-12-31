@@ -362,7 +362,7 @@ function aim(x) {
 /** a year or a day as one thing to press. Its picture has its own words first, so that nobody takes "Walt died" for what the picture shows */
 function moment(href, head, l, whole, month) {
   const n = theirPics(l).length, rest = l.filter(e => e.t !== 'event'), one = n && rest.length === 1 && rest[0].x.title, w = [...new Set([one || n && tally(l), n && rest.length === l.length && one ? '' : gist(l), !n && tally(l)].filter(Boolean))], some = l.every(e => /^about /.test(e.date));
-  return h('a', { class: 'moment' + (n ? '' : ' bare'), href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, ...w].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head, month && h('small', {}, ' ' + month)), w.map((t, k) => h('span', { class: k ? 'gist soft' : 'gist' }, t)));
+  return h('a', { class: 'moment' + (n ? '' : ' bare'), href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, ...w].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head, month && h('small', { class: 'of' }, ' ' + month)), w.map((t, k) => h('span', { class: k ? 'gist soft' : 'gist' }, t)));
 }
 /** where none has a picture of its own they are short lines */
 const moments = l => h('div', { class: 'moments' + (l.every(e => e.getAttribute('class').includes('bare')) ? ' lines-of' : '') }, l);
