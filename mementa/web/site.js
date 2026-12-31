@@ -336,19 +336,21 @@ function tally(l) {
   const n = {}; for (const e of l) if (e.t !== 'event') { const k = e.t === 'story' ? 'story' : e.x.kind === 'photo' ? 'picture' : e.x.kind === 'letter' ? 'document' : e.x.kind; n[k] = (n[k] || 0) + 1; }
   return ['picture', 'film', 'story', 'document', 'recording'].filter(k => n[k]).map(k => n[k].toLocaleString('en') + ' ' + (n[k] === 1 ? k : k === 'story' ? 'stories' : k + 's')).join(', ');
 }
-/** the one or two things to say about a year or a day: births, weddings and deaths before the rest, then a story, then a title */
+const BIG = e => e.t === 'event' && /^(birth|partner|death)$/.test(e.x.kind), theirPics = l => l.filter(e => (e.t === 'picture' || e.t === 'paper') && e.x.s);
+/** what to say about a year or a day in a line or two: births, weddings and deaths, then a story, then the rest; at last the title of the only thing there */
 function gist(l) {
-  const e = l.filter(e => e.t === 'event'), big = e.filter(q => /^(birth|partner|death)$/.test(q.x.kind)), all_ = [...big, ...e.filter(q => !big.includes(q))], s = l.filter(q => q.t === 'story');
-  if (all_.length) return all_.length > 2 ? `${happened(all_[0])}, and ${all_.length - 1} more` : all_.map(happened).join('. ');
-  return s.length ? s[0].x.title : l.length === 1 && l[0].x.title || '';
+  const big = l.filter(BIG), s = l.find(q => q.t === 'story'), e = l.filter(q => q.t === 'event'), first = e.find(q => q.x.kind !== 'note') || e[0];
+  if (big.length) return big.length > 2 ? `${happened(big[0])}, and ${big.length - 1} more` : big.map(happened).join('. ');
+  if (s) return s.x.title; if (!first) return l.length === 1 && l[0].x.title || '';
+  const w = happened(first); return first.x.text && (w === (first.thing ? T[first.thing].name : nm(first.id))) ? w + ': ' + first.x.text.split(/(?<=[.?!])\s/)[0] : w;
 }
 /** the picture that stands for a year or a day: one that is surely from then, with your nearest people, or else with people. No picture from then: a round one of who or what it is about */
 function sign(l) {
-  const own = l.filter(e => (e.t === 'picture' || e.t === 'paper') && e.x.s), v = e => (plainDate(e.date) ? 1e6 : 0) + (e.t === 'picture' ? 1e5 : 0) + (S ? S.items[e.x.id][0] * 100 : 0) + ((e.x.who || []).length ? 1 : 0);
+  const own = theirPics(l), v = e => (plainDate(e.date) ? 1e6 : 0) + (e.t === 'picture' ? 1e5 : 0) + (S ? S.items[e.x.id][0] * 100 : 0) + ((e.x.who || []).length ? 1 : 0);
   if (own.length) { const { x } = own.reduce((a, b) => v(b) > v(a) ? b : a); return [h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy', decoding: 'async', style: aim(x) }), x.kind === 'film' && play()]; }
-  const e = l.find(e => e.t === 'event' && /^(birth|partner|death)$/.test(e.x.kind)) || l.find(e => e.t === 'event'), t = l.find(e => e.t === 'story'), x = e ? e.thing && thingPic(e.thing) : t && t.x.items.map(i => items[i]).find(x => x.s && shown(x));
+  const e = l.find(BIG) || !l.some(e => e.t === 'story') && l.find(e => e.t === 'event'), t = l.find(e => e.t === 'story'), x = e ? e.thing && thingPic(e.thing) : t && t.x.items.map(i => items[i]).find(x => x.s && shown(x));
   const r = e && e.id ? round(e.id) || h('span', { class: 'round' }, letter(e.id)) : x && h('span', { class: 'round' }, e ? thingImg(e.thing, x) : h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' }));
-  return r || '';
+  return r || h('span', { class: 'round' }, h('span', { class: 'no', 'aria-hidden': 'true' }, (e ? T[e.thing].name : t ? t.x.title : name(l[0].x)).replace(/^the /i, '')[0].toUpperCase()));
 }
 /** a square cut keeps the faces in sight */
 function aim(x) {
@@ -356,8 +358,13 @@ function aim(x) {
   const wide = r > 1, k = wide ? 0 : 1, c = (Math.min(...b.map(q => q[k])) + Math.max(...b.map(q => q[k] + q[k + 2]))) / 2, v = wide ? 1 / r : r, p = v < 1 ? Math.round(Math.max(0, Math.min(1, (c - v / 2) / (1 - v))) * 100) : 50;
   return `object-position:${wide ? p + '% 50%' : '50% ' + p + '%'}`;
 }
-const moment = (href, head, l, whole) => { const w = gist(l), n = tally(l), some = l.every(e => /^about /.test(e.date)); return h('a', { class: 'moment', href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, w, n].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head), w && h('span', { class: 'gist' }, w), n && h('span', { class: 'many' }, n)); };
-const moments = l => h('div', { class: 'moments' }, l);
+/** a year or a day as one thing to press. Its picture has its own words first, so that nobody takes "Walt died" for what the picture shows */
+function moment(href, head, l, whole) {
+  const n = theirPics(l).length, rest = l.filter(e => e.t !== 'event'), one = n && rest.length === 1 && rest[0].x.title, w = [...new Set([one || n && tally(l), n && rest.length === l.length && one ? '' : gist(l), !n && tally(l)].filter(Boolean))], some = l.every(e => /^about /.test(e.date));
+  return h('a', { class: 'moment' + (n ? '' : ' bare'), href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, ...w].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head), w.map((t, k) => h('span', { class: k ? 'gist soft' : 'gist' }, t)));
+}
+/** where none has a picture of its own they are short lines */
+const moments = l => h('div', { class: 'moments' + (l.every(e => e.getAttribute('class').includes('bare')) ? ' lines-of' : '') }, l);
 /** all that is in one place of time: what happened, stories, films and pictures, documents */
 function contents(l) {
   const of = t => l.filter(e => e.t === t), e = of('event'), s = of('story'), x = of('picture'), p = of('paper'), odd = q => plainDate(q.date) ? '' : say(q.date);
@@ -399,7 +406,7 @@ function day(k) {
 function today() {
   const n = new Date(), k = two(n.getMonth() + 1) + '-' + two(n.getDate()), B = book(), l = B.same.get(k); if (!l) return null;
   const d = l.find(d => B.days.get(d).some(e => e.t === 'event')) || l[0], t = B.days.get(d);
-  return h('p', { class: 'today' }, h('a', { class: 'more', href: '#/day/' + (l.length > 1 ? k : d) }, h('span', { class: 'soft' }, `On this day in ${d.slice(0, 4)}: `), gist(t) || tally(t), l.length > 1 && h('span', { class: 'soft' }, ` and ${l.length - 1} more ${l.length > 2 ? 'years' : 'year'}`)));
+  return h('p', { class: 'today' }, h('a', { class: 'more', href: '#/day/' + (l.length > 1 ? k : d) }, h('span', { class: 'soft' }, `On this day in ${d.slice(0, 4)}: `), gist(t) || tally(t), l.length > 1 && h('span', { class: 'soft' }, l.length > 2 ? `, and in ${l.length - 1} more years` : ', and in ' + l.find(q => q !== d).slice(0, 4))));
 }
 /** a date as a link to its day or its year, when that is there for this reader */
 function whenLink(d) { const a = stand(d), k = `${a.k}-${two(a.m || 0)}-${two(a.d || 0)}`, B = book(); return !d || a.k === 'none' ? d && say(d) : a.d && B.days.has(k) ? h('a', { class: 'link', href: '#/day/' + k }, say(d)) : B.years.has(a.k) ? h('a', { class: 'link', href: '#/years/' + a.k }, say(d)) : say(d); }

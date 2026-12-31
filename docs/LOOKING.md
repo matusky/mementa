@@ -6,6 +6,7 @@ A family has one tree, and everybody in it stands somewhere else. Mementa keeps 
 - **They have the names you use.** The same man is Joe, Dad, and Grandpa Joe.
 - **Pictures, stories, and places follow.** Each one says why it is there: "Your mother is in it."
 - **The other side is out of sight.** One press on Everyone shows it.
+- **So are its days.** A year or a day that holds only the other side is not on the page Years, and no count speaks of it.
 
 See it with a made-up family: `python3 mementa.py demo two-sides`
 
