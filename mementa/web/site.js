@@ -199,7 +199,7 @@ const theirs = id => Object.keys(T).filter(t => T[t].facts.some(f => f.person ==
 const papersList = l => h('div', { class: 'lines' }, l.map(x => h('div', { class: x.s && 'seen' }, x.s && h('a', { class: 'small', href: '#/item/' + x.id, tabindex: -1, 'aria-hidden': 'true' }, h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' })), h('a', { href: '#/item/' + x.id }, h('b', {}, name(x))), h('span', { class: 'from' }, [say(x.date), x.place].filter(Boolean).join(', ')))));
 
 let trail = [];      // the row somebody came along: the arrows go on in it
-addEventListener('click', e => { const m = e.target.closest && e.target.closest('.moment,.contents a'); if (m) left[location.hash.replace(/^#\/?/, '')] = m.getAttribute('href'); const a = e.target.closest && e.target.closest('.rows a[href^="#/item/"]'); if (a) trail = [...a.closest('.rows').querySelectorAll('a[href^="#/item/"]')].map(q => q.hash.slice(7)); });
+addEventListener('click', e => { const m = e.target.closest && e.target.closest('.moment,.contents a,.dates a'); if (m) left[location.hash.replace(/^#\/?/, '')] = m.getAttribute('href'); const a = e.target.closest && e.target.closest('.rows a[href^="#/item/"]'); if (a) trail = [...a.closest('.rows').querySelectorAll('a[href^="#/item/"]')].map(q => q.hash.slice(7)); });
 
 // ---- the family through one person's eyes ----
 const cap = t => t[0].toUpperCase() + t.slice(1), DOUBT = ['birth', 'death'];
@@ -344,12 +344,13 @@ function gist(l) {
   if (s) return s.x.title; if (!first) return l.length === 1 && l[0].x.title || '';
   const w = happened(first); return first.x.text && (w === (first.thing ? T[first.thing].name : nm(first.id))) ? w + ': ' + first.x.text.split(/(?<=[.?!])\s/)[0] : w;
 }
+const disc = id => round(id) || h('span', { class: 'round' }, letter(id));
 /** the picture that stands for a year or a day: one that is surely from then, with your nearest people, or else with people. No picture from then: a round one of who or what it is about */
 function sign(l) {
   const own = theirPics(l), v = e => (plainDate(e.date) ? 1e6 : 0) + (e.t === 'picture' ? 1e5 : 0) + (S ? S.items[e.x.id][0] * 100 : 0) + ((e.x.who || []).length ? 1 : 0);
   if (own.length) { const { x } = own.reduce((a, b) => v(b) > v(a) ? b : a); return [h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy', decoding: 'async', style: aim(x) }), x.kind === 'film' && play()]; }
   const e = l.find(BIG) || !l.some(e => e.t === 'story') && l.find(e => e.t === 'event'), t = l.find(e => e.t === 'story'), x = e ? e.thing && thingPic(e.thing) : t && t.x.items.map(i => items[i]).find(x => x.s && shown(x));
-  const r = e && e.id ? round(e.id) || h('span', { class: 'round' }, letter(e.id)) : x && h('span', { class: 'round' }, e ? thingImg(e.thing, x) : h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' }));
+  const r = e && e.id ? [disc(e.id), e.x.kind === 'partner' && e.x.other && disc(e.x.other)] : x && h('span', { class: 'round' }, e ? thingImg(e.thing, x) : h('img', { src: 'm/' + x.s, alt: '', loading: 'lazy' }));
   return r || h('span', { class: 'round' }, h('span', { class: 'no', 'aria-hidden': 'true' }, (e ? T[e.thing].name : t ? t.x.title : name(l[0].x)).replace(/^the /i, '')[0].toUpperCase()));
 }
 /** a square cut keeps the faces in sight */
@@ -359,16 +360,16 @@ function aim(x) {
   return `object-position:${wide ? p + '% 50%' : '50% ' + p + '%'}`;
 }
 /** a year or a day as one thing to press. Its picture has its own words first, so that nobody takes "Walt died" for what the picture shows */
-function moment(href, head, l, whole) {
+function moment(href, head, l, whole, month) {
   const n = theirPics(l).length, rest = l.filter(e => e.t !== 'event'), one = n && rest.length === 1 && rest[0].x.title, w = [...new Set([one || n && tally(l), n && rest.length === l.length && one ? '' : gist(l), !n && tally(l)].filter(Boolean))], some = l.every(e => /^about /.test(e.date));
-  return h('a', { class: 'moment' + (n ? '' : ' bare'), href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, ...w].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head), w.map((t, k) => h('span', { class: k ? 'gist soft' : 'gist' }, t)));
+  return h('a', { class: 'moment' + (n ? '' : ' bare'), href, 'data-fly': 't:' + href, 'aria-label': [some && 'about', whole || head, ...w].filter(Boolean).join(', ') }, h('span', { class: 'pic' }, sign(l)), h('b', {}, some && h('small', {}, 'about '), head, month && h('small', {}, ' ' + month)), w.map((t, k) => h('span', { class: k ? 'gist soft' : 'gist' }, t)));
 }
 /** where none has a picture of its own they are short lines */
 const moments = l => h('div', { class: 'moments' + (l.every(e => e.getAttribute('class').includes('bare')) ? ' lines-of' : '') }, l);
 /** all that is in one place of time: what happened, stories, films and pictures, documents */
 function contents(l) {
   const of = t => l.filter(e => e.t === t), e = of('event'), s = of('story'), x = of('picture'), p = of('paper'), odd = q => plainDate(q.date) ? '' : say(q.date);
-  const face_ = q => q.thing ? thingPic(q.thing) && h('span', { class: 'round' }, thingImg(q.thing, thingPic(q.thing))) : [round(q.id) || h('span', { class: 'round' }, letter(q.id)), q.x.other && round(q.x.other)];
+  const face_ = q => q.thing ? thingPic(q.thing) && h('span', { class: 'round' }, thingImg(q.thing, thingPic(q.thing))) : [disc(q.id), q.x.other && disc(q.x.other)];
   const row = q => h('a', { class: 'event', href: q.thing ? '#/thing/' + q.thing : '#/person/' + q.id }, h('span', { class: 'faces-of' }, face_(q)), h('span', {}, h('b', {}, happened(q)), q.x.sure === 'maybe' && [' ', h('span', { class: 'maybe' }, 'maybe')],
     h('small', {}, [odd(q), !/^(home|work|school|arrived|left)$/.test(q.x.kind) && q.x.place, q.x.text, !q.thing && DOUBT.includes(q.x.kind) && !q.x.picked && versions(q.id, q.x.kind).length > 1 && 'there is another version'].filter(Boolean).join(' · '))));
   const labels = new Map(x.map(q => [q.x.id, odd(q)]));
@@ -385,20 +386,21 @@ function years_(k) {
   if (!l) return nothing(k);
   const i = B.list.indexOf(k), months = [...new Set(l.map(e => e.at.m).filter(Boolean))].sort((a, b) => a - b), rest = l.filter(e => !e.at.m), SEASONS = { 5.5: 'Spring', 8.5: 'Summer', 11.5: 'Fall', 12.5: 'Winter' };
   return [h('h1', {}, k), steps(i > 0 && ['#/years/' + B.list[i - 1], B.list[i - 1]], ['#/years', 'All years'], i < B.list.length - 1 && ['#/years/' + B.list[i + 1], B.list[i + 1]]),
-    months.map(m => { const all_ = l.filter(e => e.at.m === m), n = SEASONS[m] || M[m - 1], days = [...new Set(all_.map(e => e.at.d).filter(Boolean))].sort((a, b) => a - b), some = all_.filter(e => !e.at.d); return part(n, days.length > 0 && moments(days.map(d => { const key = `${k}-${two(m)}-${two(d)}`; return moment('#/day/' + key, String(d), B.days.get(key), say(key)); })), some.length > 0 && [days.length > 0 && h('h3', {}, 'Some time in ' + n), contents(some)]); }),
+    months.map(m => { const all_ = l.filter(e => e.at.m === m), n = SEASONS[m] || M[m - 1], days = [...new Set(all_.map(e => e.at.d).filter(Boolean))].sort((a, b) => a - b), some = all_.filter(e => !e.at.d); return part(n, days.length > 0 && moments(days.map(d => { const key = `${k}-${two(m)}-${two(d)}`; return moment('#/day/' + key, String(d), B.days.get(key), say(key), n); })), some.length > 0 && [days.length > 0 && h('h3', {}, 'Some time in ' + n), contents(some)]); }),
     rest.length > 0 && part(months.length > 0 && 'Some time in ' + k, contents(rest))];
 }
 function allYears(B) {
   if (!B.years.size) return [h('h1', {}, 'Years'), h('p', { class: 'soft' }, 'Nothing is here yet.')];
   const jump = B.tens.length > 1 && h('nav', { class: 'ages', 'aria-label': 'Decades' }, B.tens.map(t => h('button', { 'data-ten': t, onclick: () => { const e = $('t-' + t); e.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); e.focus({ preventScroll: true }); } }, t))), none = B.years.get('none');
   return [h('h1', {}, 'Years'), jump, B.tens.map(t => { const n = B.list.filter(y => y.slice(0, 3) === t.slice(0, 3)), some = B.years.get(t); return h('section', { id: 't-' + t, class: 'ten', tabindex: -1 }, h('h2', {}, t), n.length > 0 && moments(n.map(y => moment('#/years/' + y, y, B.years.get(y)))), some && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/years/' + t }, `Some time in the ${t}: ${tally(some) || gist(some)}`))); }),
-    none && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/years/none' }, 'No date yet: ' + tally(none))), pictures.filter(shown).length > 0 && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/pictures' }, 'All the pictures in a row'))];
+    B.same.size > 0 && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/day' }, 'Days of the year')), none && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/years/none' }, 'No date yet: ' + tally(none))), pictures.filter(shown).length > 0 && h('p', { class: 'on' }, h('a', { class: 'more', href: '#/pictures' }, 'All the pictures in a row'))];
 }
-/** one day: 1903-12-17. Without a year, 12-17: that day in every year */
+/** one day: 1903-12-17. Without a year, 12-17: that day in every year. Without anything: which days there are */
 function day(k) {
-  const B = book(); if (!/^(\d{4}-)?\d\d-\d\d$/.test(k)) return null;
+  const B = book(); if (!k) return [h('h1', {}, 'Days of the year'), h('p', { class: 'soft', style: 'margin-bottom:26px' }, B.same.size ? 'Every day on which something happened, in any year.' : 'Nothing is known to the day yet.'), M.map((n, m) => { const l = [...B.same.keys()].filter(d => +d.slice(0, 2) === m + 1).sort(); return l.length > 0 && part(n, h('div', { class: 'dates' }, l.map(d => h('a', { href: '#/day/' + d, 'aria-label': dayName(d) }, String(+d.slice(3)))))); })];
+  if (!/^(\d{4}-)?\d\d-\d\d$/.test(k)) return null;
   const same = B.same.get(k.slice(-5)) || [], other = l => moments(l.map(d => moment('#/day/' + d, d.slice(0, 4), B.days.get(d), say(d))));
-  if (k.length === 5) return same.length ? [h('h1', {}, dayName(k)), other(same)] : nothing(dayName(k));
+  if (k.length === 5) { const l = [...B.same.keys()].sort(), i = l.indexOf(k), to = d => d && ['#/day/' + d, dayName(d)]; return i < 0 ? nothing(dayName(k)) : [h('h1', {}, dayName(k)), steps(to(l[i - 1]), ['#/day', 'All days'], to(l[i + 1])), h('p', { class: 'soft', style: 'margin-bottom:20px' }, 'What happened on this day, in every year.'), other(same)]; }
   const l = B.days.get(k), i = B.line.indexOf(k), y = k.slice(0, 4), to = d => d && ['#/day/' + d, say(d).replace(d.startsWith(y) ? ' ' + y : /^$/, '')], rest = same.filter(d => d !== k); if (!l) return nothing(say(k));
   return [h('h1', {}, say(k)), steps(to(B.line[i - 1]), ['#/years/' + y, y], to(B.line[i + 1])), h('section', {}, contents(l)), rest.length > 0 && part(dayName(k.slice(5)) + ' in other years', other(rest))];
 }
@@ -406,7 +408,8 @@ function day(k) {
 function today() {
   const n = new Date(), k = two(n.getMonth() + 1) + '-' + two(n.getDate()), B = book(), l = B.same.get(k); if (!l) return null;
   const d = l.find(d => B.days.get(d).some(e => e.t === 'event')) || l[0], t = B.days.get(d);
-  return h('p', { class: 'today' }, h('a', { class: 'more', href: '#/day/' + (l.length > 1 ? k : d) }, h('span', { class: 'soft' }, `On this day in ${d.slice(0, 4)}: `), gist(t) || tally(t), l.length > 1 && h('span', { class: 'soft' }, l.length > 2 ? `, and in ${l.length - 1} more years` : ', and in ' + l.find(q => q !== d).slice(0, 4))));
+  const more = l.find(q => q !== d), what = t => gist(t) || tally(t);
+  return h('p', { class: 'today' }, h('a', { class: 'more', href: '#/day/' + (more ? k : d) }, h('span', { class: 'soft' }, `On this day in ${d.slice(0, 4)}: `), what(t), l.length === 2 ? [h('span', { class: 'soft' }, `. In ${more.slice(0, 4)}: `), what(B.days.get(more))] : more && h('span', { class: 'soft' }, `, and in ${l.length - 1} more years`)));
 }
 /** a date as a link to its day or its year, when that is there for this reader */
 function whenLink(d) { const a = stand(d), k = `${a.k}-${two(a.m || 0)}-${two(a.d || 0)}`, B = book(); return !d || a.k === 'none' ? d && say(d) : a.d && B.days.has(k) ? h('a', { class: 'link', href: '#/day/' + k }, say(d)) : B.years.has(a.k) ? h('a', { class: 'link', href: '#/years/' + a.k }, say(d)) : say(d); }

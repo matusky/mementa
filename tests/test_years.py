@@ -50,6 +50,7 @@ class Years(unittest.TestCase):
     def test_the_same_day_and_today(self):
         got = self.at('#/day/2008-01-03'); self.assertIn('3 January in other years', got['words']); self.assertIn('#/day/1916-01-03', got['links'])
         front = self.at('#/', today='01-03'); self.assertIn('On this day in 1916: Ida Marsh was born', front['words']); self.assertIn('#/day/01-03', front['links'])
+        self.assertIn('In 2008: Ida, ninety-two', front['words']); self.assertIn('#/day/01-03', self.at('#/day')['links']); self.assertIn('#/day/01-04', self.at('#/day/01-03')['links'])
         self.assertIn('#/day/1964-02-29', self.at('#/', today='02-29')['links'])      # one year only: the line opens the day
         self.assertNotIn('On this day', self.at('#/', today='01-19')['words'])
         self.assertIn('You and Ben married', self.at('#/day/2012-12-31', 'Nora Bell')['words'])

@@ -174,7 +174,7 @@ const ways = {
   async pages() {
     const [site, me, today, ...asked] = process.argv.slice(4), out = {}; if (today !== '-') TODAY = today
     const p = await load(JSON.parse(fs.readFileSync(site + '/data.js', 'utf8').slice('window.FAMILY='.length).trim().replace(/;$/, '')), '#/', site, me === '-' ? null : me), words = e => e.kids.map(k => k instanceof Element ? words(k) : k).join(' ').replace(/\s+/g, ' ').trim()
-    if (asked[0] === '*') asked.splice(0, 1, '#/', '#/years', '#/pictures')
+    if (asked[0] === '*') asked.splice(0, 1, '#/', '#/years', '#/day', '#/pictures')
     for (const page of asked) { await p.go(page); if (process.argv.includes('*')) asked.push(...new Set(p.links().filter(l => /^#\/(years|day)\//.test(l) && !asked.includes(l)))); out[page] = { title: p.title(), words: words(p.main), links: p.links(), names: p.main.querySelectorAll('a').map(a => a.attrs['aria-label']).filter(Boolean) } }
     console.log(JSON.stringify(out))
   },
