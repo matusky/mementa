@@ -3,10 +3,11 @@ import contextlib, io, json, pathlib, shutil, subprocess, sys, tempfile, unittes
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_all import ROOT, command
 from mementa import site, write
+SITE_JS = ROOT / 'mementa/web/site.js'
 
 
 def node(*a):
-    r = subprocess.run([shutil.which('node'), str(ROOT / 'tests/keys.js'), str(ROOT / 'mementa/web/site.js'), *a], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60)
+    r = subprocess.run([shutil.which('node'), str(ROOT / 'tests/keys.js'), str(SITE_JS), *a], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', timeout=60)
     if r.returncode: raise AssertionError(r.stderr)
     return r.stdout
 

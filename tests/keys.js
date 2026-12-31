@@ -1,6 +1,8 @@
 // node keys.js <site.js> <way>      Runs the real site.js in a small stand-in for a browser, and presses the arrow keys on the page of a pet and on the pages of its pictures. test_pets.py starts it.
 // node keys.js <site.js> search                              the same for the keys of the search
 // node keys.js <site.js> find <site> <person or -> <words>...  what the search of a built site finds for this person, as JSON. test_search.py starts both.
+// node keys.js <site.js> years                               the same for the years and the days
+// node keys.js <site.js> pages <site> <person or -> <month-day of today or -> <page>...  what stands on these pages for this person, as JSON: { page: { title, words, links } }; * is every page of years and days that one can reach by pressing. test_years.py starts both.
 'use strict'
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm')
 
@@ -10,6 +12,7 @@ class Element {      // only what these pages use
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }
   get href() { return this.attrs.href } set href(v) { this.attrs.href = v }
   get hash() { return this.attrs.href || '' }
+  get id() { return this.attrs.id || '' }
   get children() { return this.kids.filter(k => k instanceof Element) }
   get firstChild() { return this.kids[0] || null }
   get textContent() { return this.kids.map(k => k instanceof Element ? k.textContent : k).join('') }
@@ -28,10 +31,15 @@ class Element {      // only what these pages use
   remove() { if (this.parentNode) this.parentNode.kids = this.parentNode.kids.filter(q => q !== this); this.parentNode = null }
   addEventListener(what, f) { (this.on[what] ||= []).push(f) }
   setPointerCapture() { }
+  hasAttribute(k) { return k in this.attrs }
+  removeAttribute(k) { delete this.attrs[k] }
+  getBoundingClientRect() { return { top: 0, left: 0, width: 0, height: 0 } }
+  scrollIntoView() { looked = this }
+  scrollTo() { }
   get canFocus() { return !this.disabled && (this.matches('a[href],button,input,summary,video,audio') || 'tabindex' in this.attrs) }
   focus() { if (this.canFocus) focused = this }
 }
-let focused = null
+let focused = null, looked = null, TODAY = null
 
 const year = n => 1911 + 2 * n, what = n => n < 6 ? 'Drawing ' + (n + 1) : 'The film'
 const FAMILY = {
@@ -54,16 +62,17 @@ async function load(FAMILY, hash, site, me) {
   // what a browser says has the focus: never something that is gone, or a button that is switched off
   const active = () => focused && focused.canFocus && focused.up().includes(body) ? focused : body
   const window = {
-    FAMILY, location, scrollY: 0, innerHeight: 900, innerWidth: 1000, scrollTo() { }, setTimeout, clearInterval() { }, setInterval: () => 0, history: { replaceState() { }, pushState(_, __, v) { past.push(hash); hash = v }, back() { if (past.length) to(past.pop()) } },
+    FAMILY, location, scrollY: 0, innerHeight: 900, innerWidth: 1000, scrollTo() { }, setTimeout, requestAnimationFrame: f => setTimeout(f), clearInterval() { }, setInterval: () => 0, history: { replaceState() { }, pushState(_, __, v) { past.push(hash); hash = v }, back() { if (past.length) to(past.pop()) } },
     matchMedia: q => ({ matches: q.includes('reduced-motion') }), localStorage: { getItem: k => me && k.endsWith(' me') ? me : null, setItem() { }, removeItem() { } },
     IntersectionObserver: class { observe() { } disconnect() { } }, ResizeObserver: class { observe() { } },
     addEventListener: (what, f) => { (on[what] ||= []).push(f) },
     document: {
-      body, head: new Element('head'), documentElement: new Element('html'), getElementById: id => ids[id] || null, get activeElement() { return active() },
+      body, head: new Element('head'), documentElement: new Element('html'), getElementById: id => ids[id] || body.querySelector(`[id="${id}"]`), get activeElement() { return active() },
       createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag), querySelector: w => body.querySelector(w), querySelectorAll: w => body.querySelectorAll(w),
     },
   }
   window.window = window
+  if (TODAY) window.Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2030, TODAY.slice(0, 2) - 1, +TODAY.slice(3)) } }      // for the page it is this day
   window.document.head.append = e => {      // a script of the site: it runs, or it is not there
     let there = true; try { vm.runInContext(fs.readFileSync(site + '/' + e.attrs.src, 'utf8'), window) } catch { there = false }
     setTimeout(there ? e.onload : e.onerror)
@@ -90,6 +99,8 @@ async function load(FAMILY, hash, site, me) {
     /** any key; false when the page kept it for itself */
     async tap(key) { const free = send('keydown', active(), { key }); await turn(); return free },
     async type(words) { const e = page.find('.ask-for input'); e.value = words; send('input', e, {}); await turn() },
+    links: () => ids.main.querySelectorAll('a').map(a => a.href),
+    go: async v => { location.hash = v; await turn() },
     back: async () => { window.history.back(); await turn() },
     said: () => page.main.querySelectorAll('p').find(e => e.attrs.role === 'status').textContent,
     async key(name) { send('keydown', active(), { key: 'Arrow' + name }); await turn() },
@@ -146,6 +157,27 @@ const ways = {
     await p.tap('Escape'); assert.equal(p.title(), 'Rex', 'Escape goes back to the page before'); assert.equal(p.active().attrs['aria-label'], 'Search', 'and the focus to the button')
     await p.tap('/'); assert.equal(input().value, '', 'A new search starts empty')
   },
+  async years() {
+    const day = (id, date, kind = 'photo') => [id, { kind, title: 'Drawing ' + id, date, s: id + '.jpg', m: id + '.jpg', r: 1 }]
+    const p = await load({ ...FAMILY, things: {}, items: Object.fromEntries([day('a', '1911-03-04'), day('b', '1911-03-09'), day('c', '1935'), day('d', '1935-03-04')]) }, '#/years')
+    assert.deepEqual(p.links().slice(0, 2), ['#/years/1911', '#/years/1935'])
+    await p.press(p.main.querySelectorAll('button').find(b => b.textContent === '1930s')); assert.equal(looked.attrs.id, 't-1930s', 'A decade is one press away'); assert.equal(p.active(), looked)
+    await p.press(p.find('a[href="#/years/1911"]')); assert.equal(p.title(), '1911'); await p.press(p.find('a[href="#/day/1911-03-04"]')); assert.equal(p.title(), '4 March 1911')
+    await p.key('Right'); assert.equal(p.title(), '9 March 1911', 'The arrow keys go to the next day with something'); await p.key('Right'); assert.equal(p.title(), '4 March 1935'); await p.key('Right'); assert.equal(p.title(), '4 March 1935', 'At the last one it stays')
+    await p.key('Left'); await p.key('Left'); assert.equal(p.title(), '4 March 1911')
+    await p.press(p.main.querySelectorAll('a').find(a => a.textContent.startsWith('1935'))); assert.equal(p.title(), '4 March 1935', 'The same day in another year')
+    for (let n = 0; n < 6; n++) await p.back()
+    assert.equal(p.title(), '1911', 'Back goes the same way'); assert.equal(p.active().href, '#/day/1911-03-04', 'and to the day that was open')
+    await p.back(); assert.equal(p.title(), 'Years'); assert.equal(p.active().href, '#/years/1911')
+    await p.go('#/item/a'); await p.press(p.find('.about a[href="#/day/1911-03-04"]')); assert.equal(p.title(), '4 March 1911', 'The date of a picture opens its day')
+  },
+  async pages() {
+    const [site, me, today, ...asked] = process.argv.slice(4), out = {}; if (today !== '-') TODAY = today
+    const p = await load(JSON.parse(fs.readFileSync(site + '/data.js', 'utf8').slice('window.FAMILY='.length).trim().replace(/;$/, '')), '#/', site, me === '-' ? null : me), words = e => e.kids.map(k => k instanceof Element ? words(k) : k).join(' ').replace(/\s+/g, ' ').trim()
+    if (asked[0] === '*') asked.splice(0, 1, '#/', '#/years', '#/pictures')
+    for (const page of asked) { await p.go(page); if (process.argv.includes('*')) asked.push(...new Set(p.links().filter(l => /^#\/(years|day)\//.test(l) && !asked.includes(l)))); out[page] = { title: p.title(), words: words(p.main), links: p.links(), names: p.main.querySelectorAll('a').map(a => a.attrs['aria-label']).filter(Boolean) } }
+    console.log(JSON.stringify(out))
+  },
   async find() {
     const [site, me, ...asked] = process.argv.slice(4), out = {}
     const p = await load(JSON.parse(fs.readFileSync(site + '/data.js', 'utf8').slice('window.FAMILY='.length).trim().replace(/;$/, '')), '#/', site, me === '-' ? null : me)
@@ -157,4 +189,4 @@ const ways = {
     console.log(JSON.stringify(out))
   },
 }
-ways[process.argv[3]]().then(() => process.argv[3] !== 'find' && console.log('pressed: ' + process.argv[3]), e => { console.error(e); process.exitCode = 1 })
+ways[process.argv[3]]().then(() => !['find', 'pages'].includes(process.argv[3]) && console.log('pressed: ' + process.argv[3]), e => { console.error(e); process.exitCode = 1 })
