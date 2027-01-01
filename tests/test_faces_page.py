@@ -107,7 +107,7 @@ class Naming(Archive):
 
     def test_who_sent_a_file_is_known_by_the_server(self):
         k = dict(body=OTHER.read_bytes() + b'new', Content_Type='application/octet-stream'); st, r = self.ben.post('add?name=b1.jpg&folder=', **k); self.assertEqual(st, 200)
-        self.assertEqual(self.sam.post('added', dict(paths=[r['path']], acc=self.acc['sam'], account=self.acc['sam']))[1], {'new': 1}); i = self.s.one('SELECT id FROM item WHERE path=?', r['path'])[0]; self.assertEqual(self.s.one('SELECT account_id FROM added WHERE id=?', i)[0], self.acc['ben']); self.assertEqual(self.ben.go('GET', '/live/who/')[0], 200)
+        self.assertEqual(self.sam.post('added', dict(paths=[r['path']], acc=self.acc['sam'], account=self.acc['sam']))[1], {'new': 0, 'waits': False}, 'it is not his, so he hears nothing of it'); i = self.s.one('SELECT id FROM item WHERE path=?', r['path'])[0]; self.assertEqual(self.s.one('SELECT account_id FROM added WHERE id=?', i)[0], self.acc['ben']); self.assertEqual(self.ben.go('GET', '/live/who/')[0], 200)
         self.assertEqual(self.ben.post('add?name=b2.jpg', **{**k, 'Origin': 'http://evil.example'})[0], 400)
         accounts.give(self.s, self.acc['sam'], [i]); self.assertEqual(self.s.one('SELECT account_id FROM added WHERE id=?', i)[0], self.acc['ben'])      # nobody takes a photo over
 
@@ -121,7 +121,7 @@ class Naming(Archive):
         def go(name, body=b'{}', **h):
             c = http.client.HTTPConnection('127.0.0.1', int(port), timeout=20); c.request('POST', path + name, body, {**head, **({'Cookie': phone.cookie} if phone.cookie else {}), **h}); r = c.getresponse(); b = r.read(); c.close(); phone.cookie = (r.getheader('Set-Cookie') or phone.cookie or '').split(';')[0]; return r.status, b
         self.assertEqual(go('hello')[0], 200); b = OTHER.read_bytes() + b'phone'; self.assertEqual(go('add?name=p.jpg', b, Origin='http://evil.example')[0], 400); st, r = go('add?name=p.jpg', b); self.assertEqual(st, 200, r); self.assertEqual(go('added', b'{}', **{'Content-Type': 'text/plain'})[0], 400); self.assertEqual(go('added')[0], 200)
-        self.assertEqual([r[0] for r in self.s.all('SELECT a.name FROM added d JOIN account a ON a.id=d.account_id JOIN item i ON i.id=d.id WHERE i.path=?', json.loads(r)['path'])], ['Ben']); self.ben.post('in/out'); self.assertRaises(OSError, go, 'hello')
+        self.assertEqual([r[0] for r in self.s.all('SELECT a.name FROM added d JOIN account a ON a.id=d.account_id JOIN item i ON i.id=d.id WHERE i.path=?', json.loads(r)['path'])], ['Ben']); self.assertEqual([tuple(r) for r in self.s.all('SELECT i.sees, a.name FROM waits w JOIN item i ON i.id=w.item_id JOIN account a ON a.id=w.account_id')], [('held', 'Ben')]); self.ben.post('in/out'); self.assertRaises(OSError, go, 'hello')
 
     # ---- one name for a whole group ----
     def test_one_name_for_a_group_and_only_my_photos(self):

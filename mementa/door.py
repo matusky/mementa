@@ -105,7 +105,7 @@ class Door:
     # the few things that go through, each only for what the door was opened for
     a = property(lambda self: self.work.a)
     added = property(lambda self: self.work.added)
-    came = property(lambda self: self.work.came)
+    sent = property(lambda self: self.work.sent)
     rec_begin = property(lambda self: lambda o: self.work.rec_begin(dict(o, what='told', person=None)))
     rec_more = property(lambda self: self.work.rec_more)
     rec_end = property(lambda self: lambda o: dict(ok=bool(self.work.rec_end(o))))

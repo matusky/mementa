@@ -40,7 +40,7 @@ plain = lambda t: ' '.join(re.findall(r'\w+', t.lower()))
 def add(store, data, look=True):
     if not data.get('said_by'):
         raise Stop('Say who speaks: "said_by".')
-    r = store.one('SELECT id, title, date, path FROM item WHERE id=? OR path=?', data.get('item'), data.get('item'))
+    r = store.one('SELECT id, title, date, path FROM item WHERE (id=? OR path=?) AND id NOT IN (SELECT item_id FROM waits)', data.get('item'), data.get('item'))
     if not r:
         raise Stop(f'There is no recording {data.get("item")}.')
     words = plain(' '.join(x[0] for x in store.all('SELECT text FROM passage WHERE item_id=? ORDER BY n', r['id'])))
