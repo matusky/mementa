@@ -156,6 +156,7 @@ class Who:
         count = collections.Counter(w['id'] for x in self.d['items'].values() for w in x.get('who', []) if w['role'] == 'in')
         self.G = Guess(self.k, count, {i: b for i, b in self.born.items() if 0 < b[0] and b[1] < 9999})
         mine = accounts.mine(s, self.account)
+        self.only_there(s)
         l = faces.waiting(s, mine)
         out, fresh = [], {q['label']: q['alike'] for q in l}
         for g in [q for *_, q in self.said.values()] + l[:MANY]:
@@ -218,6 +219,7 @@ class Who:
             self.look(s, o)
             if not self.by:
                 raise Stop('Say who you are first.')
+            self.only_there(s)
             old = self.said.get(g)
             mine = accounts.mine(s, self.account)
             group = old[3] if old else next((q for q in faces.waiting(s, mine) if q['label'] == g), None)
@@ -250,6 +252,11 @@ class Who:
                 self.said[g] = (a, who, n, group)
             return self.now(s, o)
 
+    def only_there(self, s):
+        """an answer about a group that was thrown away since then is no answer on this page any more"""
+        for g in [g for g, v in self.said.items() if not s.one('SELECT 1 FROM label WHERE id=?', v[3].get('at', g))]:
+            del self.said[g]
+
     def take_back(self, s, g):
         change = self.said[g][2]
         if change:
@@ -270,6 +277,7 @@ class Who:
             i = s.one("SELECT row_id FROM change_row WHERE change_id=? AND tbl='person' AND before IS NULL", n)[0]
             self.added[i] = n
             mine = accounts.mine(s, self.account)
+            self.only_there(s)
             old = self.said.get(g)
             group = old[3] if old else next((q for q in faces.waiting(s, mine) if q['label'] == g), None) if self.account and g else None
             if old:      # another answer before, such as "not in the family"

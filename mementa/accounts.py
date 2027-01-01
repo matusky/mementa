@@ -45,7 +45,7 @@ def proper(name):
 
 
 def begin(store, name):
-    """the account of this name, made when it is not there. Nobody can sign in with a new one until its link was used"""
+    """the account of this name, for the person who keeps the archive: made when it is not there. Nobody can sign in with a new one until its link was used"""
     name = short(name, 60)
     if not name:
         raise Stop('Say who: --by "Name"')
@@ -54,14 +54,34 @@ def begin(store, name):
     if r:
         return r['id']
     with store.change(f'an account for {name}') as ch:
-        return ch.add('account', name=name, person_id=person(store, name), code=once(secrets.token_urlsafe(18)))
+        return ch.add('account', name=name, person_id=person(store, name), known=1, code=once(secrets.token_urlsafe(18)))
+
+
+def trusted(store, name):
+    """-> the account that the keeper may give photos to, or Stop. Anybody at the pages can take a free name, so an account that was made there waits for a yes"""
+    i = begin(store, name)
+    r = store.one('SELECT * FROM account WHERE id=?', i)
+    if not r['known']:
+        raise Stop(f"""Somebody made the account "{r['name']}" on the page, and nobody has said yet that it is {r['name']}. Ask {r['name']}: "Did you make it?"
+Yes: mementa.py account "{r['name']}" --yes
+No: mementa.py account "{r['name']}" makes a link for the real one, and the passcode that somebody chose stops working.""")
+    return i
+
+
+def vouch(store, name):
+    """the person who keeps the archive says that this account belongs to the one whose name it has"""
+    r = find(store, name)
+    if not r:
+        raise Stop(f'There is no account "{name}".')
+    with store.change(f"the account {r['name']} belongs to {r['name']}") as ch:
+        ch.set('account', r['id'], known=1)
 
 
 def link(store, name):
     """-> the word of a link that works once. An old passcode and an old link stop working"""
     i, code = begin(store, name), secrets.token_urlsafe(18)
     with store.change(f'a new link for the account of {short(name, 60)}') as ch:
-        ch.set('account', i, lock=None, code=once(code), **({} if ch.row('account', i)['person_id'] else dict(person_id=person(store, name))))
+        ch.set('account', i, lock=None, known=1, code=once(code), **({} if ch.row('account', i)['person_id'] else dict(person_id=person(store, name))))
     return code
 
 
@@ -96,15 +116,16 @@ def make(store, name, who, word):
 
 def enter(store, i, word, now=time.time):
     """-> the account, or Stop. Who has no passcode yet and who wrote the wrong one get the same answer"""
+    r = store.one('SELECT * FROM account WHERE id=? AND lock IS NOT NULL', str(i))
+    if not r:      # only accounts that are there are counted: made-up ones cannot fill the list, or empty it
+        raise Stop('This is not the passcode.')
+    i = r['id']
     with guard:
         n, t = wrong.get(i, (0, 0))
         if n >= TRIES and now() - t < WAIT:
             raise Stop('That was wrong too often. Please wait a minute.')
         wrong[i] = (n + 1, now())      # counted before it is tried: many at once do not get more tries
-        if len(wrong) > 1000:
-            wrong.clear()
-    r = store.one('SELECT * FROM account WHERE id=? AND lock IS NOT NULL', str(i))
-    if not r or not fits(r['lock'], word):
+    if not fits(r['lock'], word):
         raise Stop('This is not the passcode.')
     with guard:
         wrong.pop(i, None)

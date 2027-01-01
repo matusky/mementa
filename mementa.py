@@ -21,7 +21,7 @@
   mementa.py interview --for Rosa          questions for a talk, to print
   mementa.py propose file.json             things that somebody seems to have said. They wait for a person's yes (propose --help)
   mementa.py tools   |   mementa.py tools get speech --by Rosa       bigger tools: what each does, its size and license. One command each, after a yes
-  mementa.py faces find | forget | file.json   groups of faces: found here, thrown away, or from another program (docs/FACES.md)
+  mementa.py faces find | forget | file.json   groups of faces: found here, thrown away (and the yes with them), or from another program (docs/FACES.md)
   mementa.py pets find | forget            looks for cats and dogs in the pictures, on a Mac; a person names them on the page "Which pet is this?" (docs/THINGS.md)
   mementa.py words <file|all>              writes down what is said in recordings and films
   mementa.py read <file|folder|all>        reads typed letters and printed captions
@@ -77,6 +77,8 @@ def add(s, a):
 def allow(s, what, value, by):
     if not by:
         raise Stop('Say who said so: --by "Name"')
+    if (what, value) == ('faces', 'no'):      # not only from now on: what was found goes too
+        return faces.forget(s, by)
     with s.change(f'{by} said {value} to {what}') as ch:
         i = 'may see ' + what
         if ch.row('setting', i):
@@ -100,6 +102,7 @@ def status(s):
     n_ = pets.waiting(s)
     if n_:
         print(f'  {n_} animals wait for a name: mementa.py serve, and there "Which pet is this?"')
+    old_copy(s)
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
 
@@ -119,6 +122,14 @@ def build(s, a, sample=False):
     d = site.build(s.db, a, a + '/site', sample=sample)
     print(f"Pages: {len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories. {a}/site/index.html")
     report(check.archive(a) + check.pages(a, a + '/site'))
+    old_copy(s)
+
+
+def old_copy(s):
+    """a copy that an older version made for a web host"""
+    at, n = (s.one('SELECT value FROM setting WHERE id=?', i) for i in ('web copy', 'web copy pages'))
+    if at and (not n or int(n[0]) < site.PAGES):
+        print(f'The copy for a web host of {at[0]} was made by an older Mementa. It can show faces without a name to everybody who opens it. Make it again and put it up again: docs/HOST.md')
 
 
 def report(bad):
@@ -156,16 +167,19 @@ def visitor(s, address, who, by, off=False, change=False):
         print('Nobody yet. Without this, everybody sees the family as it is, with full names.')
 
 
-def account(s, name, photos):
+def account(s, name, photos, yes=False):
     """who signs in on the pages of this computer, and who added which photos (docs/FACES.md)"""
+    if name and yes:
+        accounts.vouch(s, name)
+        print(f'Written down: the account {name} belongs to {name}.')
     if name and photos:
         f = photos.strip('/')
         l = accounts.nobodys(s) if f == 'all' else {r['id'] for r in s.all('SELECT id, path FROM item') if r['path'].startswith(f + '/')} & accounts.nobodys(s)
-        print(f'{accounts.give(s, accounts.begin(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
-    elif name:
+        print(f'{accounts.give(s, accounts.trusted(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
+    elif name and not yes:
         print(f'For {name} alone, and only once: start mementa.py serve, and put this behind the address that it gives:\n  live/#in/{accounts.link(s, name)}\nThere {name} chooses a passcode. An old one stops working.')
     for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id) n FROM account a ORDER BY a.name'):
-        print(f"{r['name']}: added {r['n']} files. {'Has a passcode.' if r['lock'] else 'Has no passcode yet. A link for it: mementa.py account ' + json.dumps(r['name'], ensure_ascii=False)}")
+        print(f"{r['name']}: added {r['n']} files. {'Has a passcode.' if r['lock'] and r['known'] else 'Made on the page; nobody has said yet who it is. When it is ' + r['name'] + ': mementa.py account ' + json.dumps(r['name'], ensure_ascii=False) + ' --yes' if r['lock'] else 'Has no passcode yet. A link for it: mementa.py account ' + json.dumps(r['name'], ensure_ascii=False)}")
     rest = len(accounts.nobodys(s))
     if rest:
         print(f'Of {rest} photos nobody said who added them, so nobody is asked about the faces in them. Ask, then: mementa.py account "Name" --photos all')
@@ -190,6 +204,8 @@ def host(s, a, folder, by, me=None):
     with s.change(f'{by} asked for a copy for a web host') as ch:
         now = dict(value=time.strftime('%Y-%m-%d %H:%M:%S'), said_by=by)
         ch.set('setting', 'web copy', **now) if ch.row('setting', 'web copy') else ch.add('setting', id='web copy', **now)
+        now = dict(value=str(site.PAGES), said_by=by)
+        ch.set('setting', 'web copy pages', **now) if ch.row('setting', 'web copy pages') else ch.add('setting', id='web copy pages', **now)
     size = sorted((os.path.getsize(os.path.join(p, f)), f) for p, _, names in os.walk(out) for f in names)
     mb = lambda n: f'{n / 1e6:.1f} MB' if n < 1e9 else f'{n / 1e9:.1f} GB'
     print(f"{len(d['people'])} people, {len(d['items'])} files, {len(d['stories'])} stories in {out}")
@@ -256,8 +272,8 @@ def main():
     cmd('questions', (('--number',), dict(type=int, default=5)), (('--ids',), dict(action='store_true')))
     cmd('find', (('text',), {}))
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
-    cmd('faces', (('file',), dict(help='find, forget, or a file')))
-    cmd('account', (('name',), dict(nargs='?')), (('--photos',), dict(help='all, or a folder such as "photos/box 1"')))
+    cmd('faces', (('file',), dict(help='find, forget, or a file')), by)
+    cmd('account', (('name',), dict(nargs='?')), (('--photos',), dict(help='all, or a folder such as "photos/box 1"')), (('--yes',), dict(action='store_true', help='the account that was made on the page belongs to this person')))
     cmd('pets', (('what',), dict(choices=('find', 'forget'))))
     cmd('where', (('folder',), {}))
     cmd('serve', port)
@@ -285,13 +301,15 @@ def main():
         raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
     s = Store(a + '/archive.sqlite')
     if o.do == 'add':
+        if o.by:
+            accounts.trusted(s, o.by)      # before anything is copied
         there = {r[0] for r in s.all('SELECT id FROM item')}
         if o.src:
             bring.folder(s, o.src)
         add(s, a)
         new_ = [r['id'] for r in s.all('SELECT id FROM item') if r['id'] not in there]
         if o.by and new_:
-            accounts.give(s, accounts.begin(s, o.by), new_)
+            accounts.give(s, accounts.trusted(s, o.by), new_)
             print(f'{o.by} added them.')
         rest = len(accounts.nobodys(s))
         if rest:
@@ -316,8 +334,8 @@ def main():
     elif o.do == 'faces' and o.file == 'find':
         faces.find(s)
     elif o.do == 'faces' and o.file == 'forget':
-        faces.forget(s)
-        print('The measurements and the groups without a name are gone. Names that people gave stay.')
+        faces.forget(s, o.by or 'the person who keeps the archive')
+        print('The measurements and the groups are gone, also from the history. They cannot come back. Names that people gave stay.\nThe answer for faces is "no" now. Before the next search somebody has to say yes again: mementa.py allow faces yes --by "Name"')
     elif o.do == 'pets' and o.what == 'find':
         pets.find(s)
     elif o.do == 'pets':
@@ -350,16 +368,19 @@ def main():
     elif o.do == 'build':
         build(s, a)
     elif o.do == 'serve':
-        if not os.path.exists(a + '/site'):
+        if not site.fresh(a + '/site'):      # also after a new version: the old pages can show groups of faces to everybody
             build(s, a)
         live.run(a, o.port, add)
     elif o.do == 'check':
         return report(check.archive(a, o.all) + (check.pages(a, a + '/site') if os.path.exists(a + '/site') else []))
     elif o.do == 'changes':
         for r in s.all('SELECT c.*, (SELECT count(*) FROM change_row WHERE change_id=c.id) n FROM change c ORDER BY id DESC LIMIT 20'):
-            print(f"{r['id']:4}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['at']))}  {r['n']} rows  {r['why']}{'  (undone)' if r['undone_by'] else ''}")
+            print(f"{r['id']:4}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(r['at']))}  {r['n']} rows  {r['why']}{'  (thrown away for good)' if r['undone_by'] == r['id'] else '  (undone)' if r['undone_by'] else ''}")
     elif o.do == 'undo':
+        may = faces.allowed(s)
         s.undo(o.number)
+        if may and not faces.allowed(s):      # the yes itself was undone
+            faces.forget(s)
         print('It is as it was before.')
     elif o.do == 'backup':
         os.makedirs(o.folder, exist_ok=True)
@@ -377,7 +398,7 @@ def main():
     elif o.do == 'looks':
         looks(s, o.name)
     elif o.do == 'account':
-        account(s, o.name, o.photos)
+        account(s, o.name, o.photos, o.yes)
     elif o.do == 'visitor':
         visitor(s, o.address, o.who, o.by, o.off, o.change)
     elif o.do == 'public':

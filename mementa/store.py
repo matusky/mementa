@@ -97,6 +97,8 @@ class Change:
     def reverse(self, number, keep=None):
         """Look up and undo under the same write lock. A pet that has since been named by hand can stay."""
         c = self.store.one('SELECT * FROM change WHERE id=?', number)
+        if c and c['undone_by'] == number:
+            raise Stop('What this change was about was thrown away for good. It cannot come back.')
         if not c or c['undone_by'] or number == self.id:
             raise Stop('That change is not there, or it is undone already.')
         for r in self.store.all('SELECT * FROM change_row WHERE change_id=? ORDER BY seq DESC', number):
@@ -145,6 +147,20 @@ class Change:
             return False
         self.put(tbl, row_id, {**before, **fields}, before)
         return True
+
+    def burn(self, gone, clean):
+        """Out of the history too, not only out of the tables. gone(tbl, row) -> this row goes; clean(tbl, id, row) -> the row as it may stay. Nothing of this comes back with an undo."""
+        for r in self.store.all('SELECT * FROM change_row'):
+            l = [json.loads(r[k]) if r[k] else None for k in ('before', 'after')]
+            if any(x and gone(r['tbl'], x) for x in l):
+                self.db.execute('DELETE FROM change_row WHERE change_id=? AND seq=?', (r['change_id'], r['seq']))
+                self.seq += 1      # also when nothing else was done: this has to be kept
+                continue
+            new = [x and clean(r['tbl'], r['row_id'], x) for x in l]
+            if new != l:
+                self.db.execute('UPDATE change_row SET before=?, after=? WHERE change_id=? AND seq=?', (*(json.dumps(x, ensure_ascii=False) if x else None for x in new), r['change_id'], r['seq']))
+                self.seq += 1
+        self.db.execute('UPDATE change SET undone_by=id WHERE undone_by IS NULL AND (id=? OR id NOT IN (SELECT change_id FROM change_row))', (self.id,))
 
     def take_out(self, tbl, row_id):
         self.put(tbl, row_id, None, self.row(tbl, row_id))

@@ -32,6 +32,13 @@ def not_ours(headers, file=False):
     return None if file or one('Content-Type') == 'application/json' else 'The page sent something that Mementa does not understand.'
 
 
+def strange(headers):
+    """does a page from elsewhere ask for this? A browser says so itself. Only opening a page is allowed then: a link to it works, and its files go to nobody else.
+    Who sends no word of it is no newer browser; the header in end_headers keeps the answer from a page elsewhere"""
+    site = headers.get_all('Sec-Fetch-Site') or ['none']
+    return site not in (['same-origin'], ['none']) and not (len(site) == 1 and headers.get('Sec-Fetch-Mode') == 'navigate' and headers.get('Sec-Fetch-Dest') == 'document')
+
+
 def handler(site, inside):
     site, inside = os.path.realpath(site), os.path.realpath(inside)
 
@@ -40,6 +47,10 @@ def handler(site, inside):
 
         def log_message(self, *a):
             pass
+
+        def end_headers(self):
+            self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+            super().end_headers()
 
         def no(self, code):
             self.send_response(code)
@@ -50,7 +61,7 @@ def handler(site, inside):
             self.do_GET()
 
         def do_GET(self):
-            if not own(self.headers.get('Host')):
+            if not own(self.headers.get('Host')) or strange(self.headers):
                 return self.no(403)      # a page on the internet that pretends to be this computer
             p = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path).lstrip('/') or 'index.html'
             if '\0' in p or '..' in p.split('/') or p.startswith('.'):

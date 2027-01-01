@@ -1,5 +1,5 @@
 """The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
-import concurrent.futures, json, os, shutil, time
+import concurrent.futures, hashlib, json, os, shutil, time
 from . import looking, picture, public
 from .store import Stop
 
@@ -200,6 +200,27 @@ def media(job):
     return i, said, faces
 
 
+PAGES = 1      # what a copy may hold. 1: no groups of faces without a name. A copy of an older version has them
+
+
+def stamp():
+    """which version of Mementa makes the pages: another one makes them again before it shows them"""
+    h = hashlib.sha256()
+    for f in sorted([*(os.path.join(p, f) for p, _, l in os.walk(WEB) for f in l if not f.startswith('.')), *(os.path.join(os.path.dirname(WEB), f) for f in ('site.py', 'looking.py'))]):
+        with open(f, 'rb') as x:
+            h.update(hashlib.sha256(x.read()).digest())
+    return h.hexdigest()
+
+
+def fresh(out):
+    """were these pages made by this version?"""
+    try:
+        with open(out + '/.version', encoding='utf-8') as f:
+            return f.read() == stamp()
+    except OSError:
+        return False
+
+
 def build(db, folder, out, who='family', say=print, sample=False, host=False, me=None):
     """host: the pages of the family with real files in place of pointers, for a web host. me: only what is on the side of this person; the rest is not in the folder at all"""
     data, paths = collect(db, who)
@@ -249,6 +270,9 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False, me
             f.write('/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n')
     with open(new + '/.made-by-mementa', 'w', encoding='utf-8') as f:
         f.write('host' if host else who)
+    if not host and who != 'public':
+        with open(new + '/.version', 'w', encoding='utf-8') as f:
+            f.write(stamp())
     if os.path.exists(out):
         shutil.rmtree(out)      # made by Mementa; no original lies in it, only pointers
     os.rename(new, out)

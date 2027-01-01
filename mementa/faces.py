@@ -1,5 +1,5 @@
 """Groups of faces from the tool "faces". The measurements stay in cache/faces; "forget" throws them away. The person who added the pictures gives the names, and nobody else sees the groups (who.py, tap.py)."""
-import json, os, shutil
+import json, os, shutil, time
 from . import accounts, picture, tools
 from .dates import year
 from .imports.takeout import label
@@ -23,6 +23,7 @@ def alone(store, add=None):
     l = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else []
     if add:
         l += [a for a in add if a not in l]
+    if add and allowed(store):
         os.makedirs(keep(store), exist_ok=True)
         with open(f, 'w', encoding='utf-8') as h:
             json.dump(l, h)
@@ -41,6 +42,8 @@ LIKE, CLEAR = .42, .05      # how alike a face is to somebody, and how much more
 
 def kept(store, name):
     """a list of the last "faces find". They lie beside the measurements, and go with them"""
+    if not allowed(store):
+        return {}
     try:
         with open(f'{keep(store)}/{name}.json', encoding='utf-8') as f:
             return json.load(f)
@@ -49,6 +52,15 @@ def kept(store, name):
 
 
 def find(store, say=print):
+    """looks for faces. When somebody takes the yes back while it is at work, nothing of it stays"""
+    try:
+        search(store, say)
+    finally:
+        if not allowed(store):
+            sweep(store)
+
+
+def search(store, say):
     """every picture is measured once. The groups are made for each person who added pictures, out of theirs alone"""
     if not allowed(store):
         raise Stop('Ask first: "May a program on this computer measure the faces in your pictures?" (docs/FACES.md) Then: mementa.py allow faces yes --by "Name"')
@@ -68,6 +80,8 @@ def find(store, say=print):
     got = tools.helper('faces', 'faces.py', dict(items=items, keep=keep(store)), lambda l: 'done' in l and say(f"{l['done']} of {l['of']} pictures"))
     groups, lists = [g for g in got if 'faces' in g], dict(like={}, alike={}, near={}, parts={}, members={}, boxes={g['there']: g['boxes'] for g in got if 'there' in g})
     with store.change('groups of faces, found on this computer') as ch:
+        if not allowed(store):
+            raise Stop('The yes for faces was taken back. Nothing was kept.')
         for r in store.all('SELECT * FROM label WHERE system=? AND person_id IS NULL AND id NOT IN (SELECT row_id FROM unknown)', FACES):
             for x in store.all('SELECT id FROM item_label WHERE label_id=?', r['id']):
                 ch.take_out('item_label', x[0])
@@ -134,11 +148,11 @@ def best(alike, no=()):
 
 def waiting(store, of=None):
     """the groups without a name, the largest first: [{label, faces: [{item, box}], alike: {person id: how alike}}]. of: only the faces in these pictures"""
-    alike, out = likes(store), []
+    alike, out, may = likes(store), [], allowed(store)
     for l in store.all("SELECT * FROM label WHERE person_id IS NULL AND id NOT IN (SELECT row_id FROM unknown WHERE about='label') ORDER BY rowid"):
         f = [dict(item=x['item_id'], box=json.loads(x['box']) if x['box'] else None) for x in store.all("SELECT x.* FROM item_label x JOIN item i ON i.id=x.item_id WHERE x.label_id=? AND i.sees<>'held' ORDER BY x.rowid", l['id']) if of is None or x['item_id'] in of]
-        if f:
-            own = l['system'] == FACES
+        own = l['system'] == FACES
+        if f and (may or not own):
             out.append(dict(label=l['id'], text=l['text'], says=None if own else f'{l["system"]} calls this face "{l["text"]}"', faces=f, alike=alike.get(l['text'].partition('.')[0], {}) if own else {}))
     return sorted(out, key=lambda g: -len(g['faces']))
 
@@ -204,12 +218,34 @@ def split(store, label_id, items):
     return len(rows)
 
 
-def forget(store):
-    """throws the measurements away. Names that people gave stay."""
-    if os.path.isdir(keep(store)):
-        shutil.rmtree(keep(store))      # made by "faces find", nothing else lies in it
-    with store.change('the groups of faces without a name are forgotten') as ch:
-        for r in store.all('SELECT * FROM label WHERE system=? AND person_id IS NULL', FACES):
-            for x in store.all('SELECT id FROM item_label WHERE label_id=?', r['id']):
-                ch.take_out('item_label', x[0])
-            ch.take_out('label', r['id'])
+def sweep(store):
+    """the measurements. They were made by "faces find", and nothing else lies in the folder"""
+    for _ in range(20):      # a search that is still at work can write one more
+        shutil.rmtree(keep(store), ignore_errors=True)
+        if not os.path.exists(keep(store)):
+            return
+        time.sleep(.1)
+    raise Stop(f'The measurements could not be thrown away: {keep(store)}')
+
+
+def forget(store, by=None):
+    """throws everything away that the program found: measurements, groups, where the faces without a name are, also in the history. Names that people gave stay, with the place of the face.
+    by: who takes the yes back"""
+    with store.change(f'{by} said no to faces, and all that was found is thrown away' if by else 'all that was found about faces is thrown away') as ch:
+        if by:
+            new = dict(value='no', said_by=by)
+            ch.set('setting', 'may see faces', **new) if ch.row('setting', 'may see faces') else ch.add('setting', id='may see faces', **new)
+        ids = {r['id'] for r in store.all('SELECT id FROM label WHERE system=?', FACES)}
+        for r in store.all("SELECT before, after FROM change_row WHERE tbl='label'"):
+            ids |= {x['id'] for x in (json.loads(r[k]) for k in ('before', 'after') if r[k]) if x['system'] == FACES}
+        for t, c in (('item_label', 'label_id'), ('unknown', 'row_id'), ('label', 'id')):
+            for r in store.all(f'SELECT id, {c} x FROM {t}'):
+                if r['x'] in ids:
+                    ch.take_out(t, r['id'])
+        for r in store.all('SELECT id FROM not_them'):
+            ch.take_out('not_them', r['id'])
+        now = {r['id']: r['box'] for r in store.all('SELECT id, box FROM item_person')}
+        ch.burn(lambda t, x: t == 'not_them' or t == 'label' and x['id'] in ids or t == 'item_label' and x['label_id'] in ids or t == 'unknown' and x['row_id'] in ids,
+                lambda t, i, x: dict(x, box=None) if t == 'item_person' and x['box'] and x['box'] != now.get(i) else x)
+    sweep(store)
+    store.db.execute('VACUUM')      # the file keeps no rest of what was in it

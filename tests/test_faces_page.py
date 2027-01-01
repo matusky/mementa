@@ -4,6 +4,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_all import ROOT, command
 from test_more import OTHER, PHOTO, Archive
+from mementa.store import Stop
 from mementa import accounts, door, faces, live, questions, serve, site, tools, write
 import threading
 quiet = lambda: contextlib.redirect_stdout(io.StringIO())
@@ -84,7 +85,7 @@ class Naming(Archive):
             s = p.post('state')[1]; self.assertNotIn('faces', s['waits']); self.assertFalse(s['mine']); self.assertFalse(s['looking'])
         t = self.rosa.go('GET', '/')[1].decode(); self.assertIn('live/who/', t); self.assertIn('live/tap/tap.js', t); self.assertEqual(self.rosa.post('state')[1]['waits']['faces'], 2)
         other = json.dumps(self.cards(self.sam)) + json.dumps(self.sam.post('tap/state')[1]); self.assertFalse([n for n in ('r1', 'r2', 'r3', 'x') if self.i[n] in other])
-        q = json.dumps(questions.ask(self.s), ensure_ascii=False); self.assertIn('faces wait for Rosa', q); self.assertFalse([g for g in groups if g in q])
+        q = json.dumps(questions.ask(self.s), ensure_ascii=False); self.assertIn('2 groups of faces wait for Rosa', q); self.assertIn('1 group of faces waits for Sam', q); self.assertFalse([g for g in groups if g in q])
         for f in pathlib.Path(self.a, 'site').rglob('*.js'): self.assertFalse([g for g in groups if g in f.read_text('utf-8')], f)
 
     def test_the_program_is_told_whose_photo_it_is(self):
@@ -183,6 +184,106 @@ class Naming(Archive):
             add('n1'); f.assert_not_called()
             with quiet(): command.allow(self.s, 'faces', 'yes', 'Rosa')
             add('n2'); f.assert_called()
+
+    # ---- what a fresh reader found ----
+    def serve_once(self):
+        """mementa.py serve, without the serving -> what it says"""
+        out = io.StringIO()
+        with mock.patch.object(live, 'run') as r, mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'serve']), contextlib.redirect_stdout(out): command.main()
+        r.assert_called_once(); return out.getvalue()
+
+    def test_the_pages_of_an_older_version_are_made_again(self):
+        d = pathlib.Path(self.a, 'site'); data = d / 'data.js'; old = data.read_text('utf-8').replace('"who":', '"labels":["group 3"],"who":') + '//group 3'; data.write_text(old, 'utf-8'); (d / '.version').unlink(missing_ok=True); self.serve_once(); self.assertNotIn('group 3', data.read_text('utf-8'))
+        was = data.stat().st_mtime_ns; self.serve_once(); self.assertEqual(data.stat().st_mtime_ns, was)      # once is enough
+        (d / '.version').write_text('another', 'utf-8'); self.serve_once(); self.assertNotEqual(data.stat().st_mtime_ns, was); self.assertEqual(self.out.go('GET', '/.version')[0], 404)
+
+    def test_a_copy_of_an_older_version_is_told_about(self):
+        with self.s.change('a copy, as the older version wrote it down') as ch: ch.add('setting', id='web copy', value='2026-12-30 10:00:00', said_by='Rosa')
+        def status():
+            with contextlib.redirect_stdout(io.StringIO()) as o: command.status(self.s)
+            return o.getvalue()
+        self.assertIn('Make it again', status())
+        with quiet(): command.host(self.s, self.a, self.t + '/copy', 'Rosa')
+        self.assertNotIn('Make it again', status())
+
+    def left(self):
+        """everything of the program that is still somewhere in the archive"""
+        self.s.db.execute('PRAGMA wal_checkpoint'); l = [f'history: {r["tbl"]}' for r in self.s.all("SELECT * FROM change_row WHERE tbl IN ('item_label', 'label', 'not_them')")]
+        l += [f'{t}' for t in ('label', 'item_label', 'not_them') if self.s.one(f'SELECT count(*) FROM {t}')[0]] + [f'file {f}' for f in ('.measured',) if pathlib.Path(faces.keep(self.s)).exists()]
+        b = pathlib.Path(self.a, 'archive.sqlite').read_bytes(); return l + [f'in the file: {x}' for x in (json.dumps(MIDDLE), json.dumps(RIGHT)) if x.encode() in b]
+
+    def test_a_yes_that_is_taken_back(self):
+        g = next(c for c in self.cards(self.rosa) if c['n'] == 3); self.rosa.post('who/answer', dict(g=g['id'], a='who', who=self.kate)); self.save(self.rosa, 'r1', do='none', box=RIGHT); self.save(self.rosa, 'r1', do='name', person=self.otto, box=MIDDLE); self.save(self.rosa, 'r1', do='off', box=MIDDLE); self.assertTrue(self.left())
+        number = self.s.one('SELECT max(id) FROM change')[0]
+        with quiet(): command.allow(self.s, 'faces', 'no', 'Rosa')
+        self.assertEqual(self.left(), []); self.assertFalse(faces.allowed(self.s)); self.assertEqual(faces.waiting(self.s), []); self.assertEqual(self.cards(self.rosa), []); self.assertEqual(self.rosa.post('state')[1]['waits']['faces'], 0); self.assertEqual(self.photo(self.rosa, 'r2')['faces'], [dict(box=LEFT, who=self.kate, how='yes', add=True)])
+        for n in range(self.s.one('SELECT max(id) FROM change')[0], 0, -1):
+            with contextlib.suppress(Stop), quiet(): self.s.undo(n)
+        self.assertEqual(self.left(), []); self.assertFalse(faces.allowed(self.s)); self.assertGreater(number, 0)
+
+    def test_forget_is_a_no_too(self):
+        with quiet(), mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'faces', 'forget']): command.main()
+        self.assertFalse(faces.allowed(self.s)); self.assertEqual(self.left(), []); self.assertRaises(Stop, faces.find, self.s)
+
+    def test_an_undone_yes_is_a_no(self):
+        n = self.s.one("SELECT max(id) FROM change WHERE why LIKE '%said yes to faces%'")[0]
+        with quiet(), mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'undo', str(n)]): command.main()
+        self.assertFalse(faces.allowed(self.s)); self.assertEqual(self.left(), [])
+
+    def test_a_no_while_the_program_is_at_work(self):
+        def work(*a, **k):
+            faces.forget(self.s, 'Rosa') if 'by' in faces.forget.__code__.co_varnames else command.allow(self.s, 'faces', 'no', 'Rosa'); pathlib.Path(faces.keep(self.s)).mkdir(parents=True, exist_ok=True); pathlib.Path(faces.keep(self.s), 'x.npy').write_bytes(b'x'); return [dict(faces=[dict(item=self.i['r1'], box=LEFT)], like=[], alike={})]
+        with mock.patch.object(tools, 'need'), mock.patch.object(tools, 'helper', work), quiet(): self.assertRaises(Stop, faces.find, self.s, lambda *_: 0)
+        self.assertEqual(self.left(), [])
+
+    def test_made_up_accounts_do_not_empty_the_limit(self):
+        for _ in range(5): self.out.post('in/enter', dict(id=self.acc['rosa'], word='wrong one'))
+        for n in range(1100):
+            with contextlib.suppress(Stop): accounts.enter(self.s, f'made-up {n}', 'x')
+        self.assertIn('wait a minute', self.out.post('in/enter', dict(id=self.acc['rosa'], word='rosa word'))[1].get('error', '')); self.assertEqual(list(accounts.wrong), [self.acc['rosa']])
+
+    def test_a_name_that_somebody_took_gets_no_photos(self):
+        p = Person(self); self.assertEqual(p.post('in/enter', dict(new=True, name='Grandma', word='not grandma'))[0], 200); (pathlib.Path(self.a, 'originals/photos/g.jpg')).write_bytes(PHOTO.read_bytes() + b'g')
+        def do(*a):
+            with contextlib.redirect_stdout(io.StringIO()) as o, mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, *a]):
+                try: command.main()
+                except (Stop, SystemExit) as e: return f'stopped {e}' + o.getvalue()
+            return o.getvalue()
+        count = lambda: self.s.one("SELECT count(*) FROM added d JOIN account a ON a.id=d.account_id WHERE a.name='Grandma'")[0]
+        for a in (('add', '--by', 'Grandma'), ('add', '--by', 'grandma'), ('account', 'Grandma', '--photos', 'all')): do(*a); self.assertEqual(count(), 0, a)
+        self.assertEqual(p.go('GET', '/live/who/')[0], 404); self.assertIn('--yes', do('account')); do('account', 'Grandma', '--yes'); do('account', 'Grandma', '--photos', 'photos'); self.assertGreater(count(), 0)
+        q = Person(self); q.post('in/enter', dict(new=True, name='Lin', word='not lin at all')); self.assertEqual(q.post('in/state')[1]['me'], 'Lin'); do('account', 'Lin'); self.assertEqual(q.post('in/state')[1]['me'], None)      # a link for the real one ends it
+
+    def test_another_page_in_the_browser_reads_nothing(self):
+        m = next(p.name for p in pathlib.Path(self.a, 'site/m').iterdir()); wrong = []
+        for who in (self.out, self.rosa):
+            for path in ('', 'index.html', 'data.js', 'site.js', 'site.css', 'm/' + m, 'live/', 'live/live.js', 'live/people/', 'live/who/', 'live/who/who.js', 'live/tap/tap.js', 'live/pets/', 'live/house/', 'nothing'):
+                own_ = who.go('GET', '/' + path)[0]
+                for s in ('cross-site', 'same-site', 'strange'):
+                    for mode, dest in (('no-cors', 'script'), ('no-cors', 'image'), ('cors', 'empty'), ('navigate', 'iframe'), ('navigate', 'embed')):
+                        for m_ in ('GET', 'HEAD'):
+                            if who.go(m_, '/' + path, Sec_Fetch_Site=s, Sec_Fetch_Mode=mode, Sec_Fetch_Dest=dest) != (403, b''): wrong.append((path, s, mode, dest))
+                    if who.go('GET', '/' + path, Sec_Fetch_Site=s, Sec_Fetch_Mode='navigate', Sec_Fetch_Dest='document')[0] != own_: wrong.append((path, 'a link'))      # a link opens the page
+                for s in ('same-origin', 'none'):
+                    if who.go('GET', '/' + path, Sec_Fetch_Site=s, Sec_Fetch_Mode='no-cors', Sec_Fetch_Dest='script')[0] != own_: wrong.append((path, s))
+        self.assertEqual(wrong, [])
+
+    def test_every_answer_is_for_these_pages_only(self):
+        for path, h in (('', {}), ('data.js', {}), ('live/', {}), ('nothing', {}), ('data.js', dict(Sec_Fetch_Site='cross-site')), ('data.js', dict(Range='bytes=0-3'))):
+            c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20); c.request('GET', '/' + path, headers={k.replace('_', '-'): v for k, v in h.items()}); r = c.getresponse(); r.read(); c.close(); self.assertEqual(r.headers.get_all('Cross-Origin-Resource-Policy'), ['same-origin'], path)
+        d = door.Door(self.w, 'add', [], ip='127.0.0.1'); self.addCleanup(d.close)
+        for site_, mode, dest, want_ in (('none', 'navigate', 'document', 200), ('cross-site', 'navigate', 'document', 200), ('cross-site', 'no-cors', 'script', 403)):
+            c = http.client.HTTPConnection('127.0.0.1', d.port, timeout=20); c.request('GET', f'/{d.secret}/', headers={'Sec-Fetch-Site': site_, 'Sec-Fetch-Mode': mode, 'Sec-Fetch-Dest': dest}); r = c.getresponse(); r.read(); c.close(); self.assertEqual((r.status, r.getheader('Cross-Origin-Resource-Policy')), (want_, 'same-origin'), site_ + dest)
+
+    def test_the_words_are_true(self):
+        read = lambda f: re.sub(r'\s+', ' ', (ROOT / f).read_text('utf-8')); never = 'The program never writes a name by itself'
+        for f in ('README.md', 'docs/FACES.md') + (('page/index.html', 'page/where.html') if (ROOT / 'page').exists() else ()):
+            t = read(f); self.assertIn(never, t, f); self.assertIn('also add a name to a photo', t, f)
+            for w in ('only when that person', 'until that person says yes', 'nobody else is asked'): self.assertNotIn(w, t, f)
+        for f in ('README.md', 'docs/FACES.md') + (('page/index.html',) if (ROOT / 'page').exists() else ()): self.assertIn('only with samples. ', read(f), f); self.assertIn('the order of the likely names, was also measured with the films and photos of one family', read(f), f)
+        if (ROOT / 'page').exists(): t = read('page/where.html'); self.assertIn('how many groups of faces wait for whom', t); self.assertIn('taken from the internet for research', t)
+        t = read('START.md'); self.assertIn('This includes children and guests.', t); self.assertIn('Never go back to an older Mementa', t); self.assertIn('make that copy again', t); self.assertIn('Make it again', read('docs/HOST.md'))
+        t = read('mementa/live-pages/live.js'); self.assertIn('You stay signed in until you press', t); self.assertIn("top_(I.me || 'Sign in')", t)
 
     def test_nothing_is_sent_anywhere(self):
         for f in ('live-pages/tap.js', 'live-pages/who.js', 'accounts.py', 'tap.py', 'faces.py'): self.assertNotRegex(re.sub(r'http://(127\.0\.0\.1|www\.w3\.org)', '', (ROOT / 'mementa' / f).read_text('utf-8')), r'https?://[a-z]', f)

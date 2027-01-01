@@ -159,11 +159,15 @@ python3 mementa.py tools get speech --by "Rosa"
 | many photos of one house, and they wonder where in it each was taken | `where` | an early extra: say so, and what it cannot do yet, before they say yes. Read `docs/WHERE.md`; `mementa.py serve`, and there `/live/house/`. They mark two known sizes, not you |
 | a picture that they want repaired | `repair`, and only on request `scratches`, `portraits`, `color` | the button on the picture's page, or `mementa.py repair <id> --do edges,dust --by "Rosa"`; read `docs/REPAIR.md` |
 
-**Naming faces.** Ask first, in these words: "May a program on this computer measure the faces in your photos, to put those that look alike together? No photo and no name is sent anywhere. You can throw the measurements away." Read `docs/FACES.md` for what to know about it. After the yes:
+**Naming faces.** Ask first, in these words: "May a program on this computer measure the faces in your photos, to put those that look alike together? This includes children and guests. No photo and no name is sent anywhere. You can take the yes back at any time, and then the measurements and groups are thrown away." Read `docs/FACES.md` for what to know about it. After the yes:
 
 1. `python3 mementa.py tools get faces --by "Rosa"`, `python3 mementa.py allow faces yes --by "Rosa"`, then `python3 mementa.py faces find`.
 2. `python3 mementa.py account "Rosa"` prints a link that works once. Give it to Rosa, and only to Rosa. She chooses a passcode herself; never ask for it.
 3. Rosa opens **Who is this?** and gives one name for each group. On an open photo she can press **Name the faces**, tap a face, and choose a name, or tap a face that was missed.
+
+Did somebody make an account on the page already? `add --by` and `--photos` then stop and ask whether it is really that person. Ask the person; do not answer it yourself.
+
+They take the yes back? `python3 mementa.py allow faces no --by "Rosa"` throws away what was found. It cannot come back.
 
 Everybody who adds photos does this for their own. Nobody else sees the questions on the pages. Do not open the groups yourself, and do not say who you think it is.
 
@@ -177,6 +181,12 @@ After an interview, and only when you may read words: look in the lines for fact
 ## Going on with an archive that is there already
 
 Run `status`, then `questions`, and go to step 4. Do not run `new` again.
+
+Is this a newer Mementa than the one that made the archive?
+
+- Run `build` once, and `serve` again. Older pages can show groups of faces without a name to everybody.
+- Is there a copy on a web host or on a stick? Tell them: "Please let me make that copy again. The old one can show faces without a name." Then `docs/HOST.md`, with their yes as always.
+- Never go back to an older Mementa with this archive. The older one does not know who added which photo. It would ask everybody at the pages about all faces again, also about those of somebody else.
 
 ## Only when they ask
 

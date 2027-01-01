@@ -663,7 +663,7 @@ def handler(work):
 
         def do_GET(self):
             p = self.path.partition('?')[0]
-            if not self.here():
+            if not self.here() or serve.strange(self.headers):
                 return self.no(403)
             if p in ('/', '/index.html'):      # the folder of pages knows nothing of data-more: a copy of it has no word of these pages
                 return self.front()

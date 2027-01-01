@@ -50,6 +50,8 @@ class Door:
                 return bool(d.guest and c and secrets.compare_digest(c[1].encode(errors='replace'), d.guest.encode()))
 
             def do_GET(self):
+                if serve.strange(self.headers):
+                    return self.no(403)
                 p = self.inside()
                 if p == '':
                     with open(PAGES + '/live.html', encoding='utf-8') as f:

@@ -1,10 +1,11 @@
 # Finding faces with a program
 
-A program on your computer can find the faces in your pictures and put those that look alike together. It gives groups, and it may ask "Is this Kate?" **It never writes a name by itself.** The person who added the photos says who it is, and nobody else is asked.
+A program on your computer can find the faces in your pictures and put those that look alike together. It gives groups, and it may ask "Is this Kate?" **The program never writes a name by itself.** The page with these questions is only for the person who added the photos. Anyone using the pages can also add a name to a photo, for example with "What's in this?".
 
 ## Before you say yes
 
-- Nothing leaves the computer. The measurements lie in `cache/faces` of the archive; `mementa.py faces forget` throws them away, and the names that people gave stay.
+- Nothing leaves the computer. The measurements lie in `cache/faces` of the archive.
+- **You can take the yes back at any time:** `mementa.py allow faces no --by "Rosa"`, or `mementa.py faces forget`. Both do the same. The measurements, the groups, and the answers "Not family" are gone, also from the history, and `undo` does not bring them back. The questions stop. Names that people gave stay, and with them the place of the face on the photo. A backup that you made before still has the groups. Delete it if it should not.
 - The groups, the faces without a name, and the page that asks are only for the person who added those photos. Everybody else's pages do not show them and have no link to them. Names that were given are on the pages for the whole family.
 - The passcode for this is for the pages. It is no lock on the files: whoever can open the folder of the archive can read what is in it, and so can an AI that works there.
 - The groups, the measurements, the passcodes and the faces without a name are not in a copy for a web host (`docs/HOST.md`). Names that were given are in it.
@@ -26,7 +27,7 @@ python3 mementa.py serve
 
 The third line says that Rosa added all photos of which nobody has said it yet. For one folder write `--photos "photos/box 1"`; for new ones `mementa.py add --by "Rosa"`. Who signs in on the page and adds photos there needs none of this: Mementa knows who it was, and looks for the faces by itself afterwards.
 
-**Sign in.** On the page press **Sign in**. A person who is new writes a name and chooses a passcode. For somebody who has photos already, or who forgot the passcode, `mementa.py account "Rosa"` prints a link that works once. The passcode is kept as a checksum, never as the word itself.
+**Sign in.** On the page press **Sign in**. A person who is new writes a name and chooses a passcode. Anybody at the pages can take a name that is free, so Mementa gives such an account no photos with `--by` or `--photos` before the person who keeps the archive said yes: `mementa.py account "Rosa" --yes`. A sign-in lasts until "Sign out" or until Mementa stops. For somebody who has photos already, or who forgot the passcode, `mementa.py account "Rosa"` prints a link that works once. The passcode is kept as a checksum, never as the word itself.
 
 **Who is this?** One question for each group of faces. Press a face that is somebody else, and it leaves the group. Press the person, or "Somebody else" for the list of everybody. **Not one person** makes smaller groups. **Not in the family** and **Not sure** are answers too. **Take back** undoes the last one.
 
@@ -45,7 +46,7 @@ Mementa does not decide. A likely name is a question until a person says yes. It
 
 A reason is not a proof, and nothing is written until a person presses. Who was not born yet, or was dead, or is seen beside the face, stands at the end of the list, under a button. Nobody is left out.
 
-How well it does this was measured with the films and photos of one family. Names that a person had given were hidden, and pictures were tried that the order had not learned from. For somebody who has other named faces, the first one was right in 96 of 100, and the likeness alone was a little better (98). For somebody of whom no face has a name yet, likeness can say nothing: there the family put the right one first in 37 of 100, and under the first three in 60. When others in the picture had names, it was 51 and 76. One family is not every family: look at the face, not at the order.
+We have tried the whole of Mementa only with samples. This one part, the order of the likely names, was also measured with the films and photos of one family. Names that a person had given were hidden, and pictures were tried that the order had not learned from. For somebody who has other named faces, the first one was right in 96 of 100, and the likeness alone was a little better (98). For somebody of whom no face has a name yet, likeness can say nothing: there the family put the right one first in 37 of 100, and under the first three in 60. When others in the picture had names, it was 51 and 76. One family is not every family: look at the face, not at the order.
 
 ## One way to name everybody
 
