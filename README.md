@@ -19,6 +19,7 @@ You build the site on your own computer with your own AI app. Then you can keep 
 - **Letters and documents.** Add PDFs, Word files, and scans, and link them to people.
 - **Family tree.** Bring one from another program, or build it as you talk.
 - **Your own view.** Say which one you are. Your closest people come first, by the names you use: Dad for you, Grandpa Joe for your daughter ([how](docs/LOOKING.md)).
+- **Years.** Open a year to see its months and days, and what happened on the same day in other years.
 - **Search.** Type a name, a nickname, a place, a year, or a word. It forgives a wrong letter.
 - **Stories.** Each story opens with its people, photos, and films.
 - **Interviews.** Get one good question at a time, and record the answer.
