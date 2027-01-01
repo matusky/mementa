@@ -346,7 +346,7 @@
    "do": "fact",
    "person": "Ezra Marsh",
    "kind": "birth",
-   "date": "1884",
+   "date": "about 1884",
    "place": "Cedar Fork"
   },
   {
@@ -374,63 +374,63 @@
    "do": "fact",
    "person": "Walt Marsh",
    "kind": "death",
-   "date": "1988",
+   "date": "1988-11-22",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Ida Marsh",
    "kind": "birth",
-   "date": "1916",
+   "date": "1916-01-03",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Ida Marsh",
    "kind": "death",
-   "date": "2010",
+   "date": "2010-02-11",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "June Dorsey",
    "kind": "birth",
-   "date": "1938",
+   "date": "1938-05-21",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Ray Dorsey",
    "kind": "birth",
-   "date": "1936",
+   "date": "1936-02",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Ray Dorsey",
    "kind": "death",
-   "date": "2011",
+   "date": "2011-08-19",
    "place": "Bayou Sorrel"
   },
   {
    "do": "fact",
    "person": "Cal Dorsey",
    "kind": "birth",
-   "date": "1970",
+   "date": "1970-01-02",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Joe Marsh",
    "kind": "birth",
-   "date": "1941",
+   "date": "1941-09-30",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Carol Marsh",
    "kind": "birth",
-   "date": "1942",
+   "date": "1942-04-14",
    "place": "Cedar Fork"
   },
   {
@@ -458,56 +458,56 @@
    "do": "fact",
    "person": "Helen Teller",
    "kind": "death",
-   "date": "1996",
+   "date": "1996-04-02",
    "place": "Pittsburgh"
   },
   {
    "do": "fact",
    "person": "Pete Teller",
    "kind": "birth",
-   "date": "1944",
+   "date": "1944-01-05",
    "place": "Pittsburgh"
   },
   {
    "do": "fact",
    "person": "Dan Marsh",
    "kind": "birth",
-   "date": "1962",
+   "date": "1962-08-11",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Beth Lowell",
    "kind": "birth",
-   "date": "1964",
+   "date": "1964-02-29",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Mike Marsh",
    "kind": "birth",
-   "date": "1968",
+   "date": "1968-11-06",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Anna Marsh",
    "kind": "birth",
-   "date": "1971",
+   "date": "1971-01-04",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Will Marsh",
    "kind": "birth",
-   "date": "1994",
+   "date": "1994-05-03",
    "place": "Cedar Fork"
   },
   {
    "do": "fact",
    "person": "Kate Lowell",
    "kind": "birth",
-   "date": "1992",
+   "date": "1992-11-12",
    "place": "Cedar Fork"
   },
   {
@@ -521,42 +521,42 @@
    "do": "fact",
    "person": "Henry Bell",
    "kind": "death",
-   "date": "1994",
+   "date": "1994-03-08",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Etta Bell",
    "kind": "birth",
-   "date": "1922",
+   "date": "1922-01-01",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Etta Bell",
    "kind": "death",
-   "date": "2005",
+   "date": "2005-10-30",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Samuel Bell",
    "kind": "birth",
-   "date": "1943",
+   "date": "1943-07-04",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Dorothy Bell",
    "kind": "birth",
-   "date": "1946",
+   "date": "1946-12-08",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Lorraine Bell",
    "kind": "birth",
-   "date": "1952",
+   "date": "1952-08-27",
    "place": "Chicago"
   },
   {
@@ -570,70 +570,70 @@
    "do": "fact",
    "person": "Marcus Bell",
    "kind": "birth",
-   "date": "1967",
+   "date": "1967-10-19",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Denise Bell",
    "kind": "birth",
-   "date": "1972",
+   "date": "1972-06-25",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Tasha Bell",
    "kind": "birth",
-   "date": "1984",
+   "date": "1984-09-09",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Andre Bell",
    "kind": "birth",
-   "date": "1993",
+   "date": "1993-08-27",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Renee Bell",
    "kind": "birth",
-   "date": "1978",
+   "date": "1978-03-15",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Miles Bell",
    "kind": "birth",
-   "date": "2009",
+   "date": "2009-07-14",
    "place": "Chicago"
   },
   {
    "do": "fact",
    "person": "Nora Bell",
    "kind": "birth",
-   "date": "1991",
+   "date": "1991-06-14",
    "place": "Philadelphia"
   },
   {
    "do": "fact",
    "person": "Theo Bell",
    "kind": "birth",
-   "date": "1994",
+   "date": "1994-12-31",
    "place": "Philadelphia"
   },
   {
    "do": "fact",
    "person": "Ben Adler",
    "kind": "birth",
-   "date": "1989",
+   "date": "1989-02-17",
    "place": "Philadelphia"
   },
   {
    "do": "fact",
    "person": "Ivy Adler",
    "kind": "birth",
-   "date": "2013",
+   "date": "2013-10-05",
    "place": "Philadelphia"
   },
   {
@@ -900,42 +900,42 @@
    "person": "Walt Marsh",
    "kind": "partner",
    "other": "Ida Marsh",
-   "date": "1936"
+   "date": "1936-06-20"
   },
   {
    "do": "fact",
    "person": "June Dorsey",
    "kind": "partner",
    "other": "Ray Dorsey",
-   "date": "1966"
+   "date": "1966-10-01"
   },
   {
    "do": "fact",
    "person": "Arthur Teller",
    "kind": "partner",
    "other": "Helen Teller",
-   "date": "1932"
+   "date": "1932-06-18"
   },
   {
    "do": "fact",
    "person": "Joe Marsh",
    "kind": "partner",
    "other": "Carol Marsh",
-   "date": "1961"
+   "date": "1961-06-10"
   },
   {
    "do": "fact",
    "person": "Henry Bell",
    "kind": "partner",
    "other": "Etta Bell",
-   "date": "1941"
+   "date": "1941-07-12"
   },
   {
    "do": "fact",
    "person": "Samuel Bell",
    "kind": "partner",
    "other": "Dorothy Bell",
-   "date": "1966"
+   "date": "1966-06-25"
   },
   {
    "do": "fact",
@@ -949,14 +949,14 @@
    "person": "Marcus Bell",
    "kind": "partner",
    "other": "Renee Bell",
-   "date": "2006"
+   "date": "2006-08-26"
   },
   {
    "do": "fact",
    "person": "Nora Bell",
    "kind": "partner",
    "other": "Ben Adler",
-   "date": "2012"
+   "date": "2012-12-31"
   },
   {
    "do": "fact",
