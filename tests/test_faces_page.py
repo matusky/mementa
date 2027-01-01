@@ -282,7 +282,7 @@ class Naming(Archive):
             for w in ('only when that person', 'until that person says yes', 'nobody else is asked'): self.assertNotIn(w, t, f)
         for f in ('README.md', 'docs/FACES.md') + (('page/index.html',) if (ROOT / 'page').exists() else ()): self.assertIn('only with samples. ', read(f), f); self.assertIn('the order of the likely names, was also measured with the films and photos of one family', read(f), f)
         if (ROOT / 'page').exists(): t = read('page/where.html'); self.assertIn('how many groups of faces wait for whom', t); self.assertIn('taken from the internet for research', t)
-        t = read('START.md'); self.assertIn('This includes children and guests.', t); self.assertIn('Never go back to an older Mementa', t); self.assertIn('make that copy again', t); self.assertIn('Make it again', read('docs/HOST.md'))
+        t = read('START.md'); self.assertIn('This includes children and guests.', t); self.assertIn('Never go back to an older Mementa', t); self.assertIn('make that copy again', t); self.assertIn('make the copy again', read('docs/HOST.md'))
         t = read('mementa/live-pages/live.js'); self.assertIn('You stay signed in until you press', t); self.assertIn("top_(I.me || 'Sign in')", t)
 
     def test_nothing_is_sent_anywhere(self):
