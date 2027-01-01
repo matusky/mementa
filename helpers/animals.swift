@@ -1,12 +1,13 @@
 // Looks for cats and dogs, and for objects such as a car or a boat, with Apple's own Vision, on this Mac. It asks nobody and loads nothing.
 // In: one line for each file: id TAB photo|film TAB path. First argument: a folder for the stills of films. Out: one line of JSON for each file.
+// With - in place of the folder no still is kept. Of a film also "seen": every object that was there at least once, surely.
 //   {"id", "animals": [{"what", "p", "box": [left, top, width, height], "v": how it looks, as numbers, "t", "still", "r"}], "words": {"car": 0.8}}
 import AVFoundation
 import Foundation
 import ImageIO
 import Vision
 
-let stills = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : NSTemporaryDirectory()
+let stills = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "-"
 setvbuf(stdout, nil, _IOLBF, 0)
 let line = DispatchQueue(label: "line")
 func tell(_ o: [String: Any]) {
@@ -62,7 +63,7 @@ func film(_ id: String, _ path: String) {
         looked += 1
         for (k, p) in w where p > 0.5 { count[k, default: 0] += 1 }
         let sec = (CMTimeGetSeconds(at) * 10).rounded() / 10, name = "\(id)-\(Int(sec * 10)).jpg"
-        if !a.isEmpty, let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: stills + "/" + name) as CFURL, "public.jpeg" as CFString, 1, nil) {
+        if !a.isEmpty, stills != "-", let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: stills + "/" + name) as CFURL, "public.jpeg" as CFString, 1, nil) {
           CGImageDestinationAddImage(d, img, [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary)
           if CGImageDestinationFinalize(d) { animals += a.map { $0.merging(["t": sec, "still": name, "r": Double(img.width) / Double(img.height)]) { x, _ in x } } }
         }
@@ -71,7 +72,7 @@ func film(_ id: String, _ path: String) {
     t += step
   }
   if looked == 0 { return tell(["id": id, "error": "cannot be read"]) }
-  tell(["id": id, "animals": animals, "words": Dictionary(uniqueKeysWithValues: count.filter { $0.value > 1 || looked < 4 }.map { ($0.key, 1.0) })])
+  tell(["id": id, "animals": animals, "seen": Array(count.keys), "words": Dictionary(uniqueKeysWithValues: count.filter { $0.value > 1 || looked < 4 }.map { ($0.key, 1.0) })])
 }
 
 var jobs: [[String]] = []

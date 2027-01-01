@@ -1,5 +1,5 @@
 """What Apple writes beside the pictures of an iCloud export (privacy.apple.com): "Photo Details.csv" with the day on which each was taken."""
-import csv, os, re
+import csv, json, os, re
 from ..dates import WORD
 from .folder import files
 
@@ -25,6 +25,11 @@ def run(store, originals, say=print):
                     if str(row.get('hidden')).lower() == 'yes' and r['sees'] == 'family' and not store.one("SELECT 1 FROM ref WHERE system='iCloud hidden' AND key=?", r['id']):
                         ch.set('item', r['id'], sees='held')      # hidden there, so hidden here too, until somebody says otherwise
                         ch.remember('iCloud hidden', r['id'], 'item', r['id'])
+                    elif str(row.get('hidden')).lower() == 'yes' and not store.one("SELECT 1 FROM ref WHERE system='iCloud hidden' AND key=?", r['id']):
+                        for w in store.all('SELECT * FROM waits WHERE item_id=? AND done=0', r['id']):      # new: the person who added it is asked about it
+                            ch.set('waits', w['id'], marks=json.dumps(sorted({*json.loads(w['marks']), 'hidden'})))
+                            if not ch.known('iCloud hidden', r['id']):
+                                ch.remember('iCloud hidden', r['id'], 'item', r['id'])
                     d = day(row.get('originalCreationDate'))
                     if d and (not r['date'] and r['date_from'] != 'scan' or r['date_from'] == 'file name'):
                         ch.set('item', r['id'], date=d, date_from='iCloud')

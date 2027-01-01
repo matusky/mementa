@@ -34,6 +34,8 @@ class Store:
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.execute('PRAGMA trusted_schema=ON')
         self.now = None
+        self.adds = None      # who adds what the importer finds now: a function, path -> the account or None. Then new photos and films wait (waits.py)
+        self.sent = {}      # the files that came through the page now: {path: account or None}
         self.db.create_function('in_a_change', 0, lambda: 1 if self.now else 0)
         if new:
             self._more('schema.sql', 1)
@@ -47,6 +49,8 @@ class Store:
             self._more('schema-5.sql', 5)
         if self.one('PRAGMA user_version')[0] < 6:
             self._more('schema-6.sql', 6)
+        if self.one('PRAGMA user_version')[0] < 7:
+            self._more('schema-7.sql', 7)
         self.cols = {t: [r['name'] for r in self.db.execute(f'PRAGMA table_info({t})')] for t in self._tables()}
 
     def _more(self, file, version):

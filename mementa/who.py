@@ -1,8 +1,8 @@
 """The page "Who is this?": every group of faces without a name, the likeliest people first with the reason, everybody else, somebody new; and the page "People and names".
 Each person who added pictures has a Who of their own, with the faces out of these pictures and no others. The page of the people has one without an account, and no faces.
 It sets no name by itself. guess.py sorts, a person decides, and what they say goes through write.py like everything else. live.py gives it the store."""
-import collections, json, re
-from . import accounts, faces, looking, site, write
+import collections, contextlib, json, re
+from . import accounts, faces, looking, site, waits, write
 from .guess import Guess
 from .relations import PARTNER, WORDS
 from .store import Stop, short
@@ -71,12 +71,17 @@ def tree_order(k, me, people):
 class Who:
     """work: live.Work, for the store, the pictures and the pages. account: whose pictures. None: only the people and their names"""
     def __init__(self, work, account=None):
-        self.work, self.account, self.said, self.added = work, account, {}, {}      # what was said since Mementa was started: {group: (answer, person, change, the question as it was)}, {new person: change}
+        self.work, self.account, self.said, self.added, self.freed, self.also, self.shapes = work, account, {}, {}, {}, set(), {}      # what was said since Mementa was started: {group: (answer, person, change, the question as it was)}, {new person: change}
 
     # ---- what is known now ----
     def look(self, s, o):
         """the family of this archive, through the eyes of the one who looks"""
-        d = self.d = looking.settle(site.collect(s.db, 'family')[0])
+        files, people = waits.own(s.db, self.account)
+        self.also, self.wait = files | people, files
+        d = self.d = looking.settle(site.collect(s.db, 'family', self.also)[0])
+        for r in s.all('SELECT item_id FROM item_label WHERE box IS NOT NULL UNION SELECT item_id FROM item_person WHERE box IS NOT NULL') if files else ():
+            if r[0] in files and r[0] not in self.shapes:
+                self.shapes[r[0]] = waits.shape(s, r[0])
         self.k = site.eyes(s.db, d)[0]
         me = str(o.get('me') or '')
         if self.account:      # who signed in says who it is, not the page
@@ -91,16 +96,20 @@ class Who:
 
     def crop(self, item, box):
         """a face as [file, left, top, width, height] of the picture; the whole picture when nobody knows where in it"""
-        x = self.work.data.get('items', {}).get(item) or {}
-        f = x.get('l') or x.get('m') or x.get('s')
+        if item in self.wait:      # not on the pages: this person alone gets it (waits.py)
+            x, f = dict(r=self.shapes.get(item)), f'../new/whole/{item}'
+        else:
+            x = self.work.data.get('items', {}).get(item) or {}
+            f = x.get('l') or x.get('m') or x.get('s')
+            f = f and '../../m/' + f
         if not f:
             return None
         if not box or not x.get('r'):
-            return '../../m/' + f
+            return f
         r = x['r']
         h = min(1, r, max(box[3], box[2] * r) * 1.9)
         w = h / r
-        return ['../../m/' + f, *(round(v, 4) for v in (max(0, min(1 - w, box[0] + box[2] / 2 - w / 2)), max(0, min(1 - h, box[1] + box[3] / 2 - h * .47)), w, h))]
+        return [f, *(round(v, 4) for v in (max(0, min(1 - w, box[0] + box[2] / 2 - w / 2)), max(0, min(1 - h, box[1] + box[3] / 2 - h * .47)), w, h))]
 
     def people(self):
         d, k, me = self.d, self.k, self.me
@@ -155,9 +164,9 @@ class Who:
         order = [p['id'] for p in people]
         count = collections.Counter(w['id'] for x in self.d['items'].values() for w in x.get('who', []) if w['role'] == 'in')
         self.G = Guess(self.k, count, {i: b for i, b in self.born.items() if 0 < b[0] and b[1] < 9999})
-        mine = accounts.mine(s, self.account)
+        mine = accounts.asked(s, self.account)
         self.only_there(s)
-        l = faces.waiting(s, mine)
+        l = faces.waiting(s, mine, self.also)
         out, fresh = [], {q['label']: q['alike'] for q in l}
         for g in [q for *_, q in self.said.values()] + l[:MANY]:
             g = dict(g, faces=[x for x in g['faces'] if x['item'] in mine], alike=fresh.get(g['label'], g['alike']))      # one that was held back since then is not shown again
@@ -178,18 +187,34 @@ class Who:
         a = [dict(id='call-' + i, kind='call', text=f"What {'did' if self.d['people'][i].get('living') == 'no' else 'do'} you call {self.d['people'][i]['name']}, {self.k.line(self.me, i)}?", done=False) for i in self.d['people'] if self.me and self.k.asks(self.me, i)]
         return dict(people=people, cards=cards, answers={g: [v[0], v[1]] for g, v in self.said.items()}, ask=a, added=[i for i in self.added if i in self.d['people']], words=list(WORDS), more=more)
 
+    def settle(self, s):
+        """somebody new who waited, and is now on a photo that everybody sees"""
+        was = {r[0] for r in s.all('SELECT id FROM waits_person')}
+        with s.change('somebody new is on a photo that the family sees') as ch:
+            waits.settle(ch)
+            n = ch.id
+        for i in was - {r[0] for r in s.all('SELECT id FROM waits_person')}:
+            self.freed[i] = n
+
+    def close(self, s, i):
+        """the answer that made somebody visible is taken back"""
+        if i in self.freed:
+            with contextlib.suppress(Stop):
+                s.undo(self.freed.pop(i))
+
     def now(self, s, o, **more):
         """what the page has to draw again. A question that is new to it waits until it is opened again"""
+        self.settle(s)
         self.work.dirty.set()
         r = self.all(s, o)
         return dict(r, cards={c['id']: {k: c[k] for k in ('top', 'rest', 'strong', 'year', 'ask')} for c in r['cards']}, **more)
 
-    def write(self, s, *records):
-        """-> the number of the change, or None when nothing was different"""
+    def write(self, s, *records, keep=None):
+        """-> the number of the change, or None when nothing was different. keep: somebody new waits with the photos of this account"""
         if not self.by:
             raise Stop('Say who you are first.')
         before = s.one('SELECT max(id) FROM change')[0]
-        write.run(s, dict(said_by=self.by, records=[r for r in records if r]))
+        write.run(s, dict(said_by=self.by, records=[r for r in records if r]), own=self.also, keep=keep)
         n = s.one('SELECT max(id) FROM change')[0]
         return n if n != before else None
 
@@ -197,8 +222,9 @@ class Who:
     def state(self, o):
         with self.work.store() as s:
             r = self.all(s, o)
+            there = bool(self.account and waits.rows(s.db, self.account, False))
         mine = bool(self.account)
-        return dict(r, whoami=self.asks if mine else not self.by, mine=mine, looks=not mine, split=mine, home='../../index.html', last=None, looking=mine and self.work.seeking, name=self.by)
+        return dict(r, whoami=self.asks if mine else not self.by, mine=mine, looks=not mine, split=mine, home='../new/' if mine and there else '../../index.html', new=mine and there, last=None, looking=mine and self.work.looks_for(self.account), name=self.by)
 
     def iam(self, o):
         """who of the tree signed in, said once"""
@@ -221,8 +247,8 @@ class Who:
                 raise Stop('Say who you are first.')
             self.only_there(s)
             old = self.said.get(g)
-            mine = accounts.mine(s, self.account)
-            group = old[3] if old else next((q for q in faces.waiting(s, mine) if q['label'] == g), None)
+            mine = accounts.asked(s, self.account)
+            group = old[3] if old else next((q for q in faces.waiting(s, mine, self.also) if q['label'] == g), None)
             if not group or a not in ('who', 'unknown', 'nobody', 'split', 'open') or (a == 'who') != (who in self.d['people']):
                 raise Stop('This question is not open any more. Please load the page again.')
             if old:
@@ -260,6 +286,7 @@ class Who:
     def take_back(self, s, g):
         change = self.said[g][2]
         if change:
+            self.close(s, self.said[g][1])
             s.undo(change)
         del self.said[g]
 
@@ -273,13 +300,14 @@ class Who:
                 raise Stop(f'{name} is here already. Look in the list.')
             if bool(word) != bool(of) or of and of not in self.d['people']:
                 raise Stop('Choose both: how, and of whom. Or leave both open.')
-            n = self.write(s, {'do': 'person', 'as': '@new', 'name': name}, call and call != name and self.me and dict(do='calls', person='@new', looks=self.me, word=call), *(self.how(s, '@new', word, of) if word else ()))
-            i = s.one("SELECT row_id FROM change_row WHERE change_id=? AND tbl='person' AND before IS NULL", n)[0]
-            self.added[i] = n
-            mine = accounts.mine(s, self.account)
+            mine = accounts.asked(s, self.account)
             self.only_there(s)
             old = self.said.get(g)
-            group = old[3] if old else next((q for q in faces.waiting(s, mine) if q['label'] == g), None) if self.account and g else None
+            group = old[3] if old else next((q for q in faces.waiting(s, mine, self.also) if q['label'] == g), None) if self.account and g else None
+            alone = group and all(f['item'] in self.wait for f in group['faces'])      # only on photos that wait: then nobody else has the name yet
+            n = self.write(s, {'do': 'person', 'as': '@new', 'name': name}, call and call != name and self.me and dict(do='calls', person='@new', looks=self.me, word=call), *(self.how(s, '@new', word, of) if word else ()), keep=self.account if alone else None)
+            i = s.one("SELECT row_id FROM change_row WHERE change_id=? AND tbl='person' AND before IS NULL", n)[0]
+            self.added[i] = n
             if old:      # another answer before, such as "not in the family"
                 self.take_back(s, g)
             if group:
@@ -312,6 +340,7 @@ class Who:
                 raise Stop('Only somebody who was added just now can be taken out here.')
             for g in [g for g, v in self.said.items() if v[1] == i]:
                 self.take_back(s, g)
+            self.close(s, i)
             s.undo(self.added[i])
             del self.added[i]
             return self.now(s, o)

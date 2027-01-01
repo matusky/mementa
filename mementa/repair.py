@@ -9,7 +9,7 @@ STEPS = {'turn': 'repair', 'straight': 'repair', 'edges': 'repair', 'color': 're
 
 
 def source(store, item):
-    r = store.one("SELECT * FROM item WHERE (id=? OR path=?) AND kind IN ('photo','letter') AND missing=0", item, item)
+    r = store.one("SELECT * FROM item WHERE (id=? OR path=?) AND kind IN ('photo','letter') AND missing=0 AND id NOT IN (SELECT item_id FROM waits)", item, item)
     if not r:
         raise Stop(f'There is no picture {item}.')
     m = store.one('SELECT from_id FROM made WHERE item_id=?', r['id'])

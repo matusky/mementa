@@ -19,7 +19,7 @@ def scenes(path, line=.32, least=2.0):
 def run(store, what, copy=True, say=print):
     if not tools.program('ffmpeg'):
         tools.need('film')
-    rows = [r for r in store.all("SELECT * FROM item WHERE kind='film' AND missing=0 ORDER BY path") if what in ('all', r['id'], r['path'])]
+    rows = [r for r in store.all("SELECT * FROM item WHERE kind='film' AND missing=0 AND id NOT IN (SELECT item_id FROM waits) ORDER BY path") if what in ('all', r['id'], r['path'])]
     if not rows:
         raise Stop(f'There is no film {what}.')
     os.makedirs(store.folder + '/cache', exist_ok=True)

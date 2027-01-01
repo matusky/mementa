@@ -1,7 +1,7 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, html, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import accounts, bring, door, faces, held, interview, looking, pets, propose, repair, serve, site, tools, tap, where, who, words, worth, write
+from . import accounts, bring, door, faces, held, interview, looking, marks, pets, propose, repair, serve, site, tools, tap, waits, where, who, words, worth, write
 from .imports import folder
 from .store import Stop, Store, read, short
 
@@ -17,9 +17,12 @@ class Work:
         self.a, self._add, self.sample, self.say = a, add, sample, say
         self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
         self.data, self.version, self.dirty, self.who = {}, 0, threading.Event(), who.Who(self)
-        self.inside_, self.came, self.seeking, self.again = {}, {}, False, False      # who signed in: {word of the cookie: (account, its lock)}; who added a file that is not in the archive yet: {path: account}
+        self.inside_, self.came, self.seeking, self.again, self.seekers, self.marking = {}, {}, False, False, set(), False      # who signed in: {word of the cookie: (account, its lock)}; who added a file that is not in the archive yet: {path: account or None}
         self.pets, self.house, self.own = pets.Pets(self), where.Where(self), {}
         os.makedirs(a + '/cache/rec', exist_ok=True)
+        if os.path.exists(a + '/cache/came.json'):      # Mementa was ended between a file and the archive: it stays the file of the one who sent it
+            with open(a + '/cache/came.json', encoding='utf-8') as f:
+                self.came = json.load(f)
 
     @contextlib.contextmanager
     def store(self):
@@ -43,16 +46,16 @@ class Work:
         return i
 
     def uploader(self, i):
-        """has this account added a picture that is on the pages?"""
+        """has this account added a picture that is on the pages, or that waits for this account?"""
         if not i:
             return False
         with self.store() as s:
-            return bool(accounts.mine(s, i))
+            return bool(accounts.asked(s, i))
 
     def whose(self, i, what):
         """the page of this account alone: what it said since Mementa was started"""
         with self.lock:
-            return self.own.setdefault((what, i), (who.Who if what == 'who' else tap.Tap)(self, i))
+            return self.own.setdefault((what, i), dict(who=who.Who, tap=tap.Tap, new=waits.New)[what](self, i))
 
     def sign_state(self, o):
         with self.store() as s:
@@ -82,33 +85,54 @@ class Work:
             self.door_close({})
         return {}
 
-    # ---- after new pictures came, the program looks for faces by itself. Only after the yes, and only on this computer ----
-    def seek(self):
+    def sent(self, paths, acc):
+        """who sent which file. It is written down at once: nobody else may get it, whatever happens to this program"""
+        with self.lock:
+            self.came.update(dict.fromkeys(paths, acc))
+            self.keep_came()
+
+    def keep_came(self):
+        f = self.a + '/cache/came.json'
+        with open(f + '.new', 'w', encoding='utf-8') as h:
+            json.dump(self.came, h)
+        os.replace(f + '.new', f)
+
+    # ---- after new pictures came, the programs that have a yes look at them by themselves: first for what a person should look at first, then for faces. Only on this computer ----
+    def looks_for(self, acc):
+        return self.seeking and acc in self.seekers
+
+    def seek(self, of=()):
+        """of: the accounts that added something"""
         with self.store() as s:
-            if not faces.allowed(s) or not tools.ready('faces'):
+            may = faces.allowed(s) and tools.ready('faces')
+            if not may and not any(marks.ready(k) for k in marks.wanted(s)):
                 return
         with self.lock:
+            self.seekers |= set(of) if may else set()
             if self.seeking:
                 self.again = True
                 return
-            self.seeking = True
+            self.seeking = self.marking = True
 
         def go():
             while True:
                 s = Store(self.a + '/archive.sqlite')
-                try:
-                    faces.find(s, say=lambda *_: 0)
-                except Exception as e:
-                    self.say(f'The faces in the new pictures were not found: {e}' if isinstance(e, Stop) else 'The faces in the new pictures were not found.')
-                    if not isinstance(e, Stop):
-                        traceback.print_exc()
-                finally:
-                    s.db.close()
+                quiet = lambda *_: 0
+                for what, run in (('The new photos were not looked at', lambda: marks.find(s, say=quiet)), ('The faces in the new pictures were not found', lambda: faces.find(s, say=quiet) if self.seekers else None)):
+                    try:
+                        run()
+                    except Exception as e:
+                        self.say(f'{what}: {e}' if isinstance(e, Stop) else what + '.')
+                        if not isinstance(e, Stop):
+                            traceback.print_exc()
+                    self.marking = False
+                s.db.close()
                 with self.lock:
                     if not self.again:
                         self.seeking = False
+                        self.seekers.clear()
                         return
-                    self.again = False
+                    self.again, self.marking = False, True
         threading.Thread(target=go, daemon=True).start()
 
     # ---- the pages are made again a moment after something changed ----
@@ -117,6 +141,10 @@ class Work:
             self.data = json.loads(f.read()[len('window.FAMILY='):].rstrip().rstrip(';'))
         self.rescue()
         threading.Thread(target=self._builder, daemon=True).start()
+        with self.store() as s:
+            left = any(marks.wanted(s) - set(r[0].split()) for r in s.all('SELECT looked FROM waits WHERE done=0'))
+        if left:      # files that came with mementa.py add, or before the yes
+            self.seek()
 
     def _builder(self):
         while True:
@@ -158,12 +186,13 @@ class Work:
             return dict(ready=str(o['thing']) in self.data.get('things', {}))
         with self.store() as s:
             people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
-            mine = accounts.mine(s, o.get('acc'))
-            waits = dict(held=len(held.shut(s.db)), **(dict(faces=len(faces.waiting(s, mine))) if mine else {}), right=len(propose.waiting(s)), pets=pets.waiting(s))
+            acc = o.get('acc')
+            mine, new = accounts.asked(s, acc), waits.rows(s.db, acc, False)
+            wait = dict(held=len(held.shut(s.db, acc)), **(dict(faces=len(faces.waiting(s, mine, set().union(*waits.own(s.db, acc))))) if mine else {}), **(dict(new=held.count(new)) if new else {}), right=len(propose.waiting(s)), pets=pets.waiting(s))
             may = faces.allowed(s)
             me = o.get('acc') and s.one('SELECT name FROM account WHERE id=?', o['acc'])[0]
         years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
-        return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may, me=me, mine=bool(mine), looking=bool(mine) and self.seeking,
+        return dict(title=self.data.get('title'), people=people, years=years, waits=wait, version=self.version, busy=self.dirty.is_set(), faces_allowed=may, me=me, mine=bool(mine), looking=bool(mine) and self.looks_for(acc),
                     tools={n: dict(here=tools.ready(n), does=t['does'], mb=t['mb'], know=t['know']) for n, t in tools.CATALOG.items()})
 
     def tell(self, o):
@@ -176,24 +205,35 @@ class Work:
 
     def added(self, o):
         """after the last file: the archive reads its folders"""
-        paths = [p for p in o.get('paths', []) if isinstance(p, str)][:5000]
+        paths, acc = {p for p in o.get('paths', []) if isinstance(p, str)}, o.get('acc')
         with self.store() as s:
-            there = {r[0] for r in s.all('SELECT id FROM item')}
+            there, last = {r[0] for r in s.all('SELECT id FROM item')}, s.one('SELECT coalesce(max(id), 0) FROM change')[0]
+            mine = lambda: {r['item_id'] for r in waits.rows(s.db, acc)}
+            had, sent = mine(), dict(self.came)
+            s.adds, s.sent = sent.get, sent      # the program itself wrote down who sent which file
             self._add(s, self.a)
+            s.adds, s.sent = None, {}
             fresh = {r['path']: r['id'] for r in s.all('SELECT id, path FROM item') if r['id'] not in there}
-            n, own = len(fresh), {}
-            for p in [p for p in self.came if p in fresh]:      # the program itself wrote down who sent which file
-                own.setdefault(self.came.pop(p), []).append(fresh[p])
+            wait, own = {r[0] for r in s.all(waits.ITEMS)}, {}
+            for p in [p for p in sent if p in fresh]:
+                if sent[p]:
+                    own.setdefault(sent[p], []).append(fresh[p])
             for i, l in own.items():
                 accounts.give(s, i, l)
+            for p in sent:
+                self.came.pop(p, None)
+            self.keep_came()
+            new = mine() - had | {i for p, i in fresh.items() if i not in wait and sent.get(p, acc) == acc}      # what somebody else sent in the same minute is not told here
             if o.get('scan'):
-                l = [p for p in paths if s.one("SELECT 1 FROM item WHERE path=? AND kind='photo'", p)]
+                l = [fresh[p] for p in paths if p in fresh and fresh[p] in new and s.one("SELECT 1 FROM item WHERE id=? AND kind='photo'", fresh[p])]
                 if l:
-                    write.run(s, dict(said_by=short(o.get('by')) or 'the family', records=[dict(do='item', items=l, scan=True)]))
-        self.dirty.set()
-        if own:
-            self.seek()
-        return dict(new=n)
+                    write.run(s, dict(said_by=short(o.get('by')) or 'the family', records=[dict(do='item', items=l, scan=True)]), own=l)
+            if s.one(f"SELECT 1 FROM change_row WHERE change_id>? AND tbl NOT IN ('waits', 'added', 'ref') AND row_id NOT IN ({waits.ITEMS})", last):
+                self.dirty.set()      # something for the pages of everybody. What waits leaves no sign, not even new pages
+            left = bool(waits.rows(s.db, acc, False))
+        if fresh:
+            self.seek(own)
+        return dict(new=len(new), waits=left and bool(new & wait))
 
     # ---- when and where: a person writes the day of a picture, and presses the map ----
     def spot(self, o):
@@ -356,14 +396,14 @@ class Work:
         path = f"{where}/{bring.free_name(f'{self.a}/originals/{where}', bring.safe(m['day'] + ' ' + m['by']) + m['ext'])}"
         full = f'{self.a}/originals/{path}'
         with self.store() as s:
-            photo = next((s.one('SELECT id, title FROM item WHERE id=?', k['photo']) for k in m['marks'] if k.get('photo')), None) if m['what'] == 'told' else None
-            who = s.all("SELECT id FROM person WHERE id=? OR name=?", m.get('person'), m['by'])
+            photo = next((s.one("SELECT id, title FROM item WHERE id=? AND sees<>'held'", k['photo']) for k in m['marks'] if k.get('photo')), None) if m['what'] == 'told' else None
+            who = s.all("SELECT id FROM person WHERE (id=? OR name=?) AND id NOT IN (SELECT id FROM waits_person)", m.get('person'), m['by'])
             sha = folder.digest(part)
             with s.change(f"{m['by']} was recorded") as ch:
                 i = ch.add('item', kind=kind, path=path, sha256=sha, bytes=os.path.getsize(part), date=m['day'], date_from='the recording', seconds=round(float(seconds), 1) if seconds else None,
                            title=f"{m['by']} about “{photo['title']}”" if photo and photo['title'] else f"{m['by']} about a picture" if photo else f"A talk with {m['by']}")
                 for k in m['marks']:
-                    ch.add('mark', item_id=i, t0=k['t'], question=k.get('q'), about_id=k['photo'] if k.get('photo') and s.one('SELECT 1 FROM item WHERE id=?', k['photo']) else None, said_by=m['by'])
+                    ch.add('mark', item_id=i, t0=k['t'], question=k.get('q'), about_id=k['photo'] if k.get('photo') and s.one("SELECT 1 FROM item WHERE id=? AND sees<>'held'", k['photo']) else None, said_by=m['by'])
                 if len(who) == 1:
                     ch.add('item_person', item_id=i, person_id=who[0]['id'], role='speaks', said_by=m['by'])
                 os.replace(part, full)
@@ -395,7 +435,7 @@ class Work:
                 words.hear(s, i, say=lambda *_: 0)
                 lines = [(r['t0'], r['text']) for r in s.all('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
                 who = s.one("SELECT p.id, p.name FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=? AND x.role='speaks'", i)
-                names = {r['name']: r['id'] for r in s.all('SELECT id, name FROM person')}
+                names = {r['name']: r['id'] for r in s.all('SELECT id, name FROM person WHERE id NOT IN (SELECT id FROM waits_person)')}
                 by = who['name'] if who else (s.one('SELECT said_by FROM mark WHERE item_id=?', i) or ['somebody'])[0]
                 n = propose.add(s, dict(said_by=by, item=i, proposals=propose.find(lines, who and who['id'], names)))
                 self.jobs[i] = dict(state='done', lines=len(lines), right=n)
@@ -479,11 +519,11 @@ class Work:
     # ---- what is held back: for the page on this computer only, as above ----
     def held(self, o):
         with self.store() as s:
-            return held.see(s)
+            return held.see(s, o.get('acc'))
 
     def held_release(self, o):
         with self.store() as s:
-            r = held.release(s, o.get('ids'), short(o.get('by')))
+            r = held.release(s, o.get('ids'), short(o.get('by')), o.get('acc'))
         self.dirty.set()
         return r
 
@@ -576,8 +616,9 @@ class Asks:
                     s = Store(work.a + '/archive.sqlite')
                 try:
                     path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1', came := [])
-                    if acc:
-                        work.came.update(dict.fromkeys(came, acc))
+                    work.sent(came, acc)
+                    if twice and waits.again(s, s.one('SELECT id FROM item WHERE path=?', path)[0], acc):      # it waits for somebody else, and this person hears nothing of that
+                        path, twice = bring.as_new(q.get('name', ''), q.get('folder', '')), False
                 finally:
                     s.db.close()
                 return self.words_out(200, dict(path=path, twice=twice))
@@ -641,8 +682,8 @@ def handler(work):
             acc = work.signed(self.word())
             mine = work.uploader(acc)
             with work.store() as s:
-                name = acc and s.one('SELECT name FROM account WHERE id=?', acc)[0]
-            more = [*([['live/who/', 'Who is this?']] if mine else []), *MORE, ['live/#in', f'Signed in: {name}' if acc else 'Sign in']]
+                name, new = acc and s.one('SELECT name FROM account WHERE id=?', acc)[0], waits.rows(s.db, acc, False)
+            more = [*([['live/new/', 'New photos']] if new else []), *([['live/who/', 'Who is this?']] if mine else []), *MORE, ['live/#in', f'Signed in: {name}' if acc else 'Sign in']]
             change = [('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{html.escape(json.dumps(more, ensure_ascii=False))}">')]      # the extra shows only where somebody asked for it
             if mine:
                 change += [('<link rel="stylesheet" href="site.css">', '<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="live/tap/tap.css">'), ('<script src="site.js"></script>', f'<script src="site.js"></script>\n<script src="live/tap/tap.js" data-key="{work.key}"></script>')]
@@ -678,6 +719,18 @@ def handler(work):
             m = re.fullmatch(r'/live/(who|people)/(who\.js|who\.css)?', p)
             if m:
                 return self.file(f'{PAGES}/{m[2]}') if m[2] else self.page(PAGES + '/who.html', ('{KEY}', work.key), *([('Who is this?', 'People and names')] if m[1] == 'people' else []))
+            if p == '/live/new/':
+                return self.page(PAGES + '/new.html', ('{KEY}', work.key))
+            if p in ('/live/new/new.js', '/live/new/who.css'):
+                return self.file(PAGES + p[9:])
+            m = re.fullmatch(r'/live/new/(small|whole)/([0-9a-f]{10})', p)
+            if m:
+                if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+                    return self.no(403)
+                acc = work.signed(self.word())
+                with work.store() as s:
+                    f = waits.file(s, acc, m[2], m[1])
+                return self.file(f) if f else self.no(404)
             if p == '/live/pets/':
                 return self.page(PAGES + '/pets.html', ('{KEY}', work.key))
             if p in ('/live/pets/pets.js', '/live/pets/pets.css'):
@@ -699,7 +752,7 @@ def handler(work):
                 if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
                     return self.no(403)      # a page on the internet that asks for a picture here
                 with work.store() as s:
-                    r = held.shut(s.db).get(m[2])
+                    r = held.shut(s.db, work.signed(self.word())).get(m[2])
                 f = r and held.file(r, work.a, m[1])
                 return self.file(f) if f else self.no(404)
             m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
@@ -717,6 +770,8 @@ def handler(work):
                 return self.ask(Sign(work, word, self.cookie), name[3:], ('state', 'enter', 'out'), acc)
             if name.startswith(('who/', 'tap/')) and work.uploader(acc):
                 return self.ask(work.whose(acc, name[:3]), name[4:], who.MAY if name[:3] == 'who' else tap.MAY, acc)
+            if name.startswith('new/'):
+                return self.ask(work.whose(acc, 'new'), name[4:], waits.MAY, acc)
             self.ask(work.who, name[7:], who.NAMES) if name.startswith('people/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work.house, name[6:], where.MAY) if name.startswith('house/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'), acc)
     return H
 

@@ -28,6 +28,14 @@ CATALOG = {
                            ('speech/config.json', SPEECH + 'config.json', 'b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828', 2370),
                            ('speech/tokenizer.json', SPEECH + 'tokenizer.json', 'fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab', 2203239),
                            ('speech/vocabulary.txt', SPEECH + 'vocabulary.txt', '34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913', 459861)]),
+    'papers': dict(does='marks new photos that may be a paper or a card, and on a Mac those of a hospital or a bathroom, so that the person looks at them first', packages=CV, needs='Python 3.9 or later; the hospital and the bathroom: a Mac with swiftc', mb=125,
+                   license='PP-OCRv3 Apache 2.0, OpenCV Apache 2.0; Apple Vision is part of macOS', page='https://github.com/opencv/opencv_zoo/tree/main/models/text_detection_ppocr',
+                   know='It misses some and marks some for nothing. The person still looks at every new photo. Read docs/NEW.md first.',
+                   models=[('text.onnx', ZOO + 'text_detection_ppocr/text_detection_en_ppocrv3_2023may.onnx', '03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587', 2423490)]),
+    'sexual': dict(does='marks new photos and films that may be sexual, so that the person looks at them first', packages=CV + ['onnxruntime>=1.19,<2'], needs='Python 3.11 or later', mb=230,
+                   license='image-safety-classifier-s MIT, its base model SwiftFormer Apache 2.0, ONNX Runtime MIT, OpenCV Apache 2.0', page='https://huggingface.co/OwenElliott/image-safety-classifier-s',
+                   know='It was made to find sexual pictures. It is not made to find a child in the bath or at the beach, and it can miss some. We could not test what it finds. Its maker says that it learned from about 320,000 pictures taken from the web. Read docs/NEW.md first.',
+                   models=[('sexual.onnx', 'https://huggingface.co/OwenElliott/image-safety-classifier-s/resolve/68667681a0a99593d9d1abcc70d83b6a400e6406/onnx/image-safety-classifier-s.onnx', 'fef443ed68ae25ed693b6fef9e456071692ed3963cff4168acb39c3de6f017e7', 23701765)]),
     'reading': dict(does='reads typed letters, printed captions, and the date in the corner of a film', packages=[], needs='on a Mac Apple\'s own reader (made ready with swiftc); elsewhere Tesseract', mb=1,
                     license='Apple Vision is part of macOS; Tesseract Apache 2.0', page='https://github.com/tesseract-ocr/tesseract',
                     know='It is good with print and typewriters. Old handwriting mostly fails: docs/READING.md.', models=[]),
@@ -153,9 +161,11 @@ def get(name, by, say=print):
         more = reader(d, say)
     if name == 'animals':
         more = animals(d, say)
+    if name == 'papers' and sys.platform == 'darwin' and shutil.which('swiftc'):
+        more = animals(d, say)      # the same small program: it also says "hospital"
     packages = [] if name == 'film' and shutil.which('ffmpeg') else t['packages']
     if packages:
-        torch = any(p.startswith('torch') for p in packages)
+        torch = any(p.startswith(('torch', 'onnxruntime')) for p in packages)      # these need Python 3.11
         if not os.path.exists(python()) or torch and subprocess.run([python(), '-c', 'import sys; sys.exit(sys.version_info < (3, 11))']).returncode:
             subprocess.run([pythons(11 if torch else 9), '-m', 'venv', '--clear', d + '/python'], check=True, stdin=subprocess.DEVNULL)
             for n in CATALOG:      # the packages of the tools that were here have to come again
@@ -163,7 +173,7 @@ def get(name, by, say=print):
                     packages = packages + [p for p in CATALOG[n]['packages'] if p not in packages]
         say('Loading the parts from pypi.org ...')
         pip = [python(), '-m', 'pip', '--disable-pip-version-check', 'install', '-q', '--no-cache-dir']
-        cpu = ['--extra-index-url', 'https://download.pytorch.org/whl/cpu'] if torch and sys.platform == 'linux' else []      # without the big parts for graphics cards
+        cpu = ['--extra-index-url', 'https://download.pytorch.org/whl/cpu'] if any(p.startswith('torch') for p in packages) and sys.platform == 'linux' else []      # without the big parts for graphics cards
         if subprocess.run(pip + ['--upgrade', 'pip'], stdin=subprocess.DEVNULL).returncode or subprocess.run(pip + ['--only-binary', ':all:', *cpu, *packages], stdin=subprocess.DEVNULL).returncode:
             raise Stop('The parts could not be loaded. The lines above say why. Often a Python 3.12 or 3.13 beside this one helps: https://www.python.org/downloads/')
     if name == 'film' and packages:

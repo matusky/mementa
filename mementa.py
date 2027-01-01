@@ -46,7 +46,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import accounts, bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, where, words, write
+from mementa import accounts, bring, check, faces, film, interview, live, looking, marks, pets, propose, public, questions, repair, site, tools, waits, where, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -81,18 +81,21 @@ def allow(s, what, value, by):
         return faces.forget(s, by)
     with s.change(f'{by} said {value} to {what}') as ch:
         i = 'may see ' + what
+        clean = marks.stop(ch, what) if what in marks.CHECKS and value == 'no' else None
         if ch.row('setting', i):
             ch.set('setting', i, value=value, said_by=by)
         else:
             ch.add('setting', id=i, value=value, said_by=by)
+        if clean:
+            ch.burn(lambda t, x: False, clean)
 
 
 def status(s):
     n = lambda sql: s.one(sql)[0]
-    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
-    for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
+    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person WHERE id NOT IN (SELECT id FROM waits_person)')} people, {n('SELECT count(*) FROM fact WHERE person_id NOT IN (SELECT id FROM waits_person) AND (other_id IS NULL OR other_id NOT IN (SELECT id FROM waits_person))')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
+    for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 AND id NOT IN (SELECT item_id FROM waits) GROUP BY kind'):
         print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
-    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces')):
+    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces'), ('papers', 'let a program on this computer mark new photos of papers, hospitals and bathrooms'), ('sexual', 'let a program on this computer mark new photos that may be sexual')):
         r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
         print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
     print('  Tools here: ' + (', '.join(t for t in tools.CATALOG if tools.ready(t)) or 'none') + '. mementa.py tools shows them all')
@@ -102,6 +105,8 @@ def status(s):
     n_ = pets.waiting(s)
     if n_:
         print(f'  {n_} animals wait for a name: mementa.py serve, and there "Which pet is this?"')
+    if waits.rows(s.db, None, False):
+        print('  New photos wait until somebody has looked through them: mementa.py serve, and there "New photos". Do not look at them before that.')
     old_copy(s)
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
@@ -114,7 +119,8 @@ def find(s, text):
                            "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')"),
                           ('thing_fact', "(SELECT name FROM thing WHERE id=thing_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=person_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
                            "(SELECT name FROM thing WHERE id=thing_id)||coalesce((SELECT name FROM person WHERE id=person_id),'')||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
-        for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\' LIMIT 40", like):
+        open_ = dict(person=' AND id NOT IN (SELECT id FROM waits_person)', item=' AND id NOT IN (SELECT item_id FROM waits)', fact=" AND person_id NOT IN (SELECT id FROM waits_person) AND coalesce(other_id, '') NOT IN (SELECT id FROM waits_person)").get(t, '')
+        for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\'{open_} LIMIT 40", like):
             print(f"{r['id']}  {t:7} {r['x']}")
 
 
@@ -258,7 +264,7 @@ def main():
     by, port = (('--by',), {}), (('--port',), dict(type=int, default=8870))
     cmd('demo', (('which',), dict(nargs='?', choices=('wright', 'two-sides'), default='wright')), port, (('--only-make',), dict(action='store_true')))
     cmd('new', (('--title',), {}))
-    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces'))), (('value',), dict(choices=('yes', 'no'))), by)
+    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces', 'papers', 'sexual'))), (('value',), dict(choices=('yes', 'no'))), by)
     for n in ('status', 'build', 'changes'):
         cmd(n)
     cmd('add', (('--from',), dict(dest='src')), (('--scan',), dict(action='store_true')), by)

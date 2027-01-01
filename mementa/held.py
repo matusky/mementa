@@ -8,12 +8,15 @@ from .write import OPENS, where
 
 KINDS = dict(photo='photo', film='film', letter='document', recording='recording')
 REST = dict(person='A person', fact='A fact', source='A source', story='A story', thing='A thing or a pet', thing_fact='A fact')
+WITH = ('waits', 'waits_person')      # goes with a file that somebody kept private, when it is shown after all
 making = threading.Semaphore(2)      # a page with many pictures asks for all of them at once
 
 
-def shut(db):
+def shut(db, acc=None):
     """-> {id: row} of every file that is not on the pages of the family. One that is held stays on the list when its file is gone for now"""
     open_, _ = site.files(db, site.family, gone=True)
+    # what waits is on the page "New photos" of the one who added it. What they kept private is here, for them alone (waits.py)
+    open_ = {*open_, *(r[0] for r in db.execute('SELECT item_id FROM waits WHERE item_id NOT IN (SELECT item_id FROM waits WHERE done=1 AND (account_id IS NULL OR account_id=?))', (acc,)))}
     return {r['id']: r for r in db.execute("SELECT * FROM item ORDER BY path") if r['id'] not in open_}
 
 
@@ -39,15 +42,15 @@ def rest(db):
     """the words that are held back: people, facts, stories, things"""
     q = lambda sql: db.execute(sql).fetchall()
     fact = "||', '||f.kind||coalesce(' '||(SELECT name FROM person WHERE id={}),'')||coalesce(', '||f.date,'')||coalesce(', '||f.place,'')||coalesce(', '||f.text,'')"
-    sql = dict(person="SELECT id, name FROM person WHERE sees='held' ORDER BY name", thing="SELECT id, name FROM thing WHERE sees='held' ORDER BY name", source="SELECT id, title FROM source WHERE sees='held' ORDER BY title", story="SELECT id, title FROM story WHERE sees='held' ORDER BY title",
-               fact='SELECT f.id, p.name' + fact.format('f.other_id') + " FROM fact f JOIN person p ON p.id=f.person_id WHERE f.sees='held' ORDER BY p.name, f.date",
+    sql = dict(person="SELECT id, name FROM person WHERE sees='held' AND id NOT IN (SELECT id FROM waits_person) ORDER BY name", thing="SELECT id, name FROM thing WHERE sees='held' ORDER BY name", source="SELECT id, title FROM source WHERE sees='held' ORDER BY title", story="SELECT id, title FROM story WHERE sees='held' ORDER BY title",
+               fact='SELECT f.id, p.name' + fact.format('f.other_id') + " FROM fact f JOIN person p ON p.id=f.person_id WHERE f.sees='held' AND p.id NOT IN (SELECT id FROM waits_person) ORDER BY p.name, f.date",
                thing_fact='SELECT f.id, t.name' + fact.format('f.person_id') + " FROM thing_fact f JOIN thing t ON t.id=f.thing_id WHERE f.sees='held' ORDER BY t.name, f.date")
     return [dict(id=r[0], what=w, name=r[1]) for t, w in REST.items() for r in q(sql[t])]
 
 
-def see(store):
+def see(store, acc=None):
     """all that the page shows"""
-    l, groups = shut(store.db), {}
+    l, groups = shut(store.db, acc), {}
     for r in l.values():
         k, label = day(r['date'])
         g = groups.setdefault((k, label), dict(key=k, day=label, files=[]))
@@ -59,22 +62,28 @@ def see(store):
     return dict(count=len(l), says=count(l.values()), days=out, rest=rest(store.db), lately=lately(store))
 
 
-def release(store, ids, by):
+def release(store, ids, by, acc=None):
     """exactly these, as the page showed them. What was held since then stays held"""
     if not by:
         raise Stop('Say who you are first.')
     if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
         raise Stop('The page sent something that Mementa does not understand.')
-    before = shut(store.db)
+    before, no = shut(store.db, acc), {r[0] for r in store.all('SELECT item_id FROM waits UNION SELECT id FROM waits_person')}
+    if any(i in no and i not in before for i in ids):      # of somebody else
+        raise Stop('This is not held back any more. Open the page again.')
     with store.change(f'{by} released what was held back') as ch:
         n = 0
         for i in dict.fromkeys(ids):
             t = where(store.db, i, OPENS)
             if ch.row(t, i)['sees'] == 'held':
                 n += ch.set(t, i, sees='family')
+                for w in store.all('SELECT id FROM waits WHERE item_id=?', i):
+                    ch.take_out('waits', w[0])
+        from . import waits      # it uses this file too
+        waits.settle(ch)
         if not n:
             raise Stop('This is not held back any more. Open the page again.')
-        number, now = ch.id, shut(store.db)
+        number, now = ch.id, shut(store.db, acc)
         opened = [r for i, r in before.items() if i not in now]
         words = n - sum(i in before for i in set(ids))
         days = {day(r['date'])[1] for r in opened}
@@ -86,7 +95,7 @@ def release(store, ids, by):
 def only_released(store, number):
     """the rows of a change that did nothing but release. Nothing else can be undone on this page"""
     l = [(r['tbl'], r['row_id'], *(json.loads(r[k]) if r[k] else {} for k in ('before', 'after'))) for r in store.all('SELECT * FROM change_row WHERE change_id=?', number)]
-    return l if l and all(t in OPENS and b and b.get('sees') == 'held' and a == {**b, 'sees': 'family'} for t, _, b, a in l) else None
+    return l if l and any(t in OPENS for t, *_ in l) and all(t in WITH and not a or t in OPENS and b and b.get('sees') == 'held' and a == {**b, 'sees': 'family'} for t, _, b, a in l) else None
 
 
 def undo(store, number):
@@ -101,7 +110,7 @@ def lately(store):
     out = []
     for c in store.all("SELECT * FROM change WHERE undone_by IS NULL AND at>? AND why LIKE '% released %' ORDER BY id DESC LIMIT 40", int(time.time()) - 7 * 86400):
         l = only_released(store, c['id'])
-        if l and all((r := store.one(f'SELECT * FROM {t} WHERE id=?', i)) and dict(r) == a for t, i, _, a in l):
+        if l and all((dict(r) if (r := store.one(f'SELECT * FROM {t} WHERE id=?', i)) else {}) == a for t, i, _, a in l):
             out.append(dict(change=c['id'], why=c['why']))
     return out[:5]
 

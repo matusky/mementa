@@ -72,6 +72,12 @@ def receive(store, stream, size, name, sub='', paper=False, came=None):
             os.remove(new)
 
 
+def as_new(name, sub=''):
+    """the path that a new file of this name would get, for an answer about one that is not kept again"""
+    sub = '/'.join(safe(x) for x in re.split(r'[/\\]', sub) if x.strip(' .'))[:200]
+    return f"{place(safe(name))}/{sub or time.strftime('added %Y-%m-%d')}/{safe(name)}"
+
+
 def export(store, path, came=None):
     """a .zip of Google Takeout, of iCloud, or of plain pictures -> unpacked into originals. Only files of kinds that belong here."""
     a = store.folder

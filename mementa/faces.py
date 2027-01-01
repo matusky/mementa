@@ -66,8 +66,8 @@ def search(store, say):
         raise Stop('Ask first: "May a program on this computer measure the faces in your pictures?" (docs/FACES.md) Then: mementa.py allow faces yes --by "Name"')
     tools.need('faces')
     items, single, whose = [], alone(store), {r['id']: r['account_id'] for r in store.all('SELECT * FROM added')}
-    for r in store.all("SELECT * FROM item WHERE kind='photo' AND missing=0 AND sees<>'held' AND id NOT IN (SELECT item_id FROM made) ORDER BY path"):
-        known = [[w['person_id'], json.loads(w['box'])] for w in store.all("SELECT person_id, box FROM item_person WHERE item_id=? AND role='in' AND box IS NOT NULL", r['id'])]
+    for r in store.all("SELECT * FROM item WHERE kind='photo' AND missing=0 AND (sees<>'held' OR id IN (" + accounts.WAITING + ")) AND id NOT IN (SELECT item_id FROM made) ORDER BY path"):
+        known = [] if r['sees'] == 'held' else [[w['person_id'], json.loads(w['box'])] for w in store.all("SELECT person_id, box FROM item_person WHERE item_id=? AND role='in' AND box IS NOT NULL", r['id'])]
         if r['id'] not in whose and not known:
             continue      # nobody would be asked, and nothing can be learned from it
         src = f"{store.folder}/originals/{r['path']}"
@@ -116,18 +116,20 @@ def search(store, say):
     say(f'{seen} faces in {len(lists["like"])} groups. Only the person who added the pictures is asked who they are: mementa.py serve, sign in, and there "Who is this?".' + (f' Of {rest} photos nobody said who added them, so nobody is asked about them: mementa.py account "Name" --photos all' if rest else ''))
 
 
-def people(store):
-    """the faces that have a name by now: {picture: [(box, person)]}"""
+def people(store, also=()):
+    """the faces that have a name by now: {picture: [(box, person)]}. What was said about photos that still wait counts only for the one who added them: also, their files and people"""
     out = {}
-    for r in store.all("SELECT item_id, person_id, box FROM item_person WHERE role='in' AND sure='told' AND box IS NOT NULL AND person_id IN (SELECT id FROM person WHERE sees<>'held')"):
+    for r in store.all("SELECT x.item_id, x.person_id, x.box, i.sees si, p.sees sp FROM item_person x JOIN item i ON i.id=x.item_id JOIN person p ON p.id=x.person_id WHERE x.role='in' AND x.sure='told' AND x.box IS NOT NULL"):
+        if r['sp'] == 'held' and r['person_id'] not in also or r['si'] == 'held' and r['item_id'] not in also and store.one('SELECT 1 FROM waits WHERE item_id=?', r['item_id']):
+            continue
         out.setdefault(r['item_id'], []).append((json.loads(r['box']), r['person_id']))
     return out
 
 
-def likes(store):
+def likes(store, also=()):
     """how alike each group is to whom, with what was said since the last "faces find": {group: {person: how alike}}.
     A face that got a name speaks for the rest of its group, and for the groups that are like it"""
-    named, members, near, out = people(store), kept(store, 'members'), kept(store, 'near'), {t: dict(l) for t, l in kept(store, 'alike').items()}
+    named, members, near, out = people(store, also), kept(store, 'members'), kept(store, 'near'), {t: dict(l) for t, l in kept(store, 'alike').items()}
     said = {}
     for t, l in members.items():
         said[t] = {p for i, *b in l for c, p in named.get(i, ()) if same(b, c) >= SAME}
@@ -146,11 +148,11 @@ def best(alike, no=()):
     return l[0][1] if l and l[0][0] >= LIKE and (len(l) < 2 or l[0][0] - l[1][0] >= CLEAR) and l[0][1] not in no else None
 
 
-def waiting(store, of=None):
+def waiting(store, of=None, also=()):
     """the groups without a name, the largest first: [{label, faces: [{item, box}], alike: {person id: how alike}}]. of: only the faces in these pictures"""
-    alike, out, may = likes(store), [], allowed(store)
+    alike, out, may = likes(store, also), [], allowed(store)
     for l in store.all("SELECT * FROM label WHERE person_id IS NULL AND id NOT IN (SELECT row_id FROM unknown WHERE about='label') ORDER BY rowid"):
-        f = [dict(item=x['item_id'], box=json.loads(x['box']) if x['box'] else None) for x in store.all("SELECT x.* FROM item_label x JOIN item i ON i.id=x.item_id WHERE x.label_id=? AND i.sees<>'held' ORDER BY x.rowid", l['id']) if of is None or x['item_id'] in of]
+        f = [dict(item=x['item_id'], box=json.loads(x['box']) if x['box'] else None) for x in store.all("SELECT x.* FROM item_label x JOIN item i ON i.id=x.item_id WHERE x.label_id=? " + ("AND i.sees<>'held' " if of is None else '') + "ORDER BY x.rowid", l['id']) if of is None or x['item_id'] in of]
         own = l['system'] == FACES
         if f and (may or not own):
             out.append(dict(label=l['id'], text=l['text'], says=None if own else f'{l["system"]} calls this face "{l["text"]}"', faces=f, alike=alike.get(l['text'].partition('.')[0], {}) if own else {}))

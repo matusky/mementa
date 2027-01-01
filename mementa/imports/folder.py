@@ -1,7 +1,7 @@
 """originals/photos, films, letters, recordings -> one item for each file. The files stay as they are.
 
 A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
-import hashlib, json, os, re, shutil, subprocess, zipfile, zlib
+import hashlib, json, os, re, shutil, subprocess, time, zipfile, zlib
 import xml.etree.ElementTree as xml
 from .. import picture, tools
 
@@ -123,7 +123,7 @@ def words(ch, item, passages, by):
 
 def run(store, originals, say=print):
     count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
-    seen, here, sums = {}, [], Sums(originals)
+    seen, here, sums, twin = {}, [], Sums(originals), []
     for sub in ('photos', 'films', 'letters', 'recordings', 'takeout', 'repaired'):
         here += list(files(originals, sub))
     old = {r['path']: r for r in store.all('SELECT * FROM item')}
@@ -144,6 +144,8 @@ def run(store, originals, say=print):
             s = sums.of(p)
             if s in seen:
                 count['twice'] += 1
+                if p in store.sent:
+                    twin.append((s, store.sent[p]))
                 continue
             seen[s] = p
             r = by_sum.get(s)
@@ -168,7 +170,10 @@ def run(store, originals, say=print):
                     row.update(date='-'.join(m.groups()), date_from='file name')
             elif kind in ('film', 'recording'):
                 row.update(film_says(full))
-            i = ch.add('item', **row)
+            wait = store.adds and kind in ('photo', 'film')
+            i = ch.add('item', **row, **(dict(sees='held') if wait else {}))
+            if wait:
+                ch.add('waits', item_id=i, account_id=store.adds(p), at=int(time.time()))      # in the same change: there is no moment in which others have it (waits.py)
             count['new'] += 1
             base = os.path.splitext(full)[0]
             if kind == 'letter' and ext in ('.txt', '.md'):
@@ -179,6 +184,11 @@ def run(store, originals, say=print):
                 if kind in ('film', 'recording') and os.path.exists(base + e):
                     words(ch, i, cues(text_of(base + e)), 'the file')
                     break
+        for s, who in twin:      # the same file waits for somebody else: it waits for this one too, and nobody hears of the other (waits.py)
+            i = store.one('SELECT id FROM item WHERE sha256=?', s)[0]
+            l = [x[0] for x in store.all('SELECT account_id FROM waits WHERE item_id=?', i)]
+            if l and None not in l and who not in l:
+                ch.add('waits', item_id=i, account_id=who, at=int(time.time()))
         for r in store.all('SELECT id, sha256 FROM item WHERE missing=0'):
             if r['sha256'] not in seen:
                 ch.set('item', r['id'], missing=1)

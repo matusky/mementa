@@ -2,7 +2,7 @@
 A tap says who it is; a tap beside the boxes adds a face that the program missed. What was said goes into the archive at once, as one change, and Undo takes it back.
 The question mark is the program's, and it is written down nowhere: a name is known only after the person pressed."""
 import contextlib, hashlib, json, math, re
-from . import accounts, faces, site, who
+from . import accounts, faces, site, waits, who
 from .store import Stop, short
 
 MAY = ('state', 'photo', 'save', 'undo')
@@ -96,7 +96,7 @@ class Tap:
             if o.get('mark') != self.mark(l):
                 return self.shown(s, i, wrong=CHANGED)
             b = None if do == 'right' else box(o.get('box'))
-            people = {r['id']: r['name'] for r in s.all("SELECT id, name FROM person WHERE sees<>'held'")}
+            people = {r['id']: r['name'] for r in s.all("SELECT id, name FROM person WHERE sees<>'held' OR id IN (SELECT id FROM waits_person WHERE account_id=?)", self.account)}      # also somebody that this person named on a photo that still waits
             if person and person not in people:
                 raise Stop('This person is not here any more.')
             if name:
@@ -127,6 +127,7 @@ class Tap:
                             ch.add('not_them', item_id=i, box=json.dumps(f['box']), said_by=by)
                         if do == 'off' and f['who']:      # the program must not ask for this name again
                             ch.add('not_them', item_id=i, box=json.dumps(f['box']), person_id=f['who'], said_by=by)
+                waits.settle(ch)      # this photo is open, so who is on it is too
                 number, wrote = ch.id, ch.seq
             if wrote:
                 self.done.setdefault(i, []).append((number, made if new else None))

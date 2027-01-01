@@ -25,13 +25,14 @@ def who_in(rows, P, by=lambda s: s):
     return [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None} for w in rows if w['person_id'] in P]
 
 
-def collect(db, who):
-    """everything that `who` ('family' or 'public') may see. It starts with nothing and adds only what is open."""
+def collect(db, who, also=()):
+    """everything that `who` ('family' or 'public') may see. It starts with nothing and adds only what is open.
+    also: ids of files and people that wait for the one person who asks (waits.py). Never for a folder of pages"""
     pub = who == 'public'
     if pub:
         ok = lambda t, r: r['sees'] == 'public' and not public.waits(db, t, r['id'])
     else:
-        ok = family
+        ok = lambda t, r: family(t, r) or r['id'] in also
     q = lambda sql, *a: db.execute(sql, a).fetchall()
     P = {r['id']: r for r in q('SELECT * FROM person ORDER BY rowid') if ok('person', r)}
     names = {r['name'] for r in P.values()}
