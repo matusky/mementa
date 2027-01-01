@@ -4,6 +4,8 @@
 
 Mementa is one place for your family’s photos, home movies, recordings, letters, and documents. It ties them to your family tree, your stories, and a map. It is free and open source.
 
+**If you loaded Mementa before January 2, 2027, load the new version.** It closes a privacy gap. Paste the line from [mementa.ai](https://mementa.ai) into your AI app again. Your archive stays as it is.
+
 You build the site on your own computer with your own AI app. Then you can keep it at home, or put it on any web host for the whole family: [Where your site can live](docs/HOST.md).
 
 ![The first page of the sample archive: faces of the Wright family from edge to edge](docs/sample.jpg)
