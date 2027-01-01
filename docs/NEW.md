@@ -4,7 +4,7 @@ New photos and films are not on the pages at once. Only the person who added the
 
 ## What you do
 
-1. Add photos, on the page or with `mementa.py add --by "Rosa"`. Then open **New photos** (`mementa.py serve`).
+1. Add photos, on the page or with `mementa.py add --by "Rosa"`. Then open the site (`mementa.py serve`). While photos wait for you, it says so at the top: press **Look through them**.
 2. Is a program allowed to help, and did it mark some? Those come first, one by one: **Keep private** or **Everybody can see it**.
 3. Name the faces, if you said yes to that (`docs/FACES.md`). Only you are asked. Somebody new whom you name here waits with the photo.
 4. Look through all of them. Tap one to see it large or to keep it private. Then press the button.

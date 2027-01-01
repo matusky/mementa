@@ -29,6 +29,17 @@ def own(db, acc):
             {r[0] for r in db.execute('SELECT id FROM waits_person WHERE account_id=?', (acc,))})
 
 
+def line(db, acc):
+    """what this person is told wherever they come in: [57 new photos wait for you., Only you see them., Look through them], or None when nothing waits. Nobody else gets a word of it"""
+    l = rows(db, acc, False)
+    if not l:
+        return None
+    n, kinds, mine = len(l), {r['kind'] for r in l}, all(r['account_id'] for r in l)      # what was added without a sign-in is there for whoever is at the computer
+    what = ' and '.join(w + 's' * (n > 1) for k, w in (('photo', 'photo'), ('film', 'film')) if k in kinds) if kinds <= {'photo', 'film'} else 'file' + 's' * (n > 1)
+    it = 'them' if n > 1 else 'it'
+    return [f"{n} new {what} wait{'' if n > 1 else 's'} {'for you' if mine else 'here'}.", f'Only you see {it}.' if mine else f"Look through {it} first. Then the family sees {it}.", 'Look through them' if n > 1 else 'Look at it']
+
+
 def again(store, item, acc):
     """somebody adds a file that waits for somebody else. They are not told that it is here: it waits for them too. -> True when this is so"""
     l = store.all('SELECT account_id FROM waits WHERE item_id=?', item)

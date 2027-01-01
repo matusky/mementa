@@ -1,5 +1,5 @@
 """New photos wait for the one who added them. Everybody here is made up. The programs that mark a photo are stand-ins: what they would say is written down here, and no picture shows what a mark is about."""
-import contextlib, io, json, pathlib, sqlite3, sys, time, unittest, urllib.parse, zipfile
+import contextlib, html, io, json, re, pathlib, sqlite3, sys, time, unittest, urllib.parse, zipfile
 from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_all import command
@@ -59,8 +59,8 @@ class New(Archive):
             nonlocal asked; asked += 1
             if got != right: wrong.append((name, what, got, right))
         for n, p in self.all.items():
-            want(n, 'state', sorted(self.files(p)), sorted(own[n])); front = p.go('GET', '/')[1].decode(); want(n, 'front', 'live/new/' in front, bool(own[n])); want(n, 'who', p.go('GET', '/live/who/')[0], 200 if own[n] else 404)
-            s = p.post('state')[1]; want(n, 'start', s['waits'].get('new'), {0: None, 1: '1 photo', 2: '2 photos'}[len(own[n])]); want(n, 'hidden', s['waits']['held'], 0); want(n, 'hidden page', p.post('held')[1]['count'], 0)
+            want(n, 'state', sorted(self.files(p)), sorted(own[n])); front = p.go('GET', '/')[1].decode(); line = {0: None, 1: ['1 new photo waits for you.', 'Only you see it.', 'Look at it'], 2: ['2 new photos wait for you.', 'Only you see them.', 'Look through them']}[len(own[n])]; m = re.search(r'data-first="([^"]*)"', front); want(n, 'front', m and json.loads(html.unescape(m[1])), line and [*line, 'live/new/']); want(n, 'front, any sign', bool(re.search(r'data-first|live/new/|new photo|Look through|Only you', front)), bool(own[n])); want(n, 'after the sign-in', p.post('in/state')[1].get('new'), line); want(n, 'data.js', bool(re.search(rb'new photo|live/new|for you\.', p.go('GET', '/data.js')[1])), False); want(n, 'who', p.go('GET', '/live/who/')[0], 200 if own[n] else 404)
+            s = p.post('state')[1]; want(n, 'start', s['waits'].get('new'), line); want(n, 'hidden', s['waits']['held'], 0); want(n, 'hidden page', p.post('held')[1]['count'], 0)
             for i in (a, b, c, self.old):
                 for size in ('small', 'whole'):
                     for m in ('GET', 'HEAD'): want(n, f'{size} {i}', p.go(m, f'/live/new/{size}/{i}')[0], 200 if i in own[n] else 404)
@@ -79,6 +79,15 @@ class New(Archive):
             for path in ('state', 'held', 'questions', 'ideas', 'right', 'lookers', 'people/state'):
                 t = json.dumps(p.post(path)[1]); want(n, 'word in ' + path, [x for x in (a, b, c, 'the red gate', 'the blue gate') if x in t], [])
         self.assertEqual(wrong, []); self.assertGreater(asked, 500); self.assertEqual([self.sees(i) for i in (a, b, c)], ['held'] * 3)
+
+    def test_the_words_of_the_line(self):
+        front = lambda p: 'data-first' in p.go('GET', '/')[1].decode(); says = lambda p: p.post('state')[1]['waits'].get('new'); self.assertFalse(front(self.out)); self.bring(self.out, 'one')
+        self.assertEqual(says(self.out), ['1 new photo waits here.', 'Look through it first. Then the family sees it.', 'Look at it']); self.assertTrue(front(self.out)); _, (b,) = self.bring(self.rosa, 'two')      # without a sign-in: whoever is at the computer
+        self.assertEqual(says(self.rosa), ['2 new photos wait here.', 'Look through them first. Then the family sees them.', 'Look through them'], 'the first one is not only hers'); self.assertEqual(says(self.out)[0], '1 new photo waits here.')
+        self.rosa.post('new/show', dict(items=self.files(self.rosa))); self.assertIsNone(says(self.rosa)); self.assertFalse(front(self.rosa)); self.assertFalse(front(self.out))
+        r = lambda *k: [dict(kind=x, account_id='a') for x in k]
+        for k, t in ((('film',), '1 new film waits for you.'), (('film', 'film'), '2 new films wait for you.'), (('photo', 'photo', 'film'), '3 new photos and films wait for you.')):
+            with mock.patch.object(waits, 'rows', return_value=r(*k)): self.assertEqual(waits.line(None, 'a')[0], t)
 
     def test_no_sign_in_the_pages_the_commands_or_a_copy(self):
         was = questions.ask(self.s); _, (a, b) = self.bring(self.rosa, 'the red gate', 'the red gate 2'); self.assertEqual(questions.ask(self.s), was, 'not one question more, and no other number'); new = self.named(a)

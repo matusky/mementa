@@ -62,8 +62,9 @@ class Work:
             l = [dict(id=r['id'], name=r['name']) for r in s.all('SELECT id, name FROM account WHERE lock IS NOT NULL ORDER BY name')]
             taken = {r[0] for r in s.all('SELECT person_id FROM account WHERE person_id IS NOT NULL')}
             me = o['acc'] and s.one('SELECT name FROM account WHERE id=?', o['acc'])[0]
+            new = o['acc'] and waits.line(s.db, o['acc'])
             free = [dict(id=r['id'], name=r['name']) for r in s.all("SELECT id, name FROM person WHERE sees<>'held' AND living<>'no' ORDER BY name") if r['id'] not in taken]
-        return dict(accounts=l, people=free, me=me, mine=self.uploader(o['acc']), least=accounts.LEAST)
+        return dict(accounts=l, people=free, me=me, mine=self.uploader(o['acc']), least=accounts.LEAST, **(dict(new=new) if new else {}))
 
     def sign_in(self, o):
         """with a passcode, with the word of a link, or with a name that nobody has yet. -> (the answer, the word for the cookie)"""
@@ -187,8 +188,8 @@ class Work:
         with self.store() as s:
             people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
             acc = o.get('acc')
-            mine, new = accounts.asked(s, acc), waits.rows(s.db, acc, False)
-            wait = dict(held=len(held.shut(s.db, acc)), **(dict(faces=len(faces.waiting(s, mine, set().union(*waits.own(s.db, acc))))) if mine else {}), **(dict(new=held.count(new)) if new else {}), right=len(propose.waiting(s)), pets=pets.waiting(s))
+            mine, new = accounts.asked(s, acc), waits.line(s.db, acc)
+            wait = dict(held=len(held.shut(s.db, acc)), **(dict(faces=len(faces.waiting(s, mine, set().union(*waits.own(s.db, acc))))) if mine else {}), **(dict(new=new) if new else {}), right=len(propose.waiting(s)), pets=pets.waiting(s))
             may = faces.allowed(s)
             me = o.get('acc') and s.one('SELECT name FROM account WHERE id=?', o['acc'])[0]
         years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
@@ -682,9 +683,10 @@ def handler(work):
             acc = work.signed(self.word())
             mine = work.uploader(acc)
             with work.store() as s:
-                name, new = acc and s.one('SELECT name FROM account WHERE id=?', acc)[0], waits.rows(s.db, acc, False)
-            more = [*([['live/new/', 'New photos']] if new else []), *([['live/who/', 'Who is this?']] if mine else []), *MORE, ['live/#in', f'Signed in: {name}' if acc else 'Sign in']]
-            change = [('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{html.escape(json.dumps(more, ensure_ascii=False))}">')]      # the extra shows only where somebody asked for it
+                name, new = acc and s.one('SELECT name FROM account WHERE id=?', acc)[0], waits.line(s.db, acc)
+            more = [*([['live/who/', 'Who is this?']] if mine else []), *MORE, ['live/#in', f'Signed in: {name}' if acc else 'Sign in']]
+            wait = f' data-first="{html.escape(json.dumps([*new, "live/new/"], ensure_ascii=False))}"' if new else ''
+            change = [('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{html.escape(json.dumps(more, ensure_ascii=False))}"{wait}>')]      # the extra shows only where somebody asked for it
             if mine:
                 change += [('<link rel="stylesheet" href="site.css">', '<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="live/tap/tap.css">'), ('<script src="site.js"></script>', f'<script src="site.js"></script>\n<script src="live/tap/tap.js" data-key="{work.key}"></script>')]
             return self.page(work.a + '/site/index.html', *change)
