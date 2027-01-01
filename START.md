@@ -181,4 +181,4 @@ Run `status`, then `questions`, and go to step 4. Do not run `new` again.
 - **Repairing a picture:** `docs/REPAIR.md` there.
 - **A plan of a house, with where each photo was taken (an early extra):** `docs/WHERE.md` there.
 - **Where to look for records, scan prints or copy tapes for free:** `docs/FREE.md` there.
-- **Taking a thing off the private pages too:** `hold` in `mementa.py write --help`.
+- **Taking a thing off the private pages too:** `hold` in `mementa.py write --help`. What is held, and the way back: "Hidden photos" on the pages of `mementa.py serve` (docs/LOOKING.md).

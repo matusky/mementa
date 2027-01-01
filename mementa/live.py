@@ -1,11 +1,12 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
 import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, interview, looking, pets, propose, repair, serve, site, tools, where, who, words, worth, write
+from . import bring, door, faces, held, interview, looking, pets, propose, repair, serve, site, tools, where, who, words, worth, write
 from .imports import folder
 from .store import Stop, Store, read, short
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
+MORE = '[[&quot;live/#held&quot;,&quot;Hidden photos&quot;]]'      # what the front page here offers, and the folder of pages does not know
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 SOUND = {'audio/webm': '.weba', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/3gpp': '.3gp',
          'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'video/3gpp': '.3gp'}
@@ -75,7 +76,7 @@ class Work:
             return dict(ready=str(o['thing']) in self.data.get('things', {}))
         with self.store() as s:
             people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
-            waits = dict(faces=len(faces.waiting(s)), right=len(propose.waiting(s)), pets=pets.waiting(s))
+            waits = dict(held=len(held.shut(s.db)), faces=len(faces.waiting(s)), right=len(propose.waiting(s)), pets=pets.waiting(s))
             may = faces.allowed(s)
         years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
         return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may,
@@ -384,6 +385,23 @@ class Work:
         self.dirty.set()
         return {}
 
+    # ---- what is held back: for the page on this computer only, as above ----
+    def held(self, o):
+        with self.store() as s:
+            return held.see(s)
+
+    def held_release(self, o):
+        with self.store() as s:
+            r = held.release(s, o.get('ids'), short(o.get('by')))
+        self.dirty.set()
+        return r
+
+    def held_undo(self, o):
+        with self.store() as s:
+            held.undo(s, o.get('change'))
+        self.dirty.set()
+        return {}
+
     # ---- repair ----
     def repair(self, o):
         steps = {k: v for k, v in (o.get('steps') or {}).items() if v}
@@ -439,7 +457,7 @@ class Work:
         return dict(open=False)
 
 
-OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'inside', 'tag', 'animal', 'ideas', 'worth', 'unworth', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'right', 'answer', 'lookers', 'guess', 'looker', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
+OPEN = ('state', 'tell', 'questions', 'added', 'spot', 'where', 'inside', 'tag', 'animal', 'ideas', 'worth', 'unworth', 'rec_begin', 'rec_mark', 'rec_end', 'words', 'job', 'right', 'answer', 'lookers', 'guess', 'looker', 'held', 'held_release', 'held_undo', 'repair', 'keep', 'drop', 'door_open', 'door_alive', 'door_close')
 
 
 class Asks:
@@ -514,8 +532,8 @@ def handler(work):
             p = self.path.partition('?')[0]
             if not self.here():
                 return self.no(403)
-            if p in ('/', '/index.html'):
-                return self.page(work.a + '/site/index.html', ('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""}>'))      # the extra shows only where somebody asked for it
+            if p in ('/', '/index.html'):      # the folder of pages knows nothing of data-more: a copy of it has no word of these pages
+                return self.page(work.a + '/site/index.html', ('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{MORE}">'))      # the extra shows only where somebody asked for it
             if p == '/live/':
                 return self.page(PAGES + '/live.html', ('{KEY}', work.key), ('{DOOR}', ''))
             if p in ('/live/live.js', '/live/live.css'):
@@ -539,6 +557,14 @@ def handler(work):
             m = re.fullmatch(r'/live/house/img/([^/]+)/([^/]+)', p)
             if m:
                 f = work.house.picture(m[1], m[2])
+                return self.file(f) if f else self.no(404)
+            m = re.fullmatch(r'/live/held/(small|whole)/([0-9a-f]{10})', p)
+            if m:
+                if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+                    return self.no(403)      # a page on the internet that asks for a picture here
+                with work.store() as s:
+                    r = held.shut(s.db).get(m[2])
+                f = r and held.file(r, work.a, m[1])
                 return self.file(f) if f else self.no(404)
             m = re.fullmatch(r'/live/trial/([0-9a-f]{16})\.jpg', p)
             if m:

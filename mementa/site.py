@@ -8,21 +8,31 @@ ODD = ('.avi', '.mkv', '.mpg', '.mpeg', '.3gp', '.mts')      # films that no bro
 SHOWS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif')
 
 
+def family(t, r):
+    """may the family see this row? The one rule for their pages, and for the page that lists what is held back (held.py)"""
+    return r['sees'] in ('family', 'public')      # a word that it does not know is shut
+
+
+def files(db, ok, pub=False, gone=False):
+    """-> ({id: row} of the files that `ok` lets through, the repaired copies). gone: also those whose file is not there now"""
+    I = {r['id']: r for r in db.execute(f"SELECT * FROM item {'' if gone else 'WHERE missing=0 '}ORDER BY date IS NULL, replace(date, 'about ', ''), path").fetchall() if ok('item', r)}
+    made = {r['item_id']: r for r in db.execute('SELECT * FROM made').fetchall()}
+    return {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}, made      # a copy of a held picture is held too
+
+
 def collect(db, who):
     """everything that `who` ('family' or 'public') may see. It starts with nothing and adds only what is open."""
     pub = who == 'public'
     if pub:
         ok = lambda t, r: r['sees'] == 'public' and not public.waits(db, t, r['id'])
     else:
-        ok = lambda t, r: r['sees'] != 'held'
+        ok = family
     q = lambda sql, *a: db.execute(sql, a).fetchall()
     P = {r['id']: r for r in q('SELECT * FROM person ORDER BY rowid') if ok('person', r)}
     names = {r['name'] for r in P.values()}
     by = lambda s: s if not pub or s in names else 'the family'      # who said it is a name too
     S = {r['id']: r for r in q('SELECT * FROM source') if ok('source', r)}
-    I = {r['id']: r for r in q("SELECT * FROM item WHERE missing=0 ORDER BY date IS NULL, replace(date, 'about ', ''), path") if ok('item', r)}
-    made = {r['item_id']: r for r in q('SELECT * FROM made')}
-    I = {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}      # a copy of a held picture is held too
+    I, made = files(db, ok, pub)
     T = {r['id']: r for r in q('SELECT * FROM thing ORDER BY rowid') if ok('thing', r)}
     items, people, stories, things = {}, {}, [], {}
     for i, r in I.items():
@@ -70,8 +80,10 @@ def collect(db, who):
         if ok('story', r):
             l = q('SELECT * FROM story_link WHERE story_id=? ORDER BY rowid', r['id'])
             stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=[x['item_id'] for x in l if x['item_id'] in I], things=[x[0] for x in q('SELECT thing_id FROM story_thing WHERE story_id=? ORDER BY rowid', r['id']) if x[0] in T]))
-    used = {x.get('place') for x in items.values()} | {f.get('place') for p in (*people.values(), *things.values()) for f in p['facts']} if pub else None
-    places = {r['name']: [round(r['lat'], 1 if pub else 4), round(r['lon'], 1 if pub else 4)] for r in q('SELECT * FROM place') if not pub or r['name'] in used}
+    used = {x.get('place') for x in items.values()} | {f.get('place') for p in (*people.values(), *things.values()) for f in p['facts']}
+    if not pub:      # a place that nobody used yet stays. One that only something held back names would tell of it
+        used |= {r['name'] for r in q('SELECT name FROM place')} - {r[0] for t in ('item', 'fact', 'thing_fact') for r in q(f'SELECT place FROM {t}')}
+    places = {r['name']: [round(r['lat'], 1 if pub else 4), round(r['lon'], 1 if pub else 4)] for r in q('SELECT * FROM place') if r['name'] in used}
     title = (q("SELECT value FROM setting WHERE id='title'") or [['Our family']])[0][0]
     out = dict(title=title, public=pub, people=people, items=items, stories=stories, places=places, things=things)
     if not pub:

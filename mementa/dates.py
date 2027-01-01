@@ -37,6 +37,11 @@ def read(d):
         return False
 
 
+def say(d):
+    """1987-07-14 -> 14 July 1987, as the pages write it"""
+    return re.sub(r'(?<!\d)(\d{4})-(\d\d)(?:-(\d\d))?(?!\d)', lambda m: ' '.join(filter(None, (m[3] and str(int(m[3])), WORD[int(m[2]) - 1], m[1]))) if 0 < int(m[2]) < 13 else m[0], d or '')
+
+
 def year(d):
     m = re.search(r'(?<!\d)(\d{4})(?!\d)', d or '')
     return int(m[1]) if m else None
