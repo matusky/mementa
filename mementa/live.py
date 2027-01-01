@@ -6,7 +6,7 @@ from .imports import folder
 from .store import Stop, Store, read, short
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
-MORE = '[[&quot;live/#held&quot;,&quot;Held back&quot;]]'      # what the front page here offers, and the folder of pages does not know
+MORE = '[[&quot;live/#held&quot;,&quot;Hidden photos&quot;]]'      # what the front page here offers, and the folder of pages does not know
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 SOUND = {'audio/webm': '.weba', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/3gpp': '.3gp',
          'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'video/3gpp': '.3gp'}

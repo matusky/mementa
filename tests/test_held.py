@@ -1,4 +1,4 @@
-"""The page "Held back": what it lists, the way out and back, and that no folder of pages knows of it. The people and the words here are made up."""
+"""The page "Hidden photos": what it lists, the way out and back, and that no folder of pages knows of it. The people and the words here are made up."""
 import json, os, pathlib, re, unittest
 from unittest import mock
 import test_more
@@ -48,7 +48,7 @@ class Held(test_more.Archive):
             for p in pathlib.Path(d).rglob('*'):
                 if p.suffix in ('.js', '.html', '.css', '.svg'): self.assertNotRegex(p.read_text('utf-8'), r'(?i)\bheld\b|data-more', p)
         st, b, _ = self.ask(self.h, 'GET', '/'); self.assertEqual(st, 200); self.assertIn(b'live/#held', b)      # only the page that this computer gives has the link
-        more = re.search(r'data-more="([^"]*)"', b.decode())[1].replace('&quot;', '"'); self.assertEqual(json.loads(more), [['live/#held', 'Held back']])
+        more = re.search(r'data-more="([^"]*)"', b.decode())[1].replace('&quot;', '"'); self.assertEqual(json.loads(more), [['live/#held', 'Hidden photos']])
 
     def test_by_day_the_newest_first(self):
         i, f = self.secret(); self.assertEqual(self.days(), [('1971', '1 film', [f]), ('14 July 1964', '1 photo', [i])]); d = held.see(self.s); self.assertEqual((d['count'], d['says']), (2, '1 photo and 1 film'))
