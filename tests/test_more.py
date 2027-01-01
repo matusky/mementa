@@ -115,6 +115,30 @@ class Adding(Archive):
             d = pathlib.Path(self.t, k, 'Takeout'); d.mkdir(parents=True); (d / 'a.jpg').write_bytes(pic.read_bytes()); (d / 'a.jpg.json').write_text(json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': t}})); bring.folder(self.s, str(d), lambda x: None)
         self.read(); self.assertEqual(sorted(x['date'][:4] for x in self.s.all('SELECT date FROM item')), ['1987', '2001'])
 
+    def test_names_that_are_the_same_for_the_disk(self):
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes()
+        self.send('u.zip', self.zip({'x/caf\u00e9.jpg': one, 'x/cafe\u0301.jpg': two, 'x/STRASSE.jpg': one, 'x/stra\u00dfe.jpg': two, 'x/A.jpg': one, 'x/a.jpg': two})); n = self.kept(); self.assertEqual(len(n), 6)
+        self.send('u.zip', self.zip({'x/caf\u00e9.jpg': one, 'x/cafe\u0301.jpg': two, 'x/A.jpg': one, 'x/a.jpg': two})); self.assertEqual(self.kept(), n)
+
+    def test_many_at_the_same_time(self):
+        pics = [PHOTO.read_bytes() + bytes([n]) for n in range(24)]; go = threading.Barrier(24)
+        def one(n):
+            s = type(self.s)(self.a); go.wait(); z = self.zip({'Takeout/Google Photos/T/a.jpg': pics[n]}) if n % 2 else pics[n]
+            bring.receive(s, io.BytesIO(z), len(z), 'takeout-x.zip' if n % 2 else 'a.jpg')
+        t = [threading.Thread(target=one, args=(n,)) for n in range(24)]; [x.start() for x in t]; [x.join() for x in t]
+        self.assertEqual(sorted(self.kept().values()), sorted(pics))
+
+    def test_the_parts_of_two_exports_do_not_mix(self):
+        g = 'Takeout/Google Photos/T/'; js = lambda n, t: json.dumps({'title': n, 'photoTakenTime': {'timestamp': t}}); A, B = PHOTO.read_bytes(), OTHER.read_bytes()
+        for who, pic, t in (('20260101T000000Z', A, '553132800'), ('20260202T000000Z', B, '1000000000')):
+            self.send(f'takeout-{who}-1-001.zip', self.zip({g + 'a.jpg': pic})); self.send(f'takeout-{who}-1-002.zip', self.zip({g + 'a.jpg.json': js('a.jpg', t)}))
+        self.read(); r = {x['sha256']: x['date'][:4] for x in self.s.all('SELECT * FROM item')}; self.assertEqual((r[bring.digest(PHOTO)], r[bring.digest(OTHER)]), ('1987', '2001'))
+
+    def test_hidden_at_apple_stays_hidden_in_every_part(self):
+        line = lambda n: f'imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\n{n},x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n'
+        self.send('p1.zip', self.zip({'Photos/1.JPG': PHOTO.read_bytes(), 'Photos/Photo Details.csv': line('1.JPG')})); self.send('p2.zip', self.zip({'Photos/2.JPG': OTHER.read_bytes(), 'Photos/Photo Details.csv': line('2.JPG')}))
+        self.read(); self.assertEqual({x['sees'] for x in self.s.all("SELECT * FROM item")}, {'held'})
+
     def test_a_scanner_again_and_again(self):
         d = pathlib.Path(self.t, 'scans'); d.mkdir(); (d / '1.jpg').write_bytes(PHOTO.read_bytes()); said = []
         bring.folder(self.s, str(d), said.append); self.read(); (d / '2.jpg').write_bytes(OTHER.read_bytes()); bring.folder(self.s, str(d), said.append); self.read()

@@ -10,21 +10,35 @@ def day(t):
     return f'{m[3]}-{WORD.index(m[1]) + 1:02}-{int(m[2]):02}' if m else None
 
 
+def by_name(item):
+    """-> f(path of a list, a name in it) -> the pictures that the line can mean. The parts of one export can lie in "iCloud" and "iCloud 2". When none is there, every picture of this name: better one hidden too many"""
+    plain = lambda p: re.sub(r'^(photos/[^/]+?)(?: \d+)?/', r'\1/', p).lower()
+    near, far = {}, {}
+    for p, r in item.items():
+        if p.startswith('photos/'):
+            near.setdefault(plain(p), []).append(r)
+            far.setdefault(os.path.basename(p).lower(), []).append(r)
+    return lambda p, name: near.get(plain(os.path.dirname(p) + '/' + name)) or far.get(name.lower(), [])
+
+
 def run(store, originals, say=print):
     lists = [p for p in files(originals, 'photos') if re.match(r'photo details.*\.csv$', os.path.basename(p), re.I)]
     if not lists:
         return
     item, n = {r['path']: r for r in store.all('SELECT * FROM item')}, 0
+    named = by_name(item)
     with store.change('add what iCloud knows') as ch:
         for p in lists:
             with open(os.path.join(originals, p), encoding='utf-8-sig', newline='', errors='replace') as f:
                 for row in csv.DictReader(f):
+                    if str(row.get('hidden')).lower() == 'yes':
+                        for r in named(p, row.get('imgName') or '?'):
+                            if r['sees'] == 'family' and not store.one("SELECT 1 FROM ref WHERE system='iCloud hidden' AND key=?", r['id']):
+                                ch.set('item', r['id'], sees='held')      # hidden there, so hidden here too, until somebody says otherwise
+                                ch.remember('iCloud hidden', r['id'], 'item', r['id'])
                     r = item.get(os.path.join(os.path.dirname(p), row.get('imgName') or '?').replace(os.sep, '/'))
                     if not r:
                         continue
-                    if str(row.get('hidden')).lower() == 'yes' and r['sees'] == 'family' and not store.one("SELECT 1 FROM ref WHERE system='iCloud hidden' AND key=?", r['id']):
-                        ch.set('item', r['id'], sees='held')      # hidden there, so hidden here too, until somebody says otherwise
-                        ch.remember('iCloud hidden', r['id'], 'item', r['id'])
                     d = day(row.get('originalCreationDate'))
                     if d and (not r['date'] and r['date_from'] != 'scan' or r['date_from'] == 'file name'):
                         ch.set('item', r['id'], date=d, date_from='iCloud')

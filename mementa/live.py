@@ -345,6 +345,10 @@ class Work:
         return dict(item=i, words=tools.ready('speech'))
 
     def finish(self, rec, seconds=None):
+        with bring.ONE:      # two talks that end at once must not get the same name
+            return self._finish(rec, seconds)
+
+    def _finish(self, rec, seconds):
         m, part = self._meta(rec), f'{self.a}/cache/rec/{rec}.part'
         if not os.path.getsize(part):      # the button was pressed twice, nothing was said
             os.remove(part)

@@ -1,5 +1,5 @@
 """Bringing things in: from a folder, from a scanner, from a downloaded export, from the page "Add photos". Always copies; what is here already is left out."""
-import filecmp, os, re, shutil, stat, time, zipfile, zlib
+import filecmp, os, re, shutil, stat, threading, time, zipfile, zlib
 from .imports.folder import KINDS, WORDS, digest, files
 from .store import Stop
 
@@ -33,17 +33,38 @@ def free_name(folder, name):
     return name
 
 
-NOTES = ('.json', '.csv')      # what Google and Apple write beside the pictures: a newer one takes the place of the older one
+ONE = threading.RLock()      # one at a time chooses a name and writes
 
 
-def own(a, base, l):
-    """the first folder (base, then base 2, base 3) in which no picture of this export has the name of another picture. An original is never written over.
-    The export stays together, because its notes find their picture by the folder. l: [(path in the export, is it the same as this file)]"""
-    n, to = 1, base
-    while any(os.path.exists(f'{a}/originals/{to}/{p}') and not same(f'{a}/originals/{to}/{p}') for p, same in l):
+def spot(to, alike):
+    """a free path for a new file: `to`, or "name 2", "name 3". None when one of them is this very file already. alike(path) -> is it the same?"""
+    b, e = os.path.splitext(to)
+    n = 1
+    while os.path.lexists(to):
+        if os.path.isfile(to) and alike(to):
+            return None
         n += 1
-        to = f'takeout/{n}{base[7:]}' if base.startswith('takeout') else f'{base} {n}'
+        to = f'{b} {n}{e}'
     return to
+
+
+def settle(new, to, alike):
+    """a finished file -> its place in originals, never over another one. -> the path, or None when it is there already"""
+    while (at := spot(to, alike)) is not None:
+        try:
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+        except (FileExistsError, NotADirectoryError):
+            raise Stop(f'{os.path.basename(to)}: a file here has the name of its folder. Nothing was replaced.')
+        try:
+            os.link(new, at)      # fails when something is there, also when another program has just put it there
+            os.remove(new)
+        except FileExistsError:
+            continue
+        except OSError:      # a disk that knows no links
+            if os.path.lexists(at):
+                continue
+            os.rename(new, at)
+        return at
 
 
 def sum_of(path):
@@ -52,6 +73,60 @@ def sum_of(path):
         while b := f.read(1 << 20):
             c = zlib.crc32(b, c)
     return c
+
+
+def is_note(p):
+    return p.lower().endswith(('.json', '.csv'))
+
+
+def lay(a, base, l, came=None, key=None):
+    """the files of one export -> originals/base. Its notes find their picture by the folder, so an export stays together:
+    when a picture or its note has the name of another one there, the whole export gets a folder of its own. A picture that is in one of these folders already is not copied again.
+    l: [(path in the export, alike(path), write(to a new path), is it the note of one picture)]. key: what all parts of this export have in common. -> (base, how many are new, how many were here)"""
+    o = f'{a}/originals/'
+    at = lambda n: base if n == 1 else f'takeout/{n}{base[7:]}' if base.startswith('takeout') else f'{base} {n}'
+    bases = [at(1)]
+    while os.path.isdir(o + at(len(bases) + 1)):
+        bases.append(at(len(bases) + 1))
+    seen = [*bases, *(f'takeout/{d}' for d in (sorted(os.listdir(o + 'takeout')) if base == 'takeout' and os.path.isdir(o + 'takeout') else []) if STAMP.fullmatch(d))]
+
+    def clash(b):
+        for p, alike, _, tight in l:
+            if (not is_note(p) or tight) and spot(f'{o}{b}/{p}', alike) not in (None, f'{o}{b}/{p}'):
+                return True
+            d = os.path.dirname(p)
+            while d:
+                if os.path.isfile(f'{o}{b}/{d}'):
+                    return True
+                d = os.path.dirname(d)
+        return False
+    if key:
+        top = f'takeout/{key}'
+    else:
+        n = 1
+        while clash(at(n)):
+            n += 1
+        top = at(n)
+    os.makedirs(a + '/cache/coming', exist_ok=True)
+    n = twice = 0
+    new = f'{a}/cache/coming/{os.getpid()}-{time.time_ns()}-one'
+    try:
+        for p, alike, write, _ in l:
+            if not is_note(p) and any(os.path.isfile(f'{o}{b}/{p}') and alike(f'{o}{b}/{p}') for b in seen if b != top) or spot(f'{o}{top}/{p}', alike) is None:
+                twice += 1
+                continue
+            write(new)
+            to = settle(new, f'{o}{top}/{p}', alike)
+            if to:
+                n += 1
+                if came is not None:
+                    came.append(to[len(o):])
+            else:
+                twice += 1
+    finally:
+        if os.path.exists(new):
+            os.remove(new)
+    return top, n, twice
 
 
 def receive(store, stream, size, name, sub='', paper=False, came=None):
@@ -76,15 +151,25 @@ def receive(store, stream, size, name, sub='', paper=False, came=None):
         if left:
             raise Stop(f'{name} did not come through to its end.')
         if is_zip:
-            return export(store, new, came), False
-        r = store.one('SELECT path FROM item WHERE sha256=? AND missing=0', digest(new))
+            return export(store, new, came, name), False
+        d = digest(new)
+        r = store.one('SELECT path FROM item WHERE sha256=? AND missing=0', d)
         if r:
             return r[0], True
         sub = '/'.join(safe(x) for x in re.split(r'[/\\]', sub) if x.strip(' .'))[:200]
         folder = '/'.join(x for x in (where, sub or time.strftime('added %Y-%m-%d')) if x) if where != 'tree' else where
-        os.makedirs(f'{a}/originals/{folder}', exist_ok=True)
-        path = f"{folder}/{free_name(f'{a}/originals/{folder}', name)}"
-        os.replace(new, f'{a}/originals/{path}')
+        with ONE:
+            to = f'{a}/originals/{folder}/{name}'
+            same = lambda f: os.path.getsize(f) == size and digest(f) == d
+            at = settle(new, to, same)
+            if at is None:      # it came twice at the same time
+                b, e = os.path.splitext(to)
+                n = 1
+                while not same(to):
+                    n += 1
+                    to = f'{b} {n}{e}'
+                return to[len(a) + 11:], True
+            path = at[len(a) + 11:]
         if came is not None:
             came.append(path)
         return path, False
@@ -93,7 +178,10 @@ def receive(store, stream, size, name, sub='', paper=False, came=None):
             os.remove(new)
 
 
-def export(store, path, came=None):
+STAMP = re.compile(r'\d{8}T\d{6}Z')
+
+
+def export(store, path, came=None, name=''):
     """a .zip of Google Takeout, of iCloud, or of plain pictures -> unpacked into originals. Only files of kinds that belong here."""
     a = store.folder
     try:
@@ -108,35 +196,18 @@ def export(store, path, came=None):
             raise Stop('There are no pictures, films or recordings in this .zip.' + (' It holds more .zip files: unpack it once and drop those.' if any(i.filename.endswith('.zip') for i in l) else ''))
         room(a, sum(i.file_size for i in want))
         base = 'takeout' if google else f"photos/{'iCloud' if any('Photo Details' in i.filename for i in l) else time.strftime('added %Y-%m-%d')}"
-        put, names = [], set()
-        for i in want:
-            p = '/'.join(safe(x) for x in i.filename.split('/') if x not in ('', '.', '..'))
-            b, e = os.path.splitext(p)
-            k = 1
-            while p.lower() in names:      # two names in one .zip that are the same name here
-                k += 1
-                p = f'{b} {k}{e}'
-            names.add(p.lower())
-            put.append((i, p))
-        is_it = lambda i: lambda f: os.path.getsize(f) == i.file_size and sum_of(f) == i.CRC
-        base = own(a, base, [(p, is_it(i)) for i, p in put if not p.lower().endswith(NOTES)])
-        os.makedirs(a + '/cache/coming', exist_ok=True)
-        n, new = 0, f'{a}/cache/coming/{os.getpid()}-{time.time_ns()}-one'
-        try:
-            for i, p in put:
-                to = f'{a}/originals/{base}/{p}'
-                if os.path.exists(to) and (not p.lower().endswith(NOTES) or is_it(i)(to)):
-                    continue
-                os.makedirs(os.path.dirname(to), exist_ok=True)
-                with z.open(i) as f, open(new, 'wb') as h:
+        def alike(i):
+            return lambda f: os.path.getsize(f) == i.file_size and sum_of(f) == i.CRC
+
+        def write(i):
+            def go(to):
+                with z.open(i) as f, open(to, 'wb') as h:
                     shutil.copyfileobj(f, h, 1 << 20)
-                os.replace(new, to)
-                n += 1
-                if came is not None:
-                    came.append(f'{base}/{p}')
-        finally:
-            if os.path.exists(new):
-                os.remove(new)
+            return go
+        l = [('/'.join(safe(x) for x in i.filename.split('/') if x not in ('', '.', '..')), alike(i), write(i), google and i.filename.lower().endswith('.json') and b'"photoTakenTime"' in z.read(i)) for i in want]
+        stamp = STAMP.search(name) if google else None      # Google writes it in the name of every part: takeout-20261224T191401Z-1-001.zip
+        with ONE:
+            base, n, _ = lay(a, base, l, came, stamp and stamp[0])
     return f'{base} ({n} files)'
 
 
@@ -149,10 +220,23 @@ def folder(store, src, say=print):
         raise Stop('This folder is the archive, or the archive lies in it.')
     all_ = list(files(src))
     google = any(p.endswith('.json') and re.search(r'\.s[a-z-]*(\(\d+\))?\.json$|\.(jpg|jpeg|png|heic|mp4)(\(\d+\))?\.json$', p, re.I) for p in all_)
+    apple = not google and any('photo details' in p.lower() and p.lower().endswith('.csv') for p in all_)
     name, there = safe(os.path.basename(src)), {r[0] for r in store.all('SELECT sha256 FROM item WHERE missing=0')}
-    alike = lambda p: lambda f: filecmp.cmp(f, f'{src}/{p}', shallow=False)
-    top = own(a, f'takeout/{name}', [(p, alike(p)) for p in all_ if os.path.splitext(p)[1].lower() in KINDS]) if google else None
-    n = twice = left = 0
+    left, l = 0, {}
+
+    def alike(s):
+        return lambda f: filecmp.cmp(f, s, shallow=False)
+
+    def note(s):
+        with open(s, 'rb') as f:
+            return b'"photoTakenTime"' in f.read()
+
+    def write(s):
+        def go(to):
+            room(a, os.path.getsize(s))
+            shutil.copy2(s, to)
+        return go
+    n = twice = 0
     for p in all_:
         ext = os.path.splitext(p)[1].lower()
         where = 'takeout' if google else place(p) or ('photos' if ext == '.csv' and 'photo details' in p.lower() else HOME['recording'] if ext in WORDS else None)
@@ -160,21 +244,33 @@ def folder(store, src, say=print):
             left += 1
             continue
         s = f'{src}/{p}'
-        if ext in KINDS and not google and (d := digest(s)) in there:
-            twice += 1
-            continue
-        to = f'{a}/originals/{top}/{p}' if google else f'{a}/originals/{where}/{name}/{p}' if where != 'tree' else f'{a}/originals/tree/{os.path.basename(p)}'
-        if os.path.exists(to):
-            if alike(p)(to):
+        if ext in KINDS and not google:
+            d = digest(s)
+            if d in there:
                 twice += 1
                 continue
-            if not (google and ext == '.json'):
-                to = f'{os.path.dirname(to)}/{free_name(os.path.dirname(to), os.path.basename(to))}'
-        room(a, os.path.getsize(s))
-        os.makedirs(os.path.dirname(to), exist_ok=True)
-        shutil.copy2(s, to)
-        if ext in KINDS and not google:
             there.add(d)
-        n += 1
+        base, to = ('tree', os.path.basename(p)) if where == 'tree' else (f'{where}/{name}', p)
+        l.setdefault(base, []).append((to, alike(s), write(s), google and ext == '.json' and note(s)))
+    with ONE:
+        for base, x in l.items():
+            if google or apple and base.startswith('photos/'):
+                _, k, t = lay(a, base, x)
+                n, twice = n + k, twice + t
+                continue
+            os.makedirs(a + '/cache/coming', exist_ok=True)
+            new = f'{a}/cache/coming/{os.getpid()}-{time.time_ns()}-one'
+            try:
+                for p, same, put, _ in x:
+                    to = f'{a}/originals/{base}/{p}'
+                    if spot(to, same) is not None:
+                        put(new)
+                        if settle(new, to, same):
+                            n += 1
+                            continue
+                    twice += 1
+            finally:
+                if os.path.exists(new):
+                    os.remove(new)
     say(f'{n} files copied, {twice} were here already, {left} of a kind that has no place here. Nothing in {src} was changed.')
     return name
