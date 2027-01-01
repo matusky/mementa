@@ -1,5 +1,6 @@
 // The page "Who is this?": a face, the likeliest three with their picture, everybody else, somebody new; and the people with their names.
-// The program behind it answers POST state, answer, new, back, name, tie, say, me (serve.py; in Mementa live.py). Every answer is kept at once.
+// The program behind it answers POST state, answer, new, back, name, tie, say, iam (live.py). Every answer is kept at once.
+// Only the person who added the pictures gets the page with the faces (live/who/). The page live/people/ is this file too, without a face that has no name.
 'use strict'
 const main = document.getElementById('main'), key = document.querySelector('meta[name=key]').content
 let Z, P = new Map, now = 0, note = null, busy = false
@@ -46,23 +47,38 @@ function row(p, go, { year, why, cls = '' } = {}) {
 }
 
 // ---- the questions ----
+const SEE = 9      // faces that stand there at once; the others come with "See all"
 const openOnes = () => Z.cards.filter(c => !Z.answers[c.id]).length
 const next = (from = now + 1) => { const n = Z.cards.length; for (let k = 0; k < n; k++) if (!Z.answers[Z.cards[(from + k) % n].id]) return (from + k) % n; return -1 }
 const go = n => { if (n < 0) return overview(); now = n; question() }
-const answer = (c, a, who) => save('answer', { g: c.id, a, who, ...(c.out?.size ? { out: [...c.out].join(',') } : {}) }, () => { note = null; go(next()) })
+/** after a name: first the groups that are like the one that just got it */
+const after = p => { const n = p ? Z.cards.findIndex(c => !Z.answers[c.id] && c.ask === p) : -1; return n >= 0 ? n : next() }
+const answer = (c, a, who) => save('answer', { g: c.id, a, who, ...(c.out?.size && a !== 'split' ? { out: [...c.out].map(n => c.at ? c.at[n] : n).join(',') } : {}) }, () => {
+  const n = (c.n || c.faces.length) - (c.out?.size || 0), back = () => save('answer', { g: c.id, a: 'open' }, () => { note = null; now = Z.cards.indexOf(c); question() })
+  if (a === 'split') return again('In smaller groups now.', c.id)
+  note = { text: `${a === 'who' ? P.get(who).call : a === 'nobody' ? 'Not in the family' : 'Not sure'}: ${plural(n, 'face')}`, back }; go(after(who))
+})
+/** a group became several: the page needs the new ones */
+async function again(text, g) { const Y = Z; try { Z = await ask('state'); take(Z); note = { text, back: () => save('answer', { g, a: 'open' }, () => again('', null)) }; if (!text) note = null; go(next(0) < 0 ? -1 : Z.cards.findIndex(c => !Z.answers[c.id])) } catch { Z = Y; location.reload() } }
 function head(left, ...right) { const t = add(el('div', 'top'), el('span', 'soft', left), add(el('span'), ...right)); main.append(t) }
 function told() { if (note) main.append(add(el('div', 'bar'), el('span', '', note.text), button('Take back', note.back, 'quiet'))) }
 
 function question() {
   clear(); const c = Z.cards[now], a = Z.answers[c.id], yes = p => () => answer(c, 'who', p)
+  const sure = !a && !c.other && c.ask && P.get(c.ask), many = Z.split && c.faces.length > 1 && !a, show = c.whole ? c.faces : c.faces.slice(0, SEE)
   head(`${openOnes()} open`, button('People', people), button('Stop here', overview)); told()
-  const f = el('div', 'faces' + ({ 1: ' one', 3: ' three' }[c.faces.length] || '')); c.faces.forEach((x, n) => f.append(Z.split && c.faces.length > 1 && !a ? other(c, x, n) : picture(x, `Picture ${n + 1} of the same face`)))
-  main.append(el('h1', '', 'Who is this?'), f, el('p', 'soft', c.line + (Z.split && c.faces.length > 1 && !a ? ' · Tap a face that is somebody else' : '')))
-  const l = el('div', 'list'); c.top.forEach(([i, why], n) => l.append(row(P.get(i), yes(i), { year: c.year, why, cls: (n === 0 && c.strong ? 'best ' : '') + (a?.[1] === i ? 'said' : '') })))
+  const f = el('div', 'faces' + (c.faces.length > 4 ? ' many' : { 1: ' one', 3: ' three' }[c.faces.length] || '')); show.forEach((x, n) => f.append(many ? other(c, x, n) : picture(x, `Picture ${n + 1} of the same face`)))
+  const more = c.faces.length > show.length && button(`See all ${c.faces.length}`, () => { c.whole = true; question() }, 'quiet')
+  main.append(el('h1', '', sure ? `Is this ${sure.call}?` : 'Who is this?'), f, add(el('p', 'soft tip'), el('span', '', c.line + (many ? ' · Tap a face that is somebody else' : '')), more))
+  if (sure) {      // the program thinks so; nothing is written before somebody says yes
+    main.append(add(el('div', 'end'), wrong(), el('p', 'soft', [under(sure), 'The face looks like theirs. Only you can say.'].filter(Boolean).join('. ')), button(`Yes, ${sure.call}`, yes(sure.id), 'go'), button('No, somebody else', () => { c.other = true; question() }), add(el('div', 'pair'), button('Not sure', () => answer(c, 'unknown')), button('Not one person', () => answer(c, 'split')))))
+    return
+  }
+  const l = el('div', 'list'); (c.other ? c.top.filter(t => t[0] !== c.ask) : c.top).forEach(([i, why], n) => l.append(row(P.get(i), yes(i), { year: c.year, why, cls: (n === 0 && c.strong ? 'best ' : '') + (a?.[1] === i ? 'said' : '') })))
   if (a?.[0] === 'who' && !c.top.some(t => t[0] === a[1]) && P.has(a[1])) l.prepend(row(P.get(a[1]), yes(a[1]), { year: c.year, why: ['your answer'], cls: 'said' }))
   main.append(l); const e = el('div', 'end')
-  add(e, wrong(), button(c.top.length ? 'Somebody else' : 'Choose who it is', () => choose(c), c.top.length ? '' : 'go'), add(el('div', 'pair'), button('Not sure', () => answer(c, 'unknown'), a?.[0] === 'unknown' ? 'go' : ''), button('Skip', () => go(next()))))
-  main.append(e); const n = next(); if (n >= 0) for (const x of Z.cards[n].faces) new Image().src = file(x)
+  add(e, wrong(), button(c.top.length ? 'Somebody else' : 'Choose who it is', () => choose(c), c.top.length ? '' : 'go'), add(el('div', many && c.faces.length > 2 ? 'pair three' : 'pair'), many && c.faces.length > 2 && button('Not one person', () => answer(c, 'split')), button('Not sure', () => answer(c, 'unknown'), a?.[0] === 'unknown' ? 'go' : ''), button('Skip', () => { note = null; go(next()) })))
+  main.append(e); const n = next(); if (n >= 0) for (const x of Z.cards[n].faces.slice(0, SEE)) new Image().src = file(x)
 }
 
 function other(c, x, n) {      // where the program can take a face out of the group (Mementa)
@@ -70,7 +86,7 @@ function other(c, x, n) {      // where the program can take a face out of the g
 }
 function choose(c, find = '') {
   clear(); const pick = p => () => answer(c, 'who', p.id), all = [...c.top.map(t => t[0]), ...c.rest.map(n => Z.people[n].id)]
-  head('', button('Back', question)); const s = el('div', 'strip'); c.faces.forEach(x => s.append(picture(x)))
+  head('', button('Back', question)); const s = el('div', 'strip'); c.faces.slice(0, 5).forEach(x => s.append(picture(x)))
   const box = el('input'), out = el('div', 'list'); box.type = 'search'; box.placeholder = 'Find a name'; box.value = find; box.setAttribute('aria-label', 'Find a name'); box.autocomplete = 'off'
   main.append(el('h1', '', 'Who is it?'), s, wrong(), box, out)
   let later = false
@@ -111,17 +127,19 @@ function someone(c, start = '') {
 
 const home = () => Z.home && button('Archive', () => { location.href = Z.home })
 function overview() {
+  if (!Z.mine) return people()
   clear(); const left = openOnes(), done = Z.cards.length - left; head('', home(), button('People', people)); told()
+  if (!Z.cards.length) return add(main, el('h1', '', Z.looking ? 'The faces are being looked for.' : 'No face is waiting for a name.'), el('p', '', Z.looking ? 'A program on this computer is at work. Open this page again in a few minutes.' : 'After you add new photos, their faces wait here. Nobody else is asked about them.'))
   main.append(el('h1', '', left ? `${plural(done, 'face')} done, ${left} open` : 'That is all. Thank you.'), el('p', '', left ? 'You can stop at any time. Every answer is kept.' : ''))
   if (left) main.append(button('Go on', () => go(next(0)), 'go'))
   if (Z.more) main.append(el('p', 'soft', `${plural(Z.more, 'more face')} without a name wait for a later round, most of them seen once.`))
-  if (done) { main.append(el('h2', '', 'Your answers'), el('p', 'soft', 'Tap one to change it.')); const g = el('div', 'grid'); Z.cards.forEach((c, n) => { const a = Z.answers[c.id]; if (a) g.append(add(button('', () => go(n)), picture(c.faces[0]), el('span', '', a[0] === 'who' ? P.get(a[1])?.call || '?' : a[0] === 'nobody' ? 'Not in the family' : 'Not sure'))) }); main.append(g) }
+  if (done) { main.append(el('h2', '', 'Your answers'), el('p', 'soft', 'Tap one to change it.')); const g = el('div', 'grid'); Z.cards.forEach((c, n) => { const a = Z.answers[c.id]; if (a) g.append(add(button('', () => go(n)), picture(c.faces[0]), el('span', '', a[0] === 'who' ? P.get(a[1])?.call || '?' : a[0] === 'nobody' ? 'Not in the family' : a[0] === 'split' ? 'Not one person' : 'Not sure'))) }); main.append(g) }
 }
 
 // ---- the people ----
 function people() {
-  clear(); head('', Z.looks && button('Somebody else looks', whoami), button(Z.cards.length ? 'Faces' : 'Back', () => go(Z.answers[Z.cards[now]?.id] ? next() : Z.cards.length ? now : -1))); told()
-  main.append(el('h1', '', 'People')); const q = Z.ask.filter(x => !x.done)
+  clear(); head('', Z.looks && button('Somebody else looks', whoami), Z.mine ? button(Z.cards.length ? 'Faces' : 'Back', () => go(Z.answers[Z.cards[now]?.id] ? next() : Z.cards.length ? now : -1)) : home()); told()
+  main.append(el('h1', '', Z.mine ? 'People' : 'People and names')); const q = Z.ask.filter(x => !x.done)
   if (q.length) { main.append(el('h2', '', `${plural(q.length, 'short question')} about names`), wrong()); q.forEach(x => main.append(small(x))) }
   const box = el('input'), out = el('div', 'list'); box.type = 'search'; box.placeholder = 'Find a name'; box.setAttribute('aria-label', 'Find a name')
   const show = () => { out.textContent = ''; const w = fold(box.value).trim(); for (const p of Z.people) if (!w || fold([p.call, p.full, p.line, p.hint, ...(p.also || [])].join(' ')).includes(w)) out.append(row(p, () => person(p))) }
@@ -147,12 +165,14 @@ function person(p) {
 function whoami() {
   clear(); if (!Z.whoami) head('', button('Back', people)); main.append(el('h1', '', 'Which one are you?'), el('p', 'soft', 'Then the names are the ones that you use: Aunt Rosa for you is Mom for somebody else.'), wrong())
   const l = el('div', 'list'); Z.people.filter(p => p.tree).forEach(p => l.append(row(p, () => looks(p.id)))); const n = el('input'); n.autocomplete = 'name'; n.autocapitalize = 'words'
+  if (Z.mine) return main.append(l, button('I am not in this list', () => looks('name:' + Z.name)))
   main.append(l, el('h2', '', 'Not in this list?'), label('Your name', n), button('Go on', () => n.value.trim() ? looks('name:' + n.value.trim()) : n.focus()))
 }
-const looks = i => { try { localStorage.setItem('who-looks', i) } catch { } begin() }
+const looks = i => Z.mine && !i.startsWith('name:') ? save('iam', { person: i }, begin) : looked(i)
+const looked = i => { try { localStorage.setItem('who-looks', i) } catch { } begin() }
 
 async function begin() {
   try { Z = await ask('state'); take(Z); if (Z.whoami) return whoami(); const l = Z.cards.findIndex(c => c.id === Z.last); go(Z.cards.length ? next(l + 1) : -1) }
-  catch (e) { clear(); main.append(el('p', '', 'The page did not load. Please open it again.')) }
+  catch (e) { clear(); main.append(el('p', '', 'The page did not load. Please sign in again, or open it again.')) }
 }
 begin()

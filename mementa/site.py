@@ -1,5 +1,5 @@
 """The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
-import concurrent.futures, json, os, shutil, time
+import concurrent.futures, hashlib, json, os, shutil, time
 from . import looking, picture, public
 from .store import Stop
 
@@ -18,6 +18,11 @@ def files(db, ok, pub=False, gone=False):
     I = {r['id']: r for r in db.execute(f"SELECT * FROM item {'' if gone else 'WHERE missing=0 '}ORDER BY date IS NULL, replace(date, 'about ', ''), path").fetchall() if ok('item', r)}
     made = {r['item_id']: r for r in db.execute('SELECT * FROM made').fetchall()}
     return {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}, made      # a copy of a held picture is held too
+
+
+def who_in(rows, P, by=lambda s: s):
+    """who is in one file, as the pages get it. rows: of item_person; P: the people that may be seen"""
+    return [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None} for w in rows if w['person_id'] in P]
 
 
 def collect(db, who):
@@ -39,8 +44,7 @@ def collect(db, who):
         x = {k: r[k] for k in ('kind', 'title', 'note', 'date', 'place', 'seconds', 'credit', 'link') if r[k]}
         if not pub:
             x.update(date_from=r['date_from'], file=r['path'], at=[r['lat'], r['lon']] if r['lat'] is not None else None)
-        x['who'] = [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
-                    for w in q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i) if w['person_id'] in P]
+        x['who'] = who_in(q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i), P, by)
         x['things'] = [{k: v for k, v in dict(id=w['thing_id'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
                        for w in q('SELECT * FROM item_thing WHERE item_id=? ORDER BY rowid', i) if w['thing_id'] in T]
         x['words'] = [[w['t0'], w['text']] for w in q('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
@@ -49,7 +53,6 @@ def collect(db, who):
             x['words_by'] = 'the family' if pub else h[0]['by']
             x['checked'] = h[0]['checked']
         if not pub:
-            x['labels'] = [w[0] for w in q('SELECT l.text FROM item_label y JOIN label l ON l.id=y.label_id WHERE y.item_id=? AND l.person_id IS NULL', i)]
             x['marks'] = [[m['t0'], m['about_id'] if m['about_id'] in I else None, m['question'], m['said_by']] for m in q('SELECT * FROM mark WHERE item_id=? ORDER BY t0', i)]
         if i in made:
             m = made[i]
@@ -197,6 +200,27 @@ def media(job):
     return i, said, faces
 
 
+PAGES = 1      # what a copy may hold. 1: no groups of faces without a name. A copy of an older version has them
+
+
+def stamp():
+    """which version of Mementa makes the pages: another one makes them again before it shows them"""
+    h = hashlib.sha256()
+    for f in sorted([*(os.path.join(p, f) for p, _, l in os.walk(WEB) for f in l if not f.startswith('.')), *(os.path.join(os.path.dirname(WEB), f) for f in ('site.py', 'looking.py'))]):
+        with open(f, 'rb') as x:
+            h.update(hashlib.sha256(x.read()).digest())
+    return h.hexdigest()
+
+
+def fresh(out):
+    """were these pages made by this version?"""
+    try:
+        with open(out + '/.version', encoding='utf-8') as f:
+            return f.read() == stamp()
+    except OSError:
+        return False
+
+
 def build(db, folder, out, who='family', say=print, sample=False, host=False, me=None):
     """host: the pages of the family with real files in place of pointers, for a web host. me: only what is on the side of this person; the rest is not in the folder at all"""
     data, paths = collect(db, who)
@@ -246,6 +270,9 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False, me
             f.write('/*\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n')
     with open(new + '/.made-by-mementa', 'w', encoding='utf-8') as f:
         f.write('host' if host else who)
+    if not host and who != 'public':
+        with open(new + '/.version', 'w', encoding='utf-8') as f:
+            f.write(stamp())
     if os.path.exists(out):
         shutil.rmtree(out)      # made by Mementa; no original lies in it, only pointers
     os.rename(new, out)

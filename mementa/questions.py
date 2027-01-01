@@ -2,7 +2,7 @@
 import os
 from . import pets
 
-FACES = 'faces on this computer'      # the groups of mementa.py faces find
+FACES = 'faces on this computer'      # the groups of mementa.py faces find. Who they may be is asked of the person who added the pictures, and of nobody else (faces.py)
 
 
 def group(rows):
@@ -26,9 +26,10 @@ def ask(store):
     left = lambda rows, about: [r for r in rows if r['id'] not in gone.get(about, ())]
     for r in store.all("SELECT * FROM question WHERE state='open' ORDER BY rowid"):
         put(100, 'asked', r['text'], [r['id']])
-    for r in store.all('SELECT l.*, count(*) n, min(i.path) path FROM label l JOIN item_label x ON x.label_id=l.id JOIN item i ON i.id=x.item_id WHERE l.person_id IS NULL GROUP BY l.id ORDER BY n DESC'):
-        where = f'in {r["n"]} picture{"s" * (r["n"] > 1)}, for example {r["path"]}'
-        put(90 if r['n'] > 1 or r['system'] != FACES else 62, 'label', f'The same face is {where}. Who is that? (The page "Who is this?" shows it: mementa.py serve)' if r['system'] == FACES else f'{r["system"]} calls somebody "{r["text"]}" {where}. Who is that?', [r['id']])
+    for r in store.all("SELECT l.*, count(*) n, min(i.path) path FROM label l JOIN item_label x ON x.label_id=l.id JOIN item i ON i.id=x.item_id WHERE l.person_id IS NULL AND l.id NOT IN (SELECT label_id FROM item_label WHERE box IS NOT NULL) GROUP BY l.id ORDER BY n DESC"):
+        put(90, 'label', f'{r["system"]} calls somebody "{r["text"]}" in {r["n"]} picture{"s" * (r["n"] > 1)}, for example {r["path"]}. Who is that?', [r['id']])
+    for r in store.all("SELECT a.id, a.name, count(DISTINCT l.id) n FROM label l JOIN item_label x ON x.label_id=l.id JOIN added d ON d.id=x.item_id JOIN account a ON a.id=d.account_id JOIN item i ON i.id=x.item_id WHERE l.person_id IS NULL AND x.box IS NOT NULL AND i.sees<>'held' AND l.id NOT IN (SELECT row_id FROM unknown WHERE about='label') GROUP BY a.id"):
+        put(80, 'label', f'{r["n"]} group{"s" * (r["n"] > 1)} of faces wait{"s" * (r["n"] == 1)} for {r["name"]} on the page "Who is this?" (mementa.py serve). Only {r["name"]} sees them, so do not ask anybody else.', [r['id']])      # nothing about which pictures
     for r in store.all("SELECT p.name, f.kind, f.person_id, group_concat(f.date, ' or ') d, group_concat(f.id, ' ') ids FROM fact f JOIN person p ON p.id=f.person_id WHERE f.kind IN ('birth','death') AND f.date IS NOT NULL GROUP BY f.person_id, f.kind HAVING count(DISTINCT f.date)>1 AND sum(f.picked)=0"):
         put(85, 'two dates', f'{r["name"]}: two dates of {r["kind"]}, {r["d"]}. Which one is right, and how do you know?', r['ids'].split())
     photos = store.all("SELECT * FROM item WHERE kind IN ('photo','film') AND missing=0 AND id NOT IN (SELECT item_id FROM made) ORDER BY path")

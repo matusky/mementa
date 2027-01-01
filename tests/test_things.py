@@ -105,7 +105,7 @@ class Things(test_all.Family):
         with tempfile.TemporaryDirectory() as t:
             db = sqlite3.connect(t + '/archive.sqlite')
             for n in ('', '-2', '-3'): db.executescript((ROOT / f'mementa/schema{n}.sql').read_text('utf-8'))
-            db.execute('PRAGMA user_version=3'); db.commit(); db.close(); s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('PRAGMA user_version')[0], s.one('SELECT count(*) FROM thing')[0]), (5, 0)); s.db.close()
+            db.execute('PRAGMA user_version=3'); db.commit(); db.close(); s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('PRAGMA user_version')[0], s.one('SELECT count(*) FROM thing')[0]), (6, 0)); s.db.close()
 
     def test_an_archive_of_version_four_keeps_every_row(self):
         """the sample in an archive as version 4 made it, with its guards"""
@@ -118,9 +118,9 @@ class Things(test_all.Family):
         db.execute('PRAGMA main.user_version=4'); db.commit()
         rows = {t: db.execute(f'SELECT * FROM main.{t}').fetchall() for t in old}; db.close()
         for t in ('change_row', 'person', 'item', 'story', 'thing', 'thing_fact', 'item_thing'): self.assertTrue(rows[t], t)
-        s = Store(f); self.addCleanup(s.db.close); self.assertEqual(s.one('PRAGMA user_version')[0], 5)
+        s = Store(f); self.addCleanup(s.db.close); self.assertEqual(s.one('PRAGMA user_version')[0], 6)
         for t in old: self.assertEqual([tuple(r) for r in s.all(f'SELECT * FROM {t}')], rows[t], t)
-        new = set(re.findall(r'CREATE TABLE (\w+)', (ROOT / 'mementa/schema-5.sql').read_text('utf-8'))); self.assertEqual({r[0] for r in s.all(tables)}, {*old, *new}); self.assertEqual(new, {'animal', 'animal_in', 'animal_pet', 'worth'})
+        new = set(re.findall(r'CREATE TABLE (\w+)', (ROOT / 'mementa/schema-5.sql').read_text('utf-8'))); self.assertEqual({r[0] for r in s.all(tables)}, {*old, *new, 'account', 'added', 'not_them'}); self.assertEqual(new, {'animal', 'animal_in', 'animal_pet', 'worth'})
         for t in new: self.assertEqual(s.one(f'SELECT count(*) FROM {t}')[0], 0, t)
         self.assertEqual([tuple(r) for r in s.all('PRAGMA integrity_check')], [('ok',)]); self.assertEqual(s.all('PRAGMA foreign_key_check'), [])
 

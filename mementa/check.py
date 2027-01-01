@@ -17,7 +17,7 @@ def archive(folder, whole=False):
     db.execute('PRAGMA query_only=ON')
     if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or db.execute('PRAGMA foreign_key_check').fetchone():
         bad.append('the archive file itself is damaged: take the last backup')
-    for t in ('person', 'other_name', 'fact', 'item_person', 'story', 'place', 'thing', 'thing_name', 'thing_fact', 'item_thing', 'worth'):
+    for t in ('person', 'other_name', 'fact', 'item_person', 'story', 'place', 'thing', 'thing_name', 'thing_fact', 'item_thing', 'worth', 'not_them'):
         n = db.execute(f"SELECT count(*) FROM {t} WHERE trim(said_by)=''").fetchone()[0]
         if n:
             bad.append(f'{n} records in "{t}" do not say who said it')

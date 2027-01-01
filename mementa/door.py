@@ -30,9 +30,10 @@ def my_address():
 
 
 class Door:
-    def __init__(self, work, what, run, ip=None):
+    def __init__(self, work, what, run, ip=None, acc=None):
         from .live import Asks, PAGES, WEB
         self.work, self.what, self.run, self.ip = work, what, run, ip or my_address()
+        self.acc = acc      # who opened it: the pictures that come through it are theirs
         self.secret, self.guest, self.last, self.count = secrets.token_urlsafe(12), None, time.time(), 0
         self.lock, d = work.lock, self
         self.files = {x[k] for x in run for k in ('s', 'm', 'l') if k in x}
@@ -49,6 +50,8 @@ class Door:
                 return bool(d.guest and c and secrets.compare_digest(c[1].encode(errors='replace'), d.guest.encode()))
 
             def do_GET(self):
+                if serve.strange(self.headers):
+                    return self.no(403)
                 p = self.inside()
                 if p == '':
                     with open(PAGES + '/live.html', encoding='utf-8') as f:
@@ -93,7 +96,7 @@ class Door:
                     return self.no(403)
                 if p in ('add', 'rec_end'):
                     d.count += 1
-                self.ask(d, p, MAY[d.what])
+                self.ask(d, p, MAY[d.what], d.acc)
         self.server = serve.Server((self.ip, 0), H)
         self.port = self.server.server_port
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -102,6 +105,7 @@ class Door:
     # the few things that go through, each only for what the door was opened for
     a = property(lambda self: self.work.a)
     added = property(lambda self: self.work.added)
+    came = property(lambda self: self.work.came)
     rec_begin = property(lambda self: lambda o: self.work.rec_begin(dict(o, what='told', person=None)))
     rec_more = property(lambda self: self.work.rec_more)
     rec_end = property(lambda self: lambda o: dict(ok=bool(self.work.rec_end(o))))

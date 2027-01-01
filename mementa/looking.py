@@ -213,7 +213,6 @@ def only(data, see):
     items = {i: {**x, **({'who': [w for w in x['who'] if w['id'] in mine]} if x.get('who') else {})} for i, x in data['items'].items() if see['items'][i][1] < OTHER}
     things = {i: {**t, 'facts': [f for f in t['facts'] if not f.get('person') or f['person'] in mine], **({'portrait': None} if t.get('portrait') not in items else {})} for i, t in data.get('things', {}).items() if see['things'][i][1] < OTHER}
     for x in items.values():
-        x.pop('labels', None)
         if x.get('things'):
             x['things'] = [w for w in x['things'] if w['id'] in things]
         if (x.get('made') or {}).get('from') not in items:

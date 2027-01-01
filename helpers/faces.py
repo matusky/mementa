@@ -1,6 +1,7 @@
 """Finds faces and puts those that look alike together. Out: groups, never names.
 
 Two faces in one picture are two people, so they are never in one group. Children change, so one group covers a few years only.
+The pictures of two people who added some are never in one group either (of): each of them is asked about their own.
 Better many small sure groups than a few wrong ones: a person joins them by giving the same name twice."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,7 +38,7 @@ def faces(path):
     return np.array(rows, np.float32).reshape(-1, 135)
 
 
-def join(M, item, year):
+def join(M, item, year, line=LINE):
     """the two most alike become one, again and again, until nothing is alike enough"""
     k = len(M)
     M, n = M.astype(np.float64).copy(), np.ones(k)
@@ -54,7 +55,7 @@ def join(M, item, year):
     S = np.array([row(i) for i in range(k)]).reshape(k, k)
     while k:
         i, q = np.unravel_index(S.argmax(), S.shape)
-        if S[i, q] < LINE:
+        if S[i, q] < line:
             break
         M[i] = (M[i] * n[i] + M[q] * n[q]) / (n[i] + n[q])
         n[i] += n[q]
@@ -71,7 +72,7 @@ def join(M, item, year):
 
 
 os.makedirs(j['keep'], exist_ok=True)
-rows, who = [], []
+rows, who, there = [], [], []
 for n, x in enumerate(j['items'], 1):
     f = f"{j['keep']}/{x['id']}.npy"
     if not os.path.exists(f):
@@ -85,18 +86,51 @@ for n, x in enumerate(j['items'], 1):
         if c:
             used.add(c[0])
             who.append((p, x.get('year'), a[c[0], 7:]))
+    if not x.get('of'):      # nobody is asked about it
+        continue
+    there.append((x['id'], a))
     for i in range(len(a)):
         if i not in used and a[i, 5] > .85 and a[i, 6] > 15:
-            rows.append((x['id'], x.get('year'), a[i], [x['id'], *np.round(a[i, :4], 3).tolist()] in x.get('alone', [])))
-free = [r for r in rows if not r[3]]
-groups = [[free[i] for i in g] for g in join(np.array([r[2][7:] for r in free]).reshape(-1, 128), np.array([r[0] for r in free]), [r[1] for r in free])] + [[r] for r in rows if r[3]]
+            rows.append((x['id'], x.get('year'), a[i], [x['id'], *np.round(a[i, :4], 3).tolist()] in x.get('alone', []), x['of']))
+best = {}
+for p, _, v in who:
+    best.setdefault(p, []).append(v)
+best = {p: np.array(l) for p, l in best.items()}
+
+
+def alike(v):
+    """{person: how alike}, the most alike first"""
+    return {p: round(s, 3) for s, p in sorted(((float(np.sort(l @ v)[-3:].mean()), p) for p, l in best.items()), reverse=True)}
+
+
+def together(l, line=LINE):
+    return [[l[i] for i in g] for g in join(np.array([r[2][7:] for r in l]).reshape(-1, 128), np.array([r[0] for r in l]), [r[1] for r in l], line)]
+
+
+def middle(g):
+    m = np.mean([r[2][7:] for r in g], 0)
+    return m / (np.linalg.norm(m) + 1e-9)
+
+
+groups = [[r] for r in rows if r[3]]
+for o in sorted({r[4] for r in rows}):
+    groups += together([r for r in rows if r[4] == o and not r[3]])
+out = []
 for g in sorted(groups, key=lambda g: (-len(g), -max(r[2][4] for r in g))):
     if len(g) == 1 and g[0][2][4] < 60:      # one small face, seen once: no question
         continue
-    m = np.mean([r[2][7:] for r in g], 0)
-    m /= np.linalg.norm(m) + 1e-9
-    best = {}
-    for p, _, v in who:
-        best.setdefault(p, []).append(float(v @ m))
-    like = sorted(((float(np.mean(sorted(s)[-3:])), p) for p, s in best.items()), reverse=True)
-    tell(faces=[dict(item=r[0], box=np.round(r[2][:4], 3).tolist()) for r in sorted(g, key=lambda r: -r[2][4])], like=[p for s, p in like[:3] if s >= LIKE], alike={p: round(s, 3) for s, p in like})
+    g = sorted(g, key=lambda r: -r[2][4])
+    m, parts = middle(g), []
+    for line in (.56, .62, .68, .74, .8, .86) if len(g) > 2 else ():      # for "Not one person": the same faces in stricter groups
+        parts = together(g, line)
+        if sum(len(p) > 1 for p in parts) > 1 or len(g) < 5 and len(parts) > 1:
+            break
+        parts = []
+    at, like = {id(r): k for k, r in enumerate(g)}, alike(m)
+    out.append((g[0][4], m))
+    tell(faces=[dict(item=r[0], box=np.round(r[2][:4], 3).tolist()) for r in g], like=[p for p, s in list(like.items())[:3] if s >= LIKE], alike=like, parts=[[at[id(r)] for r in p] for p in sorted(parts, key=len, reverse=True)])
+M = np.array([m for _, m in out]).reshape(-1, 128)
+S = M @ M.T
+tell(near=[[a, b, round(float(S[a, b]), 3)] for a in range(len(out)) for b in range(a + 1, len(out)) if S[a, b] >= LIKE])      # also between two people: a name that one of them said is known to the family, and helps the question of the other
+for i, a in there:      # every face of a picture, also those that are no question: for naming them on the picture
+    tell(there=i, boxes=[dict(box=np.round(f[:4], 3).tolist(), alike=dict(list(alike(f[7:]).items())[:5])) for f in a])

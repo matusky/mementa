@@ -27,7 +27,7 @@ button.main,.button.main{background:var(--ink);color:#fff}
 button.main:hover,.button.main:hover{background:#34393d}
 button.plain{border-color:transparent;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px;font-weight:500;padding:10px 6px}
 button:disabled{opacity:.45;cursor:default}
-input[type=text]{font:inherit;width:100%;min-height:54px;padding:10px 14px;border:1.5px solid var(--ink);border-radius:0;background:#fff;color:inherit}
+input[type=text],input[type=password]{font:inherit;width:100%;min-height:54px;padding:10px 14px;border:1.5px solid var(--ink);border-radius:0;background:#fff;color:inherit}
 label.line{display:flex;gap:12px;align-items:flex-start;padding:10px 0;cursor:pointer}
 label.line input{width:24px;height:24px;flex:none;accent-color:var(--ink);margin-top:1px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}

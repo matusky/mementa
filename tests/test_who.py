@@ -3,7 +3,7 @@ import contextlib, http.client, io, json, os, pathlib, sys, tempfile, threading,
 from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_all import ROOT, command
-from mementa import faces, live, serve, tools, who, write
+from mementa import accounts, faces, live, serve, tools, who, write
 from mementa.guess import Guess
 from mementa.relations import Kin
 quiet = lambda: contextlib.redirect_stdout(io.StringIO())
@@ -71,17 +71,18 @@ class Page(unittest.TestCase):
         self.id = {r['name'].split()[0].lower(): r['id'] for r in self.s.all('SELECT * FROM person')}
         self.w = live.Work(self.a, lambda *_: 0, say=lambda *_: 0); self.w.data = json.loads(pathlib.Path(self.a, 'site/data.js').read_text('utf-8')[len('window.FAMILY='):].rstrip().rstrip(';'))
         s = serve.Server(('127.0.0.1', 0), live.handler(self.w)); threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown); self.port = s.server_port
+        i = accounts.make(self.s, 'Me Example', self.id['me'], 'six letters'); accounts.give(self.s, i, [r[0] for r in self.s.all('SELECT id FROM item')]); self.cookie = f"mementa-{self.port}={self.w.sign_in(dict(id=i, word='six letters'))[1]}"      # she added both photos
 
     def ask(self, method, path, body=None, **h):
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=20); c.request(method, path, body, h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b
     def post(self, name, /, me='me', key=None, **o):
-        st, b = self.ask('POST', '/live/who/' + name, json.dumps(dict(o, me=self.id.get(me, me))).encode(), **{'X-Mementa': key or self.w.key}); return st, json.loads(b or b'{}')
+        st, b = self.ask('POST', f"/live/{'who' if me == 'me' else 'people'}/{name}", json.dumps(dict(o, me=self.id.get(me, me))).encode(), **{'X-Mementa': key or self.w.key, 'Origin': f'http://127.0.0.1:{self.port}', 'Content-Type': 'application/json', 'Cookie': self.cookie}); return st, json.loads(b or b'{}')
     def group(self, n=2): return self.s.one('SELECT l.id FROM label l JOIN item_label x ON x.label_id=l.id WHERE l.person_id IS NULL GROUP BY l.id HAVING count(*)=?', n)[0]
     def people(self, r): return {p['id']: p for p in r['people']}
 
     def test_the_page_and_its_key(self):
-        for p in ('', 'who.js', 'who.css'): self.assertEqual(self.ask('GET', '/live/who/' + p)[0], 200, p)
-        self.assertIn(self.w.key.encode(), self.ask('GET', '/live/who/')[1]); self.assertEqual(self.post('state', key='x')[0], 403); self.assertEqual(self.post('look')[0], 400); self.assertEqual(self.post('take_back')[0], 400)
+        for p in ('', 'who.js', 'who.css'): self.assertEqual(self.ask('GET', '/live/who/' + p, Cookie=self.cookie)[0], 200, p)
+        self.assertIn(self.w.key.encode(), self.ask('GET', '/live/who/', Cookie=self.cookie)[1]); self.assertEqual(self.post('state', key='x')[0], 403); self.assertEqual(self.post('look')[0], 400); self.assertEqual(self.post('take_back')[0], 400)
 
     def test_a_key_of_other_letters_gets_an_answer(self):
         self.assertEqual(self.post('state', key='\xe9')[0], 403)
