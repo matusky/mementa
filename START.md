@@ -24,7 +24,7 @@ Can you run commands and read files on their computer? If not (many chat pages c
 Look for the folder `mementa` in their home folder.
 
 - It is there and has `mementa.py` in it: look at its file `VERSION`.
-  - No such file, or a date before 2027-01-01: tell them "There is a newer Mementa than yours. It closes a privacy gap. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
+  - No such file, or a date before 2027-01-02: tell them "There is a newer Mementa than yours. It closes a privacy gap, and it keeps two photos with the same name apart. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
   - Otherwise work in it, and do not load it again.
 - Then, if `python3 mementa.py status` shows an archive in it, go to "Going on with an archive that is there already".
 - It is not there: tell them in one sentence that you load Mementa (free, MIT license, about 5 MB) from mementa.ai into a new folder `mementa`. Then, in their home folder:

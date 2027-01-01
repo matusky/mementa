@@ -94,6 +94,64 @@ class Adding(Archive):
         self.read(); r = {os.path.basename(x['path']): x for x in self.s.all('SELECT * FROM item')}; self.assertEqual(r['IMG_1.JPG']['date'], '2023-06-03'); self.assertEqual((r['IMG_1.JPG']['sees'], r['IMG_2.JPG']['sees']), ('family', 'held'))
         self.assertEqual(icloud.day('Monday January 12,1998 1:00 AM GMT'), '1998-01-12')
 
+    def kept(self):
+        o = pathlib.Path(self.a, 'originals'); return {p.relative_to(o).as_posix(): p.read_bytes() for p in o.rglob('*') if p.is_file()}
+
+    def test_an_original_is_never_written_over(self):
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes(); same_size = one[:-1] + bytes([one[-1] ^ 1])
+        for first, second in ((one, two), (one, same_size)):
+            self.send('a.zip', self.zip({'Photos/a.jpg': first})); before = self.kept(); self.send('b.zip', self.zip({'Photos/a.jpg': second})); after = self.kept()
+            self.assertEqual({k: after.get(k) for k in before}, before); self.assertIn(second, after.values())
+        n = len(self.kept()); self.send('b.zip', self.zip({'Photos/a.jpg': two})); self.assertEqual(len(self.kept()), n)
+        self.send('c.zip', self.zip({'x/b?.jpg': one, 'x/b*.jpg': two})); self.assertEqual({v for k, v in self.kept().items() if '/x/' in k}, {one, two})
+
+    def test_two_exports_of_google_keep_their_own_notes(self):
+        z = lambda pic, t: self.zip({'Takeout/Google Photos/Trip/a.jpg': pic, 'Takeout/Google Photos/Trip/a.jpg.supplemental-metadata.json': json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': t}})})
+        self.send('takeout-1.zip', z(PHOTO.read_bytes(), '553132800')); self.send('takeout-2.zip', z(OTHER.read_bytes(), '1000000000')); self.read()
+        r = {x['sha256']: x['date'] for x in self.s.all("SELECT * FROM item WHERE path LIKE 'takeout/%'")}; self.assertEqual(r[bring.digest(PHOTO)][:4], '1987'); self.assertEqual(r[bring.digest(OTHER)][:4], '2001')
+
+    def test_a_folder_of_google_with_the_same_names(self):
+        for k, pic, t in (('p', PHOTO, '553132800'), ('q', OTHER, '1000000000')):
+            d = pathlib.Path(self.t, k, 'Takeout'); d.mkdir(parents=True); (d / 'a.jpg').write_bytes(pic.read_bytes()); (d / 'a.jpg.json').write_text(json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': t}})); bring.folder(self.s, str(d), lambda x: None)
+        self.read(); self.assertEqual(sorted(x['date'][:4] for x in self.s.all('SELECT date FROM item')), ['1987', '2001'])
+
+    def test_names_that_are_the_same_for_the_disk(self):
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes()
+        self.send('u.zip', self.zip({'x/caf\u00e9.jpg': one, 'x/cafe\u0301.jpg': two, 'x/STRASSE.jpg': one, 'x/stra\u00dfe.jpg': two, 'x/A.jpg': one, 'x/a.jpg': two})); n = self.kept(); self.assertEqual(len(n), 6)
+        self.send('u.zip', self.zip({'x/caf\u00e9.jpg': one, 'x/cafe\u0301.jpg': two, 'x/A.jpg': one, 'x/a.jpg': two})); self.assertEqual(self.kept(), n)
+
+    def test_many_at_the_same_time(self):
+        pics = [PHOTO.read_bytes() + bytes([n]) for n in range(24)]; go = threading.Barrier(24)
+        def one(n):
+            s = Store(self.a + '/archive.sqlite'); go.wait(); z = self.zip({'Takeout/Google Photos/T/a.jpg': pics[n]}) if n % 2 else pics[n]
+            bring.receive(s, io.BytesIO(z), len(z), 'takeout-x.zip' if n % 2 else 'a.jpg')
+        t = [threading.Thread(target=one, args=(n,)) for n in range(24)]; [x.start() for x in t]; [x.join() for x in t]
+        self.assertEqual(len(self.kept()), 24); self.assertEqual(set(self.kept().values()), set(pics))
+
+    def test_the_parts_of_two_exports_do_not_mix(self):
+        g = 'Takeout/Google Photos/T/'; js = lambda n, t: json.dumps({'title': n, 'photoTakenTime': {'timestamp': t}}); A, B = PHOTO.read_bytes(), OTHER.read_bytes()
+        for who, pic, t in (('20260101T000000Z', A, '553132800'), ('20260202T000000Z', B, '1000000000')):
+            self.send(f'takeout-{who}-1-001.zip', self.zip({g + 'a.jpg': pic})); self.send(f'takeout-{who}-1-002.zip', self.zip({g + 'a.jpg.json': js('a.jpg', t)}))
+        self.read(); r = {x['sha256']: x['date'][:4] for x in self.s.all('SELECT * FROM item')}; self.assertEqual((r[bring.digest(PHOTO)], r[bring.digest(OTHER)]), ('1987', '2001'))
+
+    def test_hidden_at_apple_stays_hidden_in_every_part(self):
+        line = lambda n: f'imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\n{n},x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n'
+        self.send('p1.zip', self.zip({'Photos/1.JPG': PHOTO.read_bytes(), 'Photos/Photo Details.csv': line('1.JPG')})); self.send('p2.zip', self.zip({'Photos/2.JPG': OTHER.read_bytes(), 'Photos/Photo Details.csv': line('2.JPG')}))
+        self.read(); self.assertEqual({x['sees'] for x in self.s.all("SELECT * FROM item")}, {'held'})
+
+    def test_hidden_at_apple_wins_when_names_were_changed(self):
+        line = lambda *n: 'imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\n' + ''.join(f'{x},x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n' for x in n)
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes()
+        self.send('a.zip', self.zip({'Photos/1.JPG': one})); self.send('b1.zip', self.zip({'Photos/1.JPG': two})); self.send('b2.zip', self.zip({'Photos/Photo Details.csv': line('1.JPG')}))
+        self.send('c.zip', self.zip({'P/c:d.jpg': one + b'1', 'P/caf\u00e9.jpg': one + b'2', 'P/E.jpg': one + b'3', 'P/e.jpg': one + b'4', 'P/Photo Details.csv': line('c:d.jpg', 'cafe\u0301.jpg', 'e.jpg')}))
+        self.send('d.zip', self.zip({'P/open.jpg': one + b'5'})); self.read()
+        self.assertEqual([os.path.basename(x['path']) for x in self.s.all("SELECT * FROM item WHERE sees='family'")], ['open.jpg'])
+
+    def test_a_film_hidden_at_apple_from_a_folder(self):
+        d = pathlib.Path(self.t, 'ic', 'Photos'); d.mkdir(parents=True); (d / 'v.MOV').write_bytes(b'film'); (d / '1.JPG').write_bytes(PHOTO.read_bytes())
+        (d / 'Photo Details.csv').write_text('imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\nv.MOV,x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n'); bring.folder(self.s, str(d.parent), lambda x: None); self.read()
+        self.assertEqual({os.path.basename(x['path']): x['sees'] for x in self.s.all('SELECT * FROM item')}, {'v.MOV': 'held', '1.JPG': 'family'})
+
     def test_a_scanner_again_and_again(self):
         d = pathlib.Path(self.t, 'scans'); d.mkdir(); (d / '1.jpg').write_bytes(PHOTO.read_bytes()); said = []
         bring.folder(self.s, str(d), said.append); self.read(); (d / '2.jpg').write_bytes(OTHER.read_bytes()); bring.folder(self.s, str(d), said.append); self.read()
@@ -274,6 +332,17 @@ class Pages(Archive):
 
     def test_a_dead_battery_loses_nothing(self):
         _, r = self.post('rec_begin', dict(what='interview', by='Max Example', mime='audio/mp4')); self.post(f"rec_more?rec={r['rec']}&n=0", b'sound'); self.w.rescue(); self.assertTrue(self.s.one("SELECT 1 FROM item WHERE path LIKE 'recordings/interviews/%.m4a'")); self.assertEqual(os.listdir(self.a + '/cache/rec'), [])
+
+    def test_a_talk_ends_while_a_zip_is_unpacked(self):
+        held, free = threading.Event(), threading.Event()
+        def zip_():
+            with bring.ONE: held.set(); free.wait(20)
+        t = threading.Thread(target=zip_); t.start(); held.wait(); at = time.time(); got = []
+        for b in (b'first', b'second'):
+            _, r = self.post('rec_begin', dict(what='interview', by='Ann Example', mime='audio/mp4')); self.post(f"rec_more?rec={r['rec']}&n=0", b)
+            got.append(self.s.one('SELECT path FROM item WHERE id=?', self.post('rec_end', dict(rec=r['rec']))[1]['item'])[0])
+        took = time.time() - at; free.set(); t.join()
+        self.assertLess(took, 15); self.assertEqual([pathlib.Path(self.a, 'originals', p).read_bytes() for p in got], [b'first', b'second'])
 
     def test_an_empty_recording_is_none(self):
         _, r = self.post('rec_begin', dict(what='interview', by='Max', mime='audio/mp4')); self.assertEqual(self.post('rec_end', dict(rec=r['rec']))[1], {'item': None})

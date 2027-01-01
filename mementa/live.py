@@ -353,8 +353,24 @@ class Work:
         kind = folder.KINDS[m['ext']]
         where = f"{'films' if kind == 'film' else 'recordings'}/{'interviews' if m['what'] == 'interview' else 'told'}"
         os.makedirs(f'{self.a}/originals/{where}', exist_ok=True)
-        path = f"{where}/{bring.free_name(f'{self.a}/originals/{where}', bring.safe(m['day'] + ' ' + m['by']) + m['ext'])}"
-        full = f'{self.a}/originals/{path}'
+        base = f"{where}/{bring.safe(m['day'] + ' ' + m['by'])}"
+        n = 1
+        while True:      # an empty file holds the name, so that nothing else can take it. No waiting for a large .zip here
+            path = f"{base}{'' if n == 1 else f' {n}'}{m['ext']}"
+            full = f'{self.a}/originals/{path}'
+            try:
+                os.close(os.open(full, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+                break
+            except FileExistsError:
+                n += 1
+        try:
+            return self._keep(rec, m, part, kind, path, full, seconds)
+        except BaseException:
+            if os.path.exists(part) and os.path.exists(full) and not os.path.getsize(full):
+                os.remove(full)
+            raise
+
+    def _keep(self, rec, m, part, kind, path, full, seconds):
         with self.store() as s:
             photo = next((s.one('SELECT id, title FROM item WHERE id=?', k['photo']) for k in m['marks'] if k.get('photo')), None) if m['what'] == 'told' else None
             who = s.all("SELECT id FROM person WHERE id=? OR name=?", m.get('person'), m['by'])
