@@ -1,5 +1,5 @@
 """What Apple writes beside the pictures of an iCloud export (privacy.apple.com): "Photo Details.csv" with the day on which each was taken."""
-import csv, os, re
+import csv, os, re, unicodedata
 from ..dates import WORD
 from .folder import files
 
@@ -11,14 +11,22 @@ def day(t):
 
 
 def by_name(item):
-    """-> f(path of a list, a name in it) -> the pictures that the line can mean. The parts of one export can lie in "iCloud" and "iCloud 2". When none is there, every picture of this name: better one hidden too many"""
-    plain = lambda p: re.sub(r'^(photos/[^/]+?)(?: \d+)?/', r'\1/', p).lower()
-    near, far = {}, {}
+    """-> f(path of a list, a name in it) -> every picture that the line can mean. Parts of one export can lie in several folders, and a name can have been changed here ("a 2.jpg", "a_b.jpg").
+    So it takes all of this name in its own folder and in what came as a .zip, and when there is none, all of this name: better one hidden too many"""
+    def key(n):
+        return unicodedata.normalize('NFC', re.sub(r'[\x00-\x1f\x7f<>:"|?*\\/]', '_', unicodedata.normalize('NFC', n)).strip(' .')[-150:]).casefold()
+    top = lambda p: re.sub(r' \d+$', '', p.split('/')[1]) if p.count('/') > 1 else ''
+    names = {}
     for p, r in item.items():
         if p.startswith('photos/'):
-            near.setdefault(plain(p), []).append(r)
-            far.setdefault(os.path.basename(p).lower(), []).append(r)
-    return lambda p, name: near.get(plain(os.path.dirname(p) + '/' + name)) or far.get(name.lower(), [])
+            b, e = os.path.splitext(os.path.basename(p))
+            for k in {key(b + e), key(re.sub(r' \d+$', '', b) + e)}:
+                names.setdefault(k, []).append((top(p), r))
+
+    def f(p, name):
+        l = names.get(key(name), [])
+        return [r for t, r in l if t == top(p) or t == 'iCloud' or t.startswith('added ')] or [r for _, r in l]
+    return f
 
 
 def run(store, originals, say=print):

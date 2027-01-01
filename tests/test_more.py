@@ -139,6 +139,14 @@ class Adding(Archive):
         self.send('p1.zip', self.zip({'Photos/1.JPG': PHOTO.read_bytes(), 'Photos/Photo Details.csv': line('1.JPG')})); self.send('p2.zip', self.zip({'Photos/2.JPG': OTHER.read_bytes(), 'Photos/Photo Details.csv': line('2.JPG')}))
         self.read(); self.assertEqual({x['sees'] for x in self.s.all("SELECT * FROM item")}, {'held'})
 
+    def test_hidden_at_apple_wins_when_names_were_changed(self):
+        line = lambda *n: 'imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\n' + ''.join(f'{x},x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n' for x in n)
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes()
+        self.send('a.zip', self.zip({'Photos/1.JPG': one})); self.send('b1.zip', self.zip({'Photos/1.JPG': two})); self.send('b2.zip', self.zip({'Photos/Photo Details.csv': line('1.JPG')}))
+        self.send('c.zip', self.zip({'P/c:d.jpg': one + b'1', 'P/caf\u00e9.jpg': one + b'2', 'P/E.jpg': one + b'3', 'P/e.jpg': one + b'4', 'P/Photo Details.csv': line('c:d.jpg', 'cafe\u0301.jpg', 'e.jpg')}))
+        self.send('d.zip', self.zip({'P/open.jpg': one + b'5'})); self.read()
+        self.assertEqual([os.path.basename(x['path']) for x in self.s.all("SELECT * FROM item WHERE sees='family'")], ['open.jpg'])
+
     def test_a_scanner_again_and_again(self):
         d = pathlib.Path(self.t, 'scans'); d.mkdir(); (d / '1.jpg').write_bytes(PHOTO.read_bytes()); said = []
         bring.folder(self.s, str(d), said.append); self.read(); (d / '2.jpg').write_bytes(OTHER.read_bytes()); bring.folder(self.s, str(d), said.append); self.read()
@@ -319,6 +327,17 @@ class Pages(Archive):
 
     def test_a_dead_battery_loses_nothing(self):
         _, r = self.post('rec_begin', dict(what='interview', by='Max Example', mime='audio/mp4')); self.post(f"rec_more?rec={r['rec']}&n=0", b'sound'); self.w.rescue(); self.assertTrue(self.s.one("SELECT 1 FROM item WHERE path LIKE 'recordings/interviews/%.m4a'")); self.assertEqual(os.listdir(self.a + '/cache/rec'), [])
+
+    def test_a_talk_ends_while_a_zip_is_unpacked(self):
+        held, free = threading.Event(), threading.Event()
+        def zip_():
+            with bring.ONE: held.set(); free.wait(20)
+        t = threading.Thread(target=zip_); t.start(); held.wait(); at = time.time(); got = []
+        for b in (b'first', b'second'):
+            _, r = self.post('rec_begin', dict(what='interview', by='Ann Example', mime='audio/mp4')); self.post(f"rec_more?rec={r['rec']}&n=0", b)
+            got.append(self.s.one('SELECT path FROM item WHERE id=?', self.post('rec_end', dict(rec=r['rec']))[1]['item'])[0])
+        took = time.time() - at; free.set(); t.join()
+        self.assertLess(took, 15); self.assertEqual([pathlib.Path(self.a, 'originals', p).read_bytes() for p in got], [b'first', b'second'])
 
     def test_an_empty_recording_is_none(self):
         _, r = self.post('rec_begin', dict(what='interview', by='Max', mime='audio/mp4')); self.assertEqual(self.post('rec_end', dict(rec=r['rec']))[1], {'item': None})

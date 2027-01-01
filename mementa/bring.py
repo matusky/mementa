@@ -24,15 +24,6 @@ def room(a, size):
         raise Stop('The disk is nearly full. Nothing more was taken in.')
 
 
-def free_name(folder, name):
-    b, e = os.path.splitext(name)
-    n = 1
-    while os.path.exists(f'{folder}/{name}'):
-        n += 1
-        name = f'{b} {n}{e}'
-    return name
-
-
 ONE = threading.RLock()      # one at a time chooses a name and writes
 
 
