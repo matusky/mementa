@@ -59,6 +59,19 @@ progress{width:100%;height:10px;accent-color:var(--ink)}
 .lines p{overflow-wrap:anywhere}
 .small{margin-top:8px}.small button{min-height:44px;font-size:16px;font-weight:500;border:0;padding:0 14px 0 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;background:none}
 
+/* held back */
+.held-count{font-size:clamp(20px,2vw,26px);line-height:1.3;max-width:34em;margin-bottom:10px}
+.day{border-top:1px solid var(--line);padding:22px 0 30px;margin-top:22px;scroll-margin-top:0}
+.day>*+*{margin-top:14px}.day>h2{margin:0}.day>h2+p{margin-top:2px}
+.day li{overflow-wrap:anywhere;min-width:0}
+.day .thumbs{gap:22px 14px;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr))}
+@media(min-width:700px){.day .thumbs{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}}
+.day .thumbs span{display:block;font-size:16px;line-height:1.3}
+.day .thumbs a{display:block}
+.day .thumbs .no-pic{display:grid;place-content:center;text-align:center;aspect-ratio:4/3;background:var(--pale);color:var(--soft);margin-bottom:5px;padding:8px}
+.day .thumbs button,.released button{min-height:44px;font-size:16px;font-weight:500;border:0;padding:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;background:none}
+.released{font-weight:600}.released button{font-size:inherit;padding:0 8px}
+
 /* when and where */
 @media(min-width:700px){.two.when{grid-template-columns:1fr 1.3fr;align-items:start}}
 .when .this{max-height:30svh;width:auto}

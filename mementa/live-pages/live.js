@@ -76,7 +76,7 @@ const V = {
   async ''() {
     top_(); const w = S.waits || {}, a = (to, t, s) => h('a', { href: '#' + to }, h('b', {}, t), h('span', { class: 'soft' }, s));
     show(h('h1', {}, 'What would you like to do?'), h('div', { class: 'doors' }, a('add', 'Add photos, films, and documents', 'From this computer, a phone, a scanner, Google or iCloud.'), a('tell', 'Tell me about this one', 'Look at one picture after the other and say what you know.'),
-      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('pets', 'Which pet is this?', w.pets ? many(w.pets, 'question') + ' left.' : 'The cats and dogs in your pictures, one after the other.'), a('worth', 'What else is worth a page?', 'Find things that turn up in several pictures or stories.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.'), a('lookers', 'Who may look', 'An email address, and which person of the family that is.')));
+      a('interview', 'An interview', 'One good question at a time, recorded here.'), a('faces', 'Who is this?', w.faces ? many(w.faces, 'face') + ' without a name.' : 'Faces that look alike, side by side.'), a('pets', 'Which pet is this?', w.pets ? many(w.pets, 'question') + ' left.' : 'The cats and dogs in your pictures, one after the other.'), a('worth', 'What else is worth a page?', 'Find things that turn up in several pictures or stories.'), a('right', 'Is this right?', w.right ? many(w.right, 'thing') + ' that somebody said, waiting for your yes.' : 'What people said, before it counts as known.'), a('lookers', 'Who may look', 'An email address, and which person of the family that is.'), a('held', 'Held back', w.held ? many(w.held, 'file') + ' that nobody sees.' : 'Photos and films that nobody sees.')));
   },
 
   // ---- add photos ----
@@ -297,6 +297,38 @@ const V = {
     show(h('div', { class: 'two' }, h('form', { class: 'gap', onsubmit: safely(async q => { q.preventDefault(); if (!address.value.trim()) return address.focus(); first.get() ? await send({ how: 'new', address: address.value, ...first.get() }) : first.stop(); }) }, h('h1', {}, 'Who may look'), address, h('datalist', { id: 'tree' }, P.map(p => h('option', { value: name(p) }))), first.box, h('button', { class: 'main' }, 'Add'),
         h('p', { class: 'soft' }, 'This list says who somebody is. The site itself opens by its own lock: put the address there too, then make the copy for the web host again.')),
       h('div', {}, h('h2', {}, L.length ? many(L.length, 'address').replace('addresss', 'addresses') : 'Nobody yet'), h('div', { class: 'lines' }, L.map(line)))));
+  },
+
+  // ---- held back: what nobody sees, by day, and the way to open it again ----
+  async held() {
+    if (!by.get()) return who('Who keeps this archive?', () => V.held()); top_('Held back'); const head = h('p', { class: 'held-count' }), days = h('div'), rest = h('div'), ago = h('div'), at = new Map(); let D = await ask('held');
+    const pic = (x, one) => {
+      const words = h('span', { class: 'no-pic' }, x.gone ? 'The file is not here now' : { photo: 'Photo', film: 'Film', letter: 'Document', recording: 'Recording' }[x.kind]), to = `held/whole/${x.id}`;
+      const see = x.gone ? words : h('a', { href: to, target: '_blank', rel: 'noreferrer', 'aria-label': 'Open ' + x.name }, x.kind === 'recording' ? words : h('img', { src: `held/small/${x.id}`, alt: '', loading: 'lazy', onerror: e => e.target.replaceWith(words) }));
+      return h('li', {}, see, h('span', { class: 'name' }, x.name), (x.kind === 'film' || x.copy) && h('span', { class: 'soft' }, x.kind === 'film' ? 'Film' : 'A repaired copy. It opens with its original.'), one && !x.copy && h('button', { 'aria-label': 'Release only ' + x.name, onclick: one }, 'Release only this one'));
+    };
+    /** one day, or the words. note: what was just released here */
+    const draw = (key, e, title, says, l, each, all) => {
+      const o = at.get(key), text = JSON.stringify([says, l, o.note]); if (o.was === text) return; o.was = text; const mine = l.filter(x => !x.copy);
+      const send = ids => safely(async q => { q.currentTarget.disabled = true; try { o.note = await ask('held_release', { ids, by: by.get() }); } catch (e) { await fresh(); throw e; } await fresh(); const u = e.querySelector('.released button'); if (u) u.focus({ preventScroll: true }); if (e.getBoundingClientRect().top < 0) e.scrollIntoView(); });
+      const back = safely(async q => { q.currentTarget.disabled = true; const n = o.note; try { await ask('held_undo', { change: n.change }); } finally { o.note = null; await fresh(); } const b = e.querySelector('button'); if (b) b.focus({ preventScroll: true }); });
+      put(e, h('h2', {}, title), o.note && h('p', { class: 'released', role: 'status' }, 'Released: ', o.note.what, '. ', h('button', { onclick: back }, 'Undo')),
+        l.length > 0 && [says && h('p', { class: 'soft' }, says, '. Who may see ', l.length === 1 ? 'it' : 'them', ': nobody.'), each(l, mine.length > 1 ? x => send([x.id]) : () => null), mine.length > 0 && h('button', { onclick: send(mine.map(x => x.id)) }, mine.length === 1 ? 'Release' : 'Release all ' + mine.length)]);
+    };
+    const section = (key, box) => { if (!at.has(key)) at.set(key, { e: h('section', { class: 'day' }), note: null, box }); return at.get(key).e; };
+    const thumbs = (l, one) => { const u = h('ul', { class: 'thumbs' }, l.slice(0, 24).map(x => pic(x, one(x)))); return [u, l.length > 24 && h('button', { class: 'plain', onclick: e => { e.target.remove(); u.append(...l.slice(24).map(x => pic(x, one(x)))); } }, 'Show all ' + l.length)]; };
+    const lines = (l, one) => h('ul', { class: 'lines' }, l.map(x => h('li', {}, h('b', {}, x.name), h('br'), h('span', { class: 'soft' }, x.what), one(x) && h('div', { class: 'row small' }, h('button', { 'aria-label': 'Release only ' + x.name, onclick: one(x) }, 'Release only this one')))));
+    async function fresh(first) {
+      if (!first) D = await ask('held'); const now = D.days.map(g => ({ ...g, id: g.key + ' ' + g.day })), ids = new Set(now.map(g => g.id));
+      for (const [id, o] of at) if (o.g && !ids.has(id)) o.note ? now.push({ ...o.g, says: '', files: [] }) : (o.e.remove(), at.delete(id));      // the last one of a day went out: the day stays while its Undo does
+      now.sort((a, b) => a.key < b.key ? 1 : a.key > b.key ? -1 : a.day < b.day ? -1 : 1);
+      now.forEach((g, n) => { const e = section(g.id); at.get(g.id).g = g; if (days.children[n] !== e) days.insertBefore(e, days.children[n] || null); draw(g.id, e, g.day, g.says, g.files, thumbs); });
+      const e = section('rest'), r = at.get('rest'); if (D.rest.length || r.note) { rest.append(e); draw('rest', e, 'Words that are held back', '', D.rest, lines); } else e.remove();
+      const noted = new Set([...at.values()].map(o => o.note && o.note.change)), l = D.lately.filter(c => !noted.has(c.change));
+      put(head, D.count ? `${D.says[0].toUpperCase() + D.says.slice(1)}. Nobody sees ${D.count === 1 ? 'it' : 'them'} on the pages, and no copy for a web host has ${D.count === 1 ? 'it' : 'them'}.` : 'No photo and no film is held back.');
+      put(ago, l.length > 0 && h('section', { class: 'day' }, h('h2', {}, 'Released in the last days'), h('ul', { class: 'lines' }, l.map(c => h('li', {}, c.why, h('div', { class: 'row small' }, h('button', { onclick: safely(async q => { q.currentTarget.disabled = true; try { await ask('held_undo', { change: c.change }); } finally { await fresh(); } }) }, 'Hold back again')))))));
+    }
+    await fresh(true); show(h('div', { class: 'held' }, h('h1', {}, 'Held back'), head, h('p', { class: 'soft narrow' }, 'This page is only on this computer. What you release is open to everybody who opens your site. A copy on a web host stays as it is until you make it again.'), days, rest, ago));
   },
 
   // ---- repair ----
