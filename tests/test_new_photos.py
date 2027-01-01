@@ -1,0 +1,196 @@
+"""New photos wait for the one who added them. Everybody here is made up. The programs that mark a photo are stand-ins: what they would say is written down here, and no picture shows what a mark is about."""
+import contextlib, io, json, pathlib, sqlite3, sys, time, unittest, urllib.parse, zipfile
+from unittest import mock
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from test_all import command
+from test_more import OTHER, PHOTO, Archive
+from test_faces_page import JSON, LEFT, RIGHT, Person, quiet
+from mementa import accounts, faces, held, interview, live, marks, public, questions, repair, serve, site, tools, waits, write
+from mementa.imports.takeout import label
+from mementa.store import Stop, Store
+import threading
+
+
+class New(Archive):
+    """an old photo that everybody sees; then Rosa adds two photos, Sam one, and Ben nothing"""
+    def setUp(self):
+        super().setUp(); self.old = self.put('photos/old.jpg', PHOTO.read_bytes() + b'old'); self.kate = self.person('Kate Example')
+        with quiet(): command.build(self.s, self.a)
+        few = mock.patch.object(accounts, 'TURNS', 1000); few.start(); self.addCleanup(few.stop); accounts.wrong.clear()
+        self.acc = {n: accounts.make(self.s, n.title(), None, n + ' word') for n in ('rosa', 'sam', 'ben')}
+        self.begin(); self.out, self.rosa, self.sam, self.ben = Person(self), Person(self).enter('rosa'), Person(self).enter('sam'), Person(self).enter('ben'); self.all = dict(out=self.out, rosa=self.rosa, sam=self.sam, ben=self.ben)
+    def begin(self):
+        self.w = live.Work(self.a, self.read_with, say=lambda *_: 0); self.w.data = self.data()
+        s = serve.Server(('127.0.0.1', 0), live.handler(self.w)); threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown); self.port = s.server_port; self.site = f'http://127.0.0.1:{self.port}'
+    def read_with(self, s, a):
+        with quiet(): command.add(s, a)
+    def data(self): return json.loads(pathlib.Path(self.a, 'site/data.js').read_text('utf-8')[len('window.FAMILY='):].rstrip().rstrip(';'))
+    def send(self, p, name, b, folder='from Rosa'): st, r = p.go('POST', '/live/add?' + urllib.parse.urlencode(dict(name=name, folder=folder)), b, **{'X-Mementa': self.w.key, 'Origin': self.site}); self.assertEqual(st, 200, r); return json.loads(r)
+    def bring(self, p, *names, of=None):
+        for n in names: self.send(p, n + '.jpg', OTHER.read_bytes() + n.encode())
+        r = p.post('added')[1]; self.rest(); return r, [self.s.one('SELECT id FROM item WHERE path LIKE ?', f'%/{n}.jpg')[0] for n in names]
+    def rest(self):
+        for _ in range(400):      # the programs look at new files by themselves, in the background
+            if not self.w.seeking: return
+            time.sleep(.05)
+        self.fail('the background work does not end')
+    def files(self, p): return [f['id'] for f in p.post('new/state')[1]['files']]
+    def sees(self, i): return self.s.one('SELECT sees FROM item WHERE id=?', i)[0]
+    def words(self, f, *a):
+        with contextlib.redirect_stdout(io.StringIO()) as o: f(*a)
+        return o.getvalue()
+    def check(self, *what, says=None, here=True):
+        """the programs have a yes. says: {the end of a file name: its marks, or None when it cannot be read}"""
+        with quiet(): [command.allow(self.s, k, 'yes', 'Rosa') for k in what]
+        def helper(name, script, job, line=None):
+            self.assertEqual(script, 'marks.py'); out = []
+            for j in job['items']:
+                m = next((v for k, v in (says or {}).items() if j['path'].endswith(k)), []); out.append(dict(id=j['id'], error='cannot be read') if m is None else dict(id=j['id'], marks=m))
+            return out
+        ready = lambda n: here and n in what
+        for o, n, v in ((marks, 'ready', ready), (tools, 'ready', ready), (tools, 'helper', helper), (marks, 'scenes', lambda: False)): q = mock.patch.object(o, n, v); q.start(); self.addCleanup(q.stop)
+    def look(self): marks.find(self.s, say=lambda *_: 0)
+
+    # ---- who gets what ----
+    def test_only_the_one_who_added_them_hears_of_them(self):
+        r, (a, b) = self.bring(self.rosa, 'the red gate', 'the red gate 2'); self.assertEqual(r, dict(new=2, waits=True)); self.assertFalse(self.w.dirty.is_set(), 'even new pages would be a sign')
+        r, (c,) = self.bring(self.sam, 'the blue gate'); self.assertEqual(r, dict(new=1, waits=True)); own = dict(out=[], rosa=[a, b], sam=[c], ben=[]); wrong, asked = [], 0
+        def want(name, what, got, right):
+            nonlocal asked; asked += 1
+            if got != right: wrong.append((name, what, got, right))
+        for n, p in self.all.items():
+            want(n, 'state', sorted(self.files(p)), sorted(own[n])); front = p.go('GET', '/')[1].decode(); want(n, 'front', 'live/new/' in front, bool(own[n])); want(n, 'who', p.go('GET', '/live/who/')[0], 200 if own[n] else 404)
+            s = p.post('state')[1]; want(n, 'start', s['waits'].get('new'), {0: None, 1: '1 photo', 2: '2 photos'}[len(own[n])]); want(n, 'hidden', s['waits']['held'], 0); want(n, 'hidden page', p.post('held')[1]['count'], 0)
+            for i in (a, b, c, self.old):
+                for size in ('small', 'whole'):
+                    for m in ('GET', 'HEAD'): want(n, f'{size} {i}', p.go(m, f'/live/new/{size}/{i}')[0], 200 if i in own[n] else 404)
+                    want(n, f'held {size} {i}', p.go('GET', f'/live/held/{size}/{i}')[0], 404); want(n, 'from elsewhere', p.go('GET', f'/live/new/{size}/{i}', Sec_Fetch_Site='cross-site')[0], 403)
+                if i not in own[n]:
+                    for o in (dict(item=i, choice='family'), dict(item=i, choice=None)): want(n, f'say {i}', p.post('new/say', o)[0], 400)
+                    p.post('new/show', dict(items=[i])); want(n, f'show {i}', self.sees(i), 'family' if i == self.old else 'held')
+                if i != self.old:
+                    want(n, f'release {i}', p.post('held_release', dict(ids=[i], by='Ben'))[0], 400)
+                    for path, o in (('where', dict(date='1999')), ('tag', dict(what='person', name='Kate Example')), ('animal', {}), ('repair', dict(steps=dict(color=True))), ('tap/photo', {}), ('tap/save', dict(do='right', mark='x'))): want(n, f'{path} {i}', p.post(path, dict(item=i, by='Ben', **o))[0], 400)
+                    for path in (f'/m/{i}.jpg', f'/m/{i}-s.jpg', f'/originals/{i}', f'/cache/{i}-s.jpg'): want(n, path, p.go('GET', path)[0], 404)
+                for path in ('spot', 'inside', 'tell'): want(n, f'{path} {i}', i in json.dumps(p.post(path, dict(item=i, about='item', value=i))[1].get('x' if path != 'tell' else 'pictures')), i == self.old)
+            for path in ('new/state', 'new/say', 'new/show', 'new/back'):
+                want(n, path + ' key', p.post(path, X_Mementa='x')[0], 403); want(n, 'OPTIONS ' + path, p.go('OPTIONS', '/live/' + path, Origin='http://evil.example')[0], 501)
+                for h in (dict(Origin='http://evil.example'), dict(Origin='null'), dict(Origin=''), dict(Origin=self.site + '0'), dict(Content_Type='text/plain'), dict(Content_Type=JSON + '; charset=utf-8'), dict(Sec_Fetch_Site='cross-site')): want(n, f'{path} {h}', p.post(path, dict(items=own[n]), **h)[0], 400)
+            for path in ('state', 'held', 'questions', 'ideas', 'right', 'lookers', 'people/state'):
+                t = json.dumps(p.post(path)[1]); want(n, 'word in ' + path, [x for x in (a, b, c, 'the red gate', 'the blue gate') if x in t], [])
+        self.assertEqual(wrong, []); self.assertGreater(asked, 500); self.assertEqual([self.sees(i) for i in (a, b, c)], ['held'] * 3)
+
+    def test_no_sign_in_the_pages_the_commands_or_a_copy(self):
+        _, (a, b) = self.bring(self.rosa, 'the red gate', 'the red gate 2'); new = self.named(a)
+        for make in (lambda: command.build(self.s, self.a), lambda: command.host(self.s, self.a, self.a + '-web', 'Rosa')):
+            with quiet(): make()
+        self.addCleanup(__import__('shutil').rmtree, self.a + '-web', True)
+        for d in (self.a + '/site', self.a + '-web'):
+            l = [f for f in pathlib.Path(d).rglob('*') if f.is_file()]; self.assertTrue(l)
+            for f in l: self.assertFalse(a in f.name or b in f.name, f); t = f.read_bytes(); self.assertFalse(any(x in t for x in (a.encode(), b'the red gate', b'Nova Example')), f)
+        said = self.words(command.status, self.s) + self.words(command.find, self.s, 'gate') + self.words(command.find, self.s, 'nova') + repr(questions.ask(self.s)) + interview.paper(self.s, None) + repr(interview.ask(self.s)); self.assertNotIn('gate', said); self.assertNotIn('Nova', said); self.assertNotIn('New photos wait', said); self.assertIn('1 people', said); self.assertIn('1 photo:', said)
+        for f in (lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', item=a, title='x')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='in', item='photos/from Rosa/the red gate.jpg', person='Kate Example')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', folder='photos/from Rosa', date='1999')])),
+                  lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='release', id=a)])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='release', id=new)])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='living', person='Nova Example', value='no')])),
+                  lambda: public.show(self.s, a), lambda: public.answer(self.s, a, True, 'Ben'), lambda: public.answer(self.s, a, False, 'Ben'), lambda: public.answer(self.s, new, False, 'Ben'), lambda: repair.source(self.s, a)):
+            with self.assertRaises(Stop): f()
+        self.assertEqual(self.sees(a), 'held'); write.run(self.s, dict(said_by='Ben', records=[dict(do='person', name='Nova Example')]))      # he is not told that there is one
+
+    def named(self, *items):
+        """Rosa names a group of faces on these photos: somebody new"""
+        with quiet(): command.allow(self.s, 'faces', 'yes', 'Rosa')
+        with self.s.change('groups') as ch: [label(ch, questions.FACES, 'group 1', i, json.dumps(LEFT)) for i in items]
+        c = self.rosa.post('who/state')[1]['cards']; self.assertEqual([x['n'] for x in c], [len(items)]); self.group = c[0]['id']; st, r = self.rosa.post('who/new', dict(name='Nova Example', g=self.group)); self.assertEqual(st, 200, r); return r['id']
+
+    def test_a_new_name_waits_with_its_photo(self):
+        _, (a, b) = self.bring(self.rosa, 'one', 'two'); i = self.named(a, b); there = lambda p: i in json.dumps(p.post('state')[1]['people'] + p.post('people/state')[1]['people']); sees = lambda: self.s.one('SELECT sees FROM person WHERE id=?', i)[0]
+        self.assertEqual(sees(), 'held'); self.assertFalse(there(self.ben)); self.assertIn(i, json.dumps(self.rosa.post('who/state')[1]['people'])); self.assertEqual(self.rosa.post('who/state')[1]['home'], '../new/')
+        pics = self.rosa.post('who/state')[1]; self.assertIn('../new/whole/' + a, json.dumps(pics)); self.assertEqual(self.sam.post('held')[1]['rest'], [])
+        self.assertEqual(self.rosa.post('new/say', dict(item=a, choice='private'))[0], 200); d = self.rosa.post('new/show', dict(items=[a, b]))[1]; self.assertEqual(d['did'], dict(shown=1, kept=1, left=0)); self.assertEqual([self.sees(a), self.sees(b), sees()], ['held', 'family', 'family']); self.assertTrue(there(self.ben))
+        self.assertEqual(self.rosa.post('new/back')[0], 200); self.assertEqual([self.sees(a), self.sees(b), sees()], ['held', 'held', 'held']); self.assertFalse(there(self.ben)); self.assertEqual(len(self.files(self.rosa)), 2); self.assertEqual(self.rosa.post('new/back')[0], 400)
+        self.assertEqual(self.rosa.post('who/back', dict(person=i))[0], 200); self.assertIsNone(self.s.one('SELECT 1 FROM person WHERE id=?', i)); self.assertEqual(self.s.all('SELECT 1 FROM waits_person'), [])
+
+    def test_a_name_on_a_waiting_photo_helps_nobody_else(self):
+        _, (a,) = self.bring(self.rosa, 'one'); self.named(a); also = set().union(*waits.own(self.s.db, self.acc['rosa']))
+        self.assertEqual(faces.people(self.s), {}); self.assertEqual(list(faces.people(self.s, also)), [a])
+        with mock.patch.object(tools, 'need'), mock.patch.object(tools, 'helper', return_value=[]) as h: pathlib.Path(faces.keep(self.s)).mkdir(parents=True, exist_ok=True); faces.find(self.s, lambda *_: 0)
+        self.assertEqual([(x['id'], x['known'], x['of']) for x in h.call_args[0][2]['items']], [(a, [], self.acc['rosa'])])
+        with self.s.change('private') as ch: ch.set('waits', self.s.one('SELECT id FROM waits')[0], choice='private')
+        with mock.patch.object(tools, 'need'), mock.patch.object(tools, 'helper', return_value=[]) as h: faces.find(self.s, lambda *_: 0)
+        self.assertEqual(h.call_args[0][2]['items'], [], 'nobody is asked about a photo that stays private')
+
+    # ---- the button and the marks ----
+    def test_every_new_photo_waits_also_without_a_mark(self):
+        self.check('papers', 'sexual', says={'letter.jpg': ['paper'], 'broken.jpg': None, 'odd.jpg': ['sexual']}); _, (a, b, c, d) = self.bring(self.rosa, 'fine', 'letter', 'broken', 'odd'); self.look()
+        s = self.rosa.post('new/state')[1]; self.assertEqual({f['id']: f['marks'] for f in s['files']}, {a: [], b: ['paper'], c: ['unread'], d: ['sexual']}); self.assertEqual([self.sees(i) for i in (a, b, c, d)], ['held'] * 4, 'a program opens nothing')
+        r = self.rosa.post('new/show', dict(items=[a, b, c, d]))[1]; self.assertEqual(r['did'], dict(shown=1, kept=0, left=3)); self.assertEqual([self.sees(i) for i in (a, b, c, d)], ['family', 'held', 'held', 'held'])
+        self.rosa.post('new/say', dict(item=b, choice='family')); self.assertEqual(self.sees(b), 'held', 'an answer alone opens nothing'); self.rosa.post('new/say', dict(item=c, choice='private')); r = self.rosa.post('new/show', dict(items=[b, c]))[1]; self.assertEqual(r['did'], dict(shown=1, kept=1, left=1)); self.assertEqual(self.files(self.rosa), [d])
+
+    def test_what_kept_private_means(self):
+        _, (a,) = self.bring(self.rosa, 'one'); self.rosa.post('new/say', dict(item=a, choice='private')); self.rosa.post('new/show', dict(items=[a])); self.assertEqual(self.files(self.rosa), []); self.assertEqual(self.rosa.post('held')[1]['count'], 1); self.assertEqual(self.rosa.go('GET', f'/live/held/whole/{a}')[0], 200)
+        for p in (self.out, self.sam, self.ben): self.assertEqual(p.post('held')[1]['count'], 0); self.assertEqual(p.go('GET', f'/live/held/whole/{a}')[0], 404); self.assertEqual(p.post('held_release', dict(ids=[a], by='Ben'))[0], 400)
+        st, r = self.rosa.post('held_release', dict(ids=[a], by='Rosa')); self.assertEqual((st, self.sees(a)), (200, 'family')); self.assertEqual(self.s.all('SELECT 1 FROM waits'), []); self.assertEqual([c['change'] for c in self.rosa.post('held')[1]['lately']], [r['change']])
+        self.assertEqual(self.rosa.post('held_undo', dict(change=r['change']))[0], 200); self.assertEqual(self.ben.post('held')[1]['count'], 0); self.assertEqual(self.rosa.post('held')[1]['count'], 1)
+
+    def test_a_mark_that_came_after_the_page(self):
+        self.check('papers', says={'letter.jpg': ['paper']}); _, (a, b) = self.bring(self.rosa, 'fine', 'letter'); self.rosa.post('new/state')
+        r = self.rosa.post('new/show', dict(items=[a]))[1]
+        with self.s.change('not looked at') as ch: [ch.set('waits', x['id'], looked='', marks='[]') for x in self.s.all('SELECT id FROM waits')]
+        r = self.rosa.post('new/show', dict(items=[a, b]))[1]; self.assertEqual(r['did']['shown'], 0, 'nobody looked at it yet'); self.look(); r = self.rosa.post('new/show', dict(items=[a, b]))[1]; self.assertEqual(self.sees(b), 'held')
+        _, (c,) = self.bring(self.rosa, 'later'); self.look(); self.rosa.post('new/show', dict(items=[a, b])); self.assertEqual(self.sees(c), 'held', 'it was not on the page')
+        for bad in (None, 'x', [1], {}): self.assertEqual(self.rosa.post('new/show', dict(items=bad))[0], 400)
+
+    def test_a_check_with_a_yes_and_without_its_program(self):
+        self.check('sexual', here=False); _, (a, b) = self.bring(self.rosa, 'one', 'two'); self.look(); s = self.rosa.post('new/state')[1]; self.assertEqual((s['here'], s['busy']), (False, False)); r = self.rosa.post('new/show', dict(items=[a, b]))[1]; self.assertEqual(r['did']['shown'], 0)
+        self.rosa.post('new/say', dict(item=a, choice='family')); self.rosa.post('new/show', dict(items=[a, b])); self.assertEqual([self.sees(a), self.sees(b)], ['family', 'held'])
+        with quiet(): command.allow(self.s, 'sexual', 'no', 'Rosa')
+        self.rosa.post('new/show', dict(items=[b])); self.assertEqual(self.sees(b), 'family', 'without a check the button is enough')
+
+    def test_a_program_that_stops_with_an_error_opens_nothing(self):
+        self.check('papers'); _, (a,) = self.bring(self.rosa, 'one')
+        with self.s.change('again') as ch: ch.set('waits', self.s.one('SELECT id FROM waits')[0], looked='', marks='[]')
+        with mock.patch.object(tools, 'helper', side_effect=Stop('error')), self.assertRaises(Stop): self.look()
+        self.assertEqual(self.rosa.post('new/show', dict(items=[a]))[1]['did']['shown'], 0)
+        with mock.patch.object(tools, 'helper', return_value=[]): self.look()
+        self.assertEqual(self.rosa.post('new/state')[1]['files'][0]['marks'], ['unread'])
+
+    def test_taking_the_yes_back(self):
+        self.check('papers', 'sexual', says={'a.jpg': ['paper'], 'b.jpg': ['sexual']}); _, (a, b, c) = self.bring(self.rosa, 'a', 'b', 'c'); self.look()
+        with quiet(): command.allow(self.s, 'sexual', 'no', 'Rosa')
+        self.assertEqual([(r['marks'], r['looked'], r['choice']) for r in (self.s.one('SELECT * FROM waits WHERE item_id=?', i) for i in (a, b, c))], [('["paper"]', 'papers', None), ('[]', 'papers', 'private'), ('[]', 'papers', None)])
+        self.assertFalse([1 for r in self.s.all("SELECT before, after FROM change_row WHERE tbl='waits'") for x in r if x and '"sexual' in x.replace('\\', '') or x and 'sexual"' in x.replace('\\', '')], 'also out of the history'); self.assertEqual(self.sees(b), 'held')
+
+    # ---- the same photo twice, a closed program, no accounts, an older archive ----
+    def test_the_same_photo_from_two_people(self):
+        _, (a,) = self.bring(self.rosa, 'the red gate'); r = self.send(self.sam, 'mine.jpg', OTHER.read_bytes() + b'the red gate', 'from Sam'); self.assertEqual(r, dict(path='photos/from Sam/mine.jpg', twice=False), 'he is not told that it is here'); self.assertEqual(self.files(self.sam), [a])
+        self.assertTrue(self.send(self.sam, 'mine.jpg', OTHER.read_bytes() + b'the red gate')['twice']); self.assertTrue(self.send(self.rosa, 'x.jpg', OTHER.read_bytes() + b'the red gate')['twice']); self.assertTrue(self.send(self.ben, 'x.jpg', PHOTO.read_bytes() + b'old')['twice'])
+        z = io.BytesIO()
+        with zipfile.ZipFile(z, 'w') as f: f.writestr('box/x.jpg', OTHER.read_bytes() + b'the red gate')
+        self.send(self.ben, 'box.zip', z.getvalue()); self.assertEqual(self.ben.post('added')[1], dict(new=1, waits=True)); self.assertEqual(self.files(self.ben), [a]); self.assertEqual(self.files(self.out), [])
+        self.rosa.post('new/say', dict(item=a, choice='private')); self.assertIsNone(self.sam.post('new/state')[1]['files'][0]['choice']); self.sam.post('new/show', dict(items=[a])); self.assertEqual([self.sees(a), self.files(self.rosa)], ['family', []])
+
+    def test_a_file_that_came_before_the_program_was_closed(self):
+        self.send(self.rosa, 'late.jpg', OTHER.read_bytes() + b'late'); self.begin(); self.out, ben = Person(self), Person(self).enter('ben'); self.assertEqual(ben.post('added')[1], dict(new=0, waits=False)); self.assertEqual([self.files(ben), self.files(self.out)], [[], []]); self.assertEqual(len(self.files(Person(self).enter('rosa'))), 1)
+
+    def test_without_accounts(self):
+        r, (a, b) = self.bring(self.out, 'one', 'two'); self.assertEqual(r, dict(new=2, waits=True)); self.assertEqual(sorted(self.files(self.out)), sorted([a, b])); self.assertIn('live/new/', self.out.go('GET', '/')[1].decode()); self.assertIn('New photos wait', self.words(command.status, self.s)); self.assertEqual(self.out.go('GET', f'/live/new/small/{a}')[0], 200)
+        self.out.post('new/say', dict(item=a, choice='private')); self.assertEqual(self.out.post('new/show', dict(items=[a, b]))[1]['did'], dict(shown=1, kept=1, left=0)); self.assertEqual([self.sees(a), self.sees(b)], ['held', 'family'])
+        _, (c,) = self.bring(self.out, 'three')
+        with quiet(), mock.patch.object(accounts, 'trusted', return_value=self.acc['rosa']): command.account(self.s, 'Rosa', 'all')
+        self.assertEqual([self.files(self.out), self.files(self.ben), self.files(self.rosa)], [[], [], [c]])
+
+    def test_the_command_add(self):
+        f = pathlib.Path(self.a, 'originals/photos/box'); f.mkdir(); (f / 'n1.jpg').write_bytes(OTHER.read_bytes() + b'n1'); (pathlib.Path(self.a, 'originals/letters') / 'a.txt').write_text('Dear all')
+        accounts.vouch(self.s, 'Rosa')
+        with mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'add', '--by', 'Rosa', '--scan']): t = self.words(command.main)
+        self.assertIn('1 photo wait', t); self.assertIn('sign in as Rosa', t)
+        i = self.s.one("SELECT id, sees, date_from FROM item WHERE path='photos/box/n1.jpg'"); self.assertEqual(tuple(i)[1:], ('held', 'scan')); self.assertEqual(self.files(self.rosa), [i['id']]); self.assertEqual(self.files(self.out), []); self.assertEqual(self.s.one("SELECT sees FROM item WHERE kind='letter'")[0], 'family', 'a letter does not wait')
+
+    def test_nothing_old_waits_after_an_upgrade(self):
+        hid = self.put('photos/hid.jpg', PHOTO.read_bytes() + b'hid'); write.run(self.s, dict(said_by='Rosa', records=[dict(do='hold', id=hid)])); was = site.collect(self.s.db, 'family'); rows = [tuple(r) for r in self.s.all('SELECT * FROM item ORDER BY id')]; self.s.db.close()
+        db = sqlite3.connect(self.a + '/archive.sqlite', isolation_level=None); db.executescript('DROP TABLE waits_person; DROP TABLE waits; PRAGMA user_version=6'); db.close(); self.s = Store(self.a + '/archive.sqlite')
+        self.assertEqual(self.s.one('PRAGMA user_version')[0], 7); self.assertEqual(self.s.all('SELECT 1 FROM waits'), []); self.assertEqual([tuple(r) for r in self.s.all('SELECT * FROM item ORDER BY id')], rows); self.assertEqual(site.collect(self.s.db, 'family'), was); self.assertEqual(list(held.shut(self.s.db)), [hid])
+        with quiet(): command.add(self.s, self.a)
+        self.assertEqual(self.s.all('SELECT 1 FROM waits'), [])
+
+
+if __name__ == '__main__': unittest.main()

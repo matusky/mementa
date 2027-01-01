@@ -6,7 +6,7 @@ A program on your computer can find the faces in your pictures and put those tha
 
 - Nothing leaves the computer. The measurements lie in `cache/faces` of the archive.
 - **You can take the yes back at any time:** `mementa.py allow faces no --by "Rosa"`, or `mementa.py faces forget`. Both do the same. The measurements, the groups, and the answers "Not family" are gone, also from the history, and `undo` does not bring them back. The questions stop. Names that people gave stay, and with them the place of the face on the photo. A backup that you made before still has the groups. Delete it if it should not.
-- The groups, the faces without a name, and the page that asks are only for the person who added those photos. Everybody else's pages do not show them and have no link to them. Names that were given are on the pages for the whole family.
+- The groups, the faces without a name, and the page that asks are only for the person who added those photos. Everybody else's pages do not show them and have no link to them. Names that were given are on the pages for the whole family, as soon as the photo is.
 - The passcode for this is for the pages. It is no lock on the files: whoever can open the folder of the archive can read what is in it, and so can an AI that works there.
 - The groups, the measurements, the passcodes and the faces without a name are not in a copy for a web host (`docs/HOST.md`). Names that were given are in it.
 - A measured face is a special kind of private data. In some places the law asks for the yes of the person. Look at the law for your use.
@@ -25,13 +25,13 @@ python3 mementa.py faces find
 python3 mementa.py serve
 ```
 
-The third line says that Rosa added all photos of which nobody has said it yet. For one folder write `--photos "photos/box 1"`; for new ones `mementa.py add --by "Rosa"`. Who signs in on the page and adds photos there needs none of this: Mementa knows who it was, and looks for the faces by itself afterwards.
+The third line says that Rosa added all photos of which nobody has said it yet. For one folder write `--photos "photos/box 1"`; for new ones `mementa.py add --by "Rosa"`. New photos wait until that person has looked through them, and the questions come in that step (`docs/NEW.md`). Who signs in on the page and adds photos there needs none of this: Mementa knows who it was, and looks for the faces by itself afterwards.
 
 **Sign in.** On the page press **Sign in**. A person who is new writes a name and chooses a passcode. Anybody at the pages can take a name that is free, so Mementa gives such an account no photos with `--by` or `--photos` before the person who keeps the archive said yes: `mementa.py account "Rosa" --yes`. A sign-in lasts until "Sign out" or until Mementa stops. For somebody who has photos already, or who forgot the passcode, `mementa.py account "Rosa"` prints a link that works once. The passcode is kept as a checksum, never as the word itself.
 
 **Who is this?** One question for each group of faces. Press a face that is somebody else, and it leaves the group. Press the person, or "Somebody else" for the list of everybody. **Not one person** makes smaller groups. **Not in the family** and **Not sure** are answers too. **Take back** undoes the last one.
 
-**Name the faces.** It stands under each photo that you added. Every face has a box: a name, a name with a question mark that is only a guess, or "Who?". Tap a face and choose a name or write a new one. Tap a face without a box to add it. **The names are right** says yes to every guess on this photo. **Undo** takes the last step back.
+**Name the faces.** It stands under each photo that you added and showed to the family. Every face has a box: a name, a name with a question mark that is only a guess, or "Who?". Tap a face and choose a name or write a new one. Tap a face without a box to add it. **The names are right** says yes to every guess on this photo. **Undo** takes the last step back.
 
 It is often wrong with children, with brothers and sisters, and with pictures many years apart. It would rather make two groups of one person than one group of two.
 

@@ -308,6 +308,8 @@ class Who:
             n = self.write(s, {'do': 'person', 'as': '@new', 'name': name}, call and call != name and self.me and dict(do='calls', person='@new', looks=self.me, word=call), *(self.how(s, '@new', word, of) if word else ()), keep=self.account if alone else None)
             i = s.one("SELECT row_id FROM change_row WHERE change_id=? AND tbl='person' AND before IS NULL", n)[0]
             self.added[i] = n
+            if alone:
+                self.also = self.also | {i}
             if old:      # another answer before, such as "not in the family"
                 self.take_back(s, g)
             if group:

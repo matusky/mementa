@@ -76,6 +76,7 @@ Start while the people who remember can still tell you. They can say who is in a
 ## How you use it
 
 - **Add files.** Drag in files, a folder, or the .zip from Google Takeout or iCloud. Your phone can send photos and videos over the same Wi-Fi. Repeats are skipped.
+- **Look first.** New photos and films wait for the person who added them. They look through them, keep some private, and press one button. Then the family sees them. Programs on your computer can mark what may be a paper or a sexual picture, if you say yes. They miss some, so you look at all of them ([how](docs/NEW.md)).
 - **Say who it is.** A program on your computer can group faces that look alike. Only the person who added the photos is asked who they are: one name for a whole group, or a tap on a face in an open photo. Mementa may ask "Is this Kate?" and says why ("his parents and sister are in this photo"). The program never writes a name by itself. Anyone using these pages can also add a name to a photo. Names read the way you say them: Aunt Rosa, Grandpa Joe.
 - **Say when and where.** Type a place and press the map. If a phone saved the location with a photo, the photo is on the map already.
 - **Interviews.** The questions come from your family's own photos, dates, and gaps. The whole recording is kept. You can also print the questions.

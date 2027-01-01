@@ -26,14 +26,14 @@ if 'sexual' in j['checks']:
 
 
 def paper(im):
-    """many lines of text, or a few that fill much of the picture"""
+    """five pieces of text or more, on a good part of the picture"""
     h, w = im.shape[:2]
     k = 960 / max(h, w)
     a = cv2.resize(im, (max(32, round(w * k / 32) * 32), max(32, round(h * k / 32) * 32)), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
     text.setInputSize((a.shape[1], a.shape[0]))
     boxes = text.detect(a)[0]
     full = sum(cv2.contourArea(np.float32(b)) for b in boxes) / (a.shape[0] * a.shape[1])
-    return len(boxes) >= 5 and full >= .05 or len(boxes) >= 15 and full >= .03
+    return len(boxes) >= 5 and full >= .03      # tried on made-up papers and the sample photos: docs/NEW.md
 
 
 def sexual(im):

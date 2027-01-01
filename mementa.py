@@ -4,10 +4,10 @@
   mementa.py demo                          the sample, a family from public photographs: makes it, and opens it here
   mementa.py demo two-sides                a made-up family: the same archive through the eyes of different relatives
   mementa.py new --title "The Examples"    an empty archive with its folders
-  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces)? yes or no, and who said so
-  mementa.py add                           reads the folders. Safe to run again
+  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces; papers, sexual: may a program here mark new photos, docs/NEW.md)? yes or no, and who said so
+  mementa.py add                           reads the folders. Safe to run again. New photos and films wait until somebody has looked through them on the page "New photos" (docs/NEW.md)
   mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
-  mementa.py add --by Rosa                 the same, and says who added them. Only Rosa is asked who the faces in them are
+  mementa.py add --by Rosa                 the same, and says who added them. Only Rosa sees the new ones until she shows them, and only she is asked who the faces in them are
   mementa.py account Rosa                  a link for Rosa that works once: she chooses a passcode for the pages. Also when she forgot it. --photos all, or a folder: she added those that nobody added yet
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
@@ -46,7 +46,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import accounts, bring, check, faces, film, interview, live, looking, marks, pets, propose, public, questions, repair, site, tools, waits, where, words, write
+from mementa import accounts, bring, check, faces, film, held, interview, live, looking, marks, pets, propose, public, questions, repair, site, tools, waits, where, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -189,7 +189,11 @@ def account(s, name, photos, yes=False):
         accounts.vouch(s, name)
         print(f'Written down: the account {name} belongs to {name}.')
     if name and photos:
-        f = photos.strip('/')
+        f, i = photos.strip('/'), accounts.trusted(s, name)
+        l = [r['item_id'] for r in s.all('SELECT w.item_id, i.path FROM waits w JOIN item i ON i.id=w.item_id WHERE w.account_id IS NULL') if f == 'all' or r['path'].startswith(f + '/')]
+        if l:      # new ones that came without a name: from now on they wait for this person alone
+            accounts.give(s, i, l)
+            print(f'{waits.claim(s, i, l)} new files wait for {name} now.')
         l = accounts.nobodys(s) if f == 'all' else {r['id'] for r in s.all('SELECT id, path FROM item') if r['path'].startswith(f + '/')} & accounts.nobodys(s)
         print(f'{accounts.give(s, accounts.trusted(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
     elif name and not yes:
@@ -322,8 +326,14 @@ def main():
         there = {r[0] for r in s.all('SELECT id FROM item')}
         if o.src:
             bring.folder(s, o.src)
+        who = accounts.trusted(s, o.by) if o.by else None
+        s.adds = lambda p: who      # new photos and films wait for this person, or for whoever is at the computer
+        if os.path.exists(a + '/cache/came.json'):      # a file that somebody sent through the page, and that is not in the archive yet, stays theirs
+            sent = load(a + '/cache/came.json')
+            s.adds = lambda p: sent.get(p, who)
         add(s, a)
-        new_ = [r['id'] for r in s.all('SELECT id FROM item') if r['id'] not in there]
+        s.adds = None
+        new_ = [r['id'] for r in s.all('SELECT id FROM item WHERE id NOT IN (SELECT item_id FROM waits WHERE account_id IS NOT ?)', who) if r['id'] not in there]
         if o.by and new_:
             accounts.give(s, accounts.trusted(s, o.by), new_)
             print(f'{o.by} added them.')
@@ -331,9 +341,13 @@ def main():
         if rest:
             print(f'Of {rest} photos nobody said who added them. Only who added a photo is asked about the faces in it: mementa.py account "Name" --photos all')
         if o.scan:
-            fresh = [r['id'] for r in s.all("SELECT id FROM item WHERE kind='photo'") if r['id'] not in there]
+            fresh = [i for i in new_ if s.one("SELECT 1 FROM item WHERE id=? AND kind='photo'", i)]
             if fresh:
-                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]))
+                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]), own=fresh)
+        left = [r['item_id'] for r in waits.rows(s.db, who, False) if r['item_id'] not in there]
+        if left:
+            print(f'{held.count(waits.rows(s.db, who, False))} wait, and nobody else sees them. {o.by or "Somebody"} looks through them first: mementa.py serve, ' + (f'sign in as {o.by}, ' if o.by else '') + 'and there "New photos". Do not open them yourself before that.')
+            marks.find(s)
     elif o.do == 'allow':
         allow(s, o.what, o.value, o.by)
     elif o.do == 'status':

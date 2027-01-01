@@ -16,11 +16,13 @@ Not inside, and only used when they are on the computer already: Python (PSF lic
 
 ## Bigger tools, not inside
 
-`mementa.py tools get <name>` loads these from their makers after a person's yes. Each stays under its own license; we hand none of them out. Looked at on 27 December 2026; `where` on 29 December.
+`mementa.py tools get <name>` loads these from their makers after a person's yes. Each stays under its own license; we hand none of them out. Looked at on 27 December 2026; `where` on 29 December; `papers` and `sexual` on 1 January 2027.
 
 | Tool | Parts | License |
 |---|---|---|
 | `faces` | [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet); [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface); OpenCV | MIT; Apache 2.0; Apache 2.0. What they learned from: `docs/FACES.md` |
+| `papers` | [PP-OCRv3](https://github.com/opencv/opencv_zoo/tree/main/models/text_detection_ppocr), the text finder; OpenCV; Apple Vision on a Mac | Apache 2.0; Apache 2.0; part of macOS. What it learned from: `docs/NEW.md` |
+| `sexual` | [image-safety-classifier-s](https://huggingface.co/OwenElliott/image-safety-classifier-s), made from [SwiftFormer](https://huggingface.co/timm/swiftformer_s.dist_in1k); [ONNX Runtime](https://github.com/microsoft/onnxruntime); OpenCV | MIT, the weights too; Apache 2.0; MIT; Apache 2.0. What it learned from, and what it is not made for: `docs/NEW.md` |
 | `speech` | [faster-whisper](https://github.com/SYSTRAN/faster-whisper); [Whisper small](https://huggingface.co/Systran/faster-whisper-small) | MIT; MIT |
 | `reading` | Apple Vision, or [Tesseract](https://github.com/tesseract-ocr/tesseract) | part of macOS; Apache 2.0 |
 | `animals` | Apple Vision | part of macOS |
@@ -31,7 +33,7 @@ Not inside, and only used when they are on the computer already: Python (PSF lic
 | `color` | [DDColor](https://github.com/piddnad/DDColor); PyTorch; spandrel and its extra architectures | Apache 2.0; BSD 3; MIT. The extra package also holds code for other models, some under non-commercial licenses; Mementa loads only DDColor with it |
 | `where` | [ALIKED](https://github.com/Shiaoming/ALIKED); [LightGlue](https://github.com/cvg/LightGlue); [Kornia](https://github.com/kornia/kornia); PyTorch; Pillow; NumPy; [COLMAP](https://github.com/colmap/colmap) as the ready-made package [pycolmap](https://pypi.org/project/pycolmap/) | BSD 3; Apache 2.0; Apache 2.0; BSD 3; MIT-CMU; BSD 3; BSD 3, **with GPL parts** (SuiteSparse, GPL 2 or later). ALIKED and LightGlue learned from [MegaDepth](https://www.cs.cornell.edu/projects/megadepth/), photos of tourists from the internet |
 
-Looked at and not used: CodeFormer and the face models of InsightFace (not for commercial use); [AuraFace](https://huggingface.co/fal/AuraFace-v1) (Apache 2.0, about 260 MB; not tried). For `where`: Depth Anything 3 Large, the plain weights of MapAnything, SuperGlue and MASt3R (not for commercial use, or not settled).
+Looked at and not used: CodeFormer and the face models of InsightFace (not for commercial use); [AuraFace](https://huggingface.co/fal/AuraFace-v1) (Apache 2.0, about 260 MB; not tried). For marks on photos: [NudeNet](https://github.com/notAI-tech/NudeNet) (AGPL). For `where`: Depth Anything 3 Large, the plain weights of MapAnything, SuperGlue and MASt3R (not for commercial use, or not settled).
 
 **COLMAP and the GPL.** The package pycolmap says BSD, but GPL parts are inside. Mementa hands out no part of it. The person's own computer loads it from PyPI after a yes, and only one small program uses it, `helpers/where_solve.py`; the rest of Mementa starts that program and talks with it through files. Whether using it this way touches the license of Mementa's own code is a question for a lawyer. It is **not settled**.
 
