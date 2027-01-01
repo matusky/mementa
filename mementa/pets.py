@@ -1,7 +1,7 @@
 """The page "Which pet is this?": one animal at a time, in similar pictures; a person says the name.
 A program on this computer may find the cats and dogs (tools: animals); without it a person marks the pictures. No name is ever set by itself."""
 import array, base64, collections, json, math, operator, os, re, shutil, subprocess, sys
-from . import tools, write
+from . import site, tools, write
 from .dates import year
 from .store import Stop, short
 
@@ -228,7 +228,7 @@ class Pets:
 
     def crop(self, r):
         """one sight: [file, left, top, width, height], or a file: the whole picture. No cut picture is ever saved"""
-        x, a = self.work.data.get('items', {}).get(r['item_id']) or {}, self.known().get(r['known']) or {}
+        x, a = self.work.on_pages(r['item_id'])[1] or {}, self.known().get(r['known']) or {}
         box = json.loads(r['box']) if r['box'] else None
         if re.fullmatch(r'[\w-]+\.jpg', a.get('still') or '') and os.path.exists(f"{self.work.a}/cache/animals/stills/{a['still']}"):
             f, ratio = 'still/' + a['still'], a.get('r')
@@ -487,8 +487,9 @@ class Pets:
             raise ValueError
         with self.work.store() as s:
             items = self.work.data.get('items', {})
+            at = site.shown(s.db)
             l = [dict(id=i, src='../../m/' + items[i]['s'], date=items[i].get('date'), title=items[i].get('title'))
-                 for i in self.unmarked(s) if items.get(i, {}).get('s')]
+                 for i in self.unmarked(s) if at.get(i) == i and items.get(i, {}).get('s')]
         return dict(pictures=l[at:at + 60], left=max(0, len(l) - at - 60))
 
     def unmarked(self, s):

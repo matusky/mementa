@@ -12,6 +12,12 @@ SUM = 'substr(sha256, 1, 64)'
 SECRET = 'SELECT item_id FROM waits WHERE account_id IS NOT NULL AND account_id IS NOT ?'
 
 
+def same(db, item):
+    """the other records of the same file: [row]"""
+    s = db.execute('SELECT sha256 FROM item WHERE id=?', (item,)).fetchone()
+    return [r for r in db.execute("SELECT * FROM item WHERE sha256>=?1 AND sha256<?1||'!' ORDER BY rowid", (s[0][:64],)).fetchall() if r['id'] != item] if s else []
+
+
 class Stop(Exception):
     """A step that cannot be done. The text says why, in plain words."""
 

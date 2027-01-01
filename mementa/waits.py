@@ -4,7 +4,7 @@ Nothing is ever opened by a program. Programs here can put a mark on a photo, af
 A file that waits is 'held', so every page, search, question and copy leaves it out by the rule that is there already. This file adds: whose it is, and that it is not on the page "Hidden photos" either."""
 import json, os, sqlite3
 from . import accounts, held, marks, picture, site
-from .store import SUM, Stop
+from .store import Stop, same
 
 ITEMS = 'SELECT item_id FROM waits'
 PEOPLE = 'SELECT id FROM waits_person'
@@ -113,45 +113,15 @@ def show(store, acc, by, items):
 
 
 def let_go(ch, item):
-    """from now on everybody has it. When the family has the same file already, from somebody else, it is there once: what was said about this one goes over to that one"""
-    there = twin(ch.db, item)
-    if there:
-        return fold(ch, item, there)
+    """from now on everybody has it. The same file from somebody else keeps its own record, and the pages show the two once (site.once): so each can be taken back alone, and nothing is lost"""
     for x in ch.db.execute('SELECT id FROM waits WHERE item_id=?', (item,)).fetchall():
         ch.take_out('waits', x[0])
     ch.set('item', item, sees='family')
 
 
 def twin(db, item):
-    """the same file, added by somebody else, when everybody sees that one. Each of the two has a record of their own"""
-    r = db.execute(f"SELECT id FROM item WHERE {SUM}=(SELECT {SUM} FROM item WHERE id=?1) AND id<>?1 AND sees<>'held' AND missing=0 ORDER BY rowid", (item,)).fetchone()
-    return r and r[0]
-
-
-SAID = (('title',), ('note',), ('date', 'date_from'), ('place', 'place_from', 'lat', 'lon'), ('credit',), ('link',))
-
-
-def fold(ch, item, into):
-    """one record into another of the same file. Nothing that is said there already is changed. The file on the disk stays"""
-    a, b = ch.row('item', item), ch.row('item', into)
-    for l in SAID:
-        if all(b[k] is None for k in l if k not in ('date_from', 'place_from')):
-            ch.set('item', into, **{k: a[k] for k in l if a[k] is not None})
-    words = ch.db.execute('SELECT 1 FROM passage WHERE item_id=?', (into,)).fetchone()
-    for t in ch.store.cols:
-        for c in [f['from'] for f in ch.db.execute(f'PRAGMA foreign_key_list({t})') if f['table'] == 'item']:
-            for r in ch.db.execute(f'SELECT * FROM {t} WHERE {c}=?', (item,)).fetchall():
-                if t == 'item_person' and r['box']:
-                    x = ch.db.execute('SELECT id FROM item_person WHERE item_id=? AND person_id=? AND role=? AND box IS NULL', (into, r['person_id'], r['role'])).fetchone()
-                    if x:
-                        ch.set(t, x[0], box=r['box'])
-                try:      # a group of faces was of this record alone
-                    if c == 'id' or t in ('waits', 'item_label') or t == 'passage' and words:
-                        raise sqlite3.IntegrityError
-                    ch.set(t, r['id'], **{c: into})
-                except sqlite3.IntegrityError:      # it is said there already
-                    ch.take_out(t, r['id'])
-    ch.take_out('item', item)
+    """the same file, added by somebody else, when everybody sees that one"""
+    return next((r['id'] for r in same(db, item) if site.family('item', r) and not r['missing']), None)
 
 
 def file(store, acc, item, size):

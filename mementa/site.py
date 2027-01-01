@@ -1,7 +1,7 @@
 """The archive -> a folder of plain pages. No server program, no account, nothing from outside."""
 import concurrent.futures, hashlib, json, os, shutil, time
 from . import looking, picture, public
-from .store import Stop
+from .store import Stop, same
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 ODD = ('.avi', '.mkv', '.mpg', '.mpeg', '.3gp', '.mts')      # films that no browser plays
@@ -18,6 +18,55 @@ def files(db, ok, pub=False, gone=False):
     I = {r['id']: r for r in db.execute(f"SELECT * FROM item {'' if gone else 'WHERE missing=0 '}ORDER BY date IS NULL, replace(date, 'about ', ''), path").fetchall() if ok('item', r)}
     made = {r['item_id']: r for r in db.execute('SELECT * FROM made').fetchall()}
     return {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}, made      # a copy of a held picture is held too
+
+
+def once(db, I):
+    """the same file can be here for several people, each with a record of their own (waits.py). The pages show it once, as long as one of these records is open.
+    I: {id: row} of the open ones. -> {id: id of the record under which the pages show it}"""
+    first, out = {}, {}
+    for r in db.execute('SELECT id FROM item ORDER BY rowid').fetchall():
+        if r[0] in I:
+            k = I[r[0]]['sha256'][:64]
+            if k not in first or I[first[k]]['missing'] and not I[r[0]]['missing']:
+                first[k] = r[0]
+    for i, r in I.items():
+        out[i] = first[r['sha256'][:64]]
+    return out
+
+
+def shown(db):
+    """once() for everything that the family sees"""
+    return once(db, files(db, family, gone=True)[0])
+
+
+def join(x, y):
+    """what an open record says, and what another one of the same file adds. Nothing that is said already is changed"""
+    for l in (('title',), ('date', 'date_from'), ('place',), ('at',), ('credit',), ('link',), ('seconds',), ('made',), ('words', 'words_by', 'checked')):
+        if l[0] not in x and l[0] in y:
+            x.update({k: y[k] for k in l if k in y})
+    if y.get('note') and y['note'] not in x.get('note', ''):
+        x['note'] = '\n'.join(filter(None, (x.get('note'), y['note'])))
+    for k in ('who', 'things'):
+        for w in y.get(k, []):
+            o = next((o for o in x.get(k, []) if (o['id'], o.get('role')) == (w['id'], w.get('role'))), None)
+            if o is None:
+                x.setdefault(k, []).append(w)
+            elif 'box' not in o and 'box' in w:
+                o['box'] = w['box']
+    for m in y.get('marks', []):
+        if m not in x.get('marks', []):
+            x.setdefault('marks', []).append(m)
+
+
+def who_on(db, item):
+    """the rows of item_person of one open photo, also from the other open records of the same file"""
+    out = {}
+    for i in (item, *(r['id'] for r in same(db, item) if family('item', r))):
+        for r in db.execute('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', (i,)).fetchall():
+            o = out.get((r['person_id'], r['role']))
+            if o is None or not o['box'] and r['box']:
+                out[r['person_id'], r['role']] = r
+    return list(out.values())
 
 
 def who_in(rows, P, by=lambda s: s):
@@ -38,7 +87,10 @@ def collect(db, who, also=()):
     names = {r['name'] for r in P.values()}
     by = lambda s: s if not pub or s in names else 'the family'      # who said it is a name too
     S = {r['id']: r for r in q('SELECT * FROM source') if ok('source', r)}
-    I, made = files(db, ok, pub)
+    I, made = files(db, ok, pub, gone=True)
+    at = {**once(db, {i: r for i, r in I.items() if i not in also}), **{i: i for i in also if i in I}}      # under which id a file is on the pages
+    I = {i: r for i, r in I.items() if not I[at[i]]['missing'] and (pub or i not in made or not I[at[made[i]['from_id']]]['missing'])}      # of a file that is not there, only the words, when another record has it
+    at = {i: at[i] for i in I}
     T = {r['id']: r for r in q('SELECT * FROM thing ORDER BY rowid') if ok('thing', r)}
     items, people, stories, things = {}, {}, [], {}
     for i, r in I.items():
@@ -54,11 +106,13 @@ def collect(db, who, also=()):
             x['words_by'] = 'the family' if pub else h[0]['by']
             x['checked'] = h[0]['checked']
         if not pub:
-            x['marks'] = [[m['t0'], m['about_id'] if m['about_id'] in I else None, m['question'], m['said_by']] for m in q('SELECT * FROM mark WHERE item_id=? ORDER BY t0', i)]
+            x['marks'] = [[m['t0'], at.get(m['about_id']), m['question'], m['said_by']] for m in q('SELECT * FROM mark WHERE item_id=? ORDER BY t0', i)]
         if i in made:
             m = made[i]
-            x['made'] = {k: v for k, v in dict(how=m['how'], faces=m['faces'], color=m['color'], **{'from': m['from_id'] if m['from_id'] in I else None}).items() if v}
+            x['made'] = {k: v for k, v in dict(how=m['how'], faces=m['faces'], color=m['color'], **{'from': at.get(m['from_id'])}).items() if v}
         items[i] = {k: v for k, v in x.items() if v not in (None, [], '')}
+    for i in [i for i in items if at[i] != i]:
+        join(items[at[i]], items.pop(i))
     sexes = {} if pub else {r['id']: r['value'] for r in q('SELECT * FROM sex')}
     for i, r in P.items():
         facts = []
@@ -68,8 +122,8 @@ def collect(db, who, also=()):
                 back = f['other_id'] == i
                 kind = 'child' if back and f['kind'] == 'parent' else f['kind']
                 facts.append({k: v for k, v in dict(id=f['id'], kind=kind, other=(f['person_id'] if back else f['other_id']), date=f['date'], place=f['place'], text=f['text'], sure=f['sure'], source=s['title'],
-                                                    item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by']), picked=f['picked'] or None).items() if v is not None})
-        people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], sex=sexes.get(i), portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
+                                                    item=at.get(s['item_id']), link=s['link'], by=by(f['said_by']), picked=f['picked'] or None).items() if v is not None})
+        people[i] = {k: v for k, v in dict(name=r['name'], living=r['living'], sex=sexes.get(i), portrait=at.get(r['portrait']), facts=facts,
                                            also=[] if pub else [o[0] for o in q('SELECT name FROM other_name WHERE person_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
     for i, r in T.items():
         facts = []
@@ -77,13 +131,13 @@ def collect(db, who, also=()):
             if ok('thing_fact', f) and f['source_id'] in S and (not f['person_id'] or f['person_id'] in P):
                 s = S[f['source_id']]
                 facts.append({k: v for k, v in dict(id=f['id'], kind=f['kind'], person=f['person_id'], date=f['date'], place=f['place'], text=f['text'], sure=f['sure'], source=s['title'],
-                                                    item=s['item_id'] if s['item_id'] in I else None, link=s['link'], by=by(f['said_by'])).items() if v is not None})
-        things[i] = {k: v for k, v in dict(kind=r['kind'], name=r['name'], what=r['what'], portrait=r['portrait'] if r['portrait'] in I else None, facts=facts,
+                                                    item=at.get(s['item_id']), link=s['link'], by=by(f['said_by'])).items() if v is not None})
+        things[i] = {k: v for k, v in dict(kind=r['kind'], name=r['name'], what=r['what'], portrait=at.get(r['portrait']), facts=facts,
                                            also=[] if pub else [o[0] for o in q('SELECT name FROM thing_name WHERE thing_id=?', i)]).items() if v not in (None, []) or k == 'facts'}
     for r in q('SELECT * FROM story ORDER BY date IS NULL, date, rowid'):
         if ok('story', r):
             l = q('SELECT * FROM story_link WHERE story_id=? ORDER BY rowid', r['id'])
-            stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=[x['item_id'] for x in l if x['item_id'] in I], things=[x[0] for x in q('SELECT thing_id FROM story_thing WHERE story_id=? ORDER BY rowid', r['id']) if x[0] in T]))
+            stories.append(dict(id=r['id'], title=r['title'], text=r['text'], date=r['date'], by=by(r['said_by']), written_by=r['written_by'], **(dict(source=S[r['source_id']]['title'], link=S[r['source_id']]['link']) if r['source_id'] in S else {}), people=[x['person_id'] for x in l if x['person_id'] in P], items=list(dict.fromkeys(at[x['item_id']] for x in l if x['item_id'] in I)), things=[x[0] for x in q('SELECT thing_id FROM story_thing WHERE story_id=? ORDER BY rowid', r['id']) if x[0] in T]))
     used = {x.get('place') for x in items.values()} | {f.get('place') for p in (*people.values(), *things.values()) for f in p['facts']}
     if not pub:      # a place that nobody used yet stays. One that only something held back names would tell of it
         used |= {r['name'] for r in q('SELECT name FROM place')} - {r[0] for t in ('item', 'fact', 'thing_fact') for r in q(f'SELECT place FROM {t}')}
@@ -232,6 +286,8 @@ def build(db, folder, out, who='family', say=print, sample=False, host=False, me
     elif who != 'public':
         data['ask'] = looking.likely(data, '')      # "Which one are you?"
     if host:
+        for x in data['items'].values():
+            x['file'] = x['file'].split('/')[-1]      # the folders say who added it: nobody outside needs that
         data['host'] = time.strftime('%Y-%m-%d')
     if sample:
         data['sample'] = sample

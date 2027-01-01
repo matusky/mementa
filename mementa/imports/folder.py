@@ -122,8 +122,28 @@ def words(ch, item, passages, by):
             ch.add('passage', item_id=item, n=n, t0=t, text=s, by=by)
 
 
+def moved(p, left, same, owner, folders, sender):
+    """-> the record to which a file at a new path belongs, or None. left: the records of this file that have none now; same: all of them.
+    The same file can be here for two people. The path of one may never come to the record of the other: it can name them, and a file that they keep private.
+    sender: who sent it just now, or False"""
+    l = p.split('/')[1:-1]
+    f = folders.get(l[1] if l[1:] and l[0].isdecimal() else l[0]) if l else None
+    if sender is not False:
+        return next((r for r in left if owner.get(r['id']) in (None, sender) or sender is None and len(same) == 1 and r['sees'] != 'held'), None)
+    if len(same) == 1:
+        return left[0] if left else None
+    if f:      # a folder of one person
+        return next((r for r in left if owner.get(r['id']) == f), None)
+    if all(r['sees'] != 'held' for r in same):
+        return left[0] if left else None
+    n = lambda r: os.path.basename(r['path'])
+    l = [r for r in same if n(r) == os.path.basename(p)]      # the name is the only other sign
+    return l[0] if len(l) == 1 and l[0] in left else None
+
+
 def run(store, originals, say=print):
-    count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
+    from .. import bring      # it uses this file too
+    count = dict(new=0, known=0, moved=0, twice=0, not_read=0, whose=0)
     seen, here, sums = set(), [], Sums(originals)
     for sub in ('photos', 'films', 'letters', 'recordings', 'takeout', 'repaired'):
         here += list(files(originals, sub))
@@ -135,6 +155,9 @@ def run(store, originals, say=print):
             by_sum.setdefault(r['sha256'][:64], []).append(r)
         hides = {}      # what this person may not hear of
         secret = lambda who: hides.setdefault(who, {r[0] for r in store.all(SECRET, who)})
+        owner = {**{r[0]: r[1] for r in store.all('SELECT id, account_id FROM added')}, **{r[0]: r[1] for r in store.all('SELECT item_id, account_id FROM waits')}}
+        folders = {bring.own_folder(store, r[0]): r[0] for r in store.all('SELECT id FROM account')}
+        home = {old[p]['id'] for p in here if p in old and KINDS.get(os.path.splitext(p)[1].lower()) and sums.of(p) == old[p]['sha256'][:64]}      # still where it was
         for p in here:
             ext = os.path.splitext(p)[1].lower()
             kind = KINDS.get(ext)
@@ -148,8 +171,8 @@ def run(store, originals, say=print):
             full = os.path.join(originals, p)
             s = sums.of(p)
             same, now = by_sum.setdefault(s, []), p in store.sent
-            left = [r for r in same if r['id'] not in seen and not (now and r['id'] in secret(store.sent[p]))]
-            r = next((r for r in left if r['path'] == p), left[0] if left else None)
+            left = [r for r in same if r['id'] not in seen and (r['path'] == p or r['id'] not in home)]
+            r = next((r for r in left if r['path'] == p), None) or moved(p, left, same, owner, folders, store.sent[p] if now else False)
             if r:
                 seen.add(r['id'])
                 count['known' if r['path'] == p else 'moved'] += 1
@@ -159,8 +182,8 @@ def run(store, originals, say=print):
                         ch.set('item', other['id'], path=other['path'] + '#' + other['id'])
                 ch.set('item', r['id'], path=p, missing=0)
                 continue
-            if same and not (now and all(r['id'] in secret(store.sent[p]) for r in same)):      # one that only somebody else has is new for this person, and nobody hears of the other
-                count['twice'] += 1
+            if same and not (now and all(r['id'] in secret(store.sent[p]) or r['id'] not in seen | home for r in same)):      # one that only somebody else has is new for this person, and nobody hears of the other
+                count['whose' if left and not now else 'twice'] += 1
                 continue
             if p in old:      # another file under a known name: the known item keeps its words, under a name of its own
                 ch.set('item', old[p]['id'], path=p + '#' + old[p]['id'], missing=1)
@@ -181,7 +204,8 @@ def run(store, originals, say=print):
                 ch.add('waits', item_id=i, account_id=store.adds(p), at=int(time.time()))      # in the same change: there is no moment in which others have it (waits.py)
             hides.clear()
             seen.add(i)
-            same.append(dict(row, id=i))
+            same.append(dict(row, id=i, sees='held' if wait else 'family'))
+            owner[i] = store.adds(p) if wait else None
             count['new'] += 1
             base = os.path.splitext(full)[0]
             if kind == 'letter' and ext in ('.txt', '.md'):
@@ -197,6 +221,8 @@ def run(store, originals, say=print):
                 ch.set('item', r['id'], missing=1)
     sums.keep()
     say(f"Files: {count['new']} new, {count['known']} known, {count['moved']} moved, {count['twice']} the same picture twice, {count['not_read']} of a kind that is not read.")
+    if count['whose']:
+        say(f"{count['whose']} files were moved, and two people added the same one. Mementa cannot tell whose it is, so nobody sees it. Put each into the folder of its person again, and run this once more.")
     lost = store.one('SELECT count(*) FROM item WHERE missing=1')[0]
     if lost:
         say(f'{lost} files that were here before are gone. Their names and stories are kept. Ask the person where the files went.')

@@ -85,7 +85,24 @@ def secret(store, who):
     return lambda f: os.path.relpath(f, o).replace(os.sep, '/') in l
 
 
-def lay(a, base, l, came=None, key=None):
+def unwritten(store, who):
+    """-> f(path, its sum or None): this file came once, and this person has no record of it now: the family saw the one of somebody else then, and does not any more. So it is new"""
+    paths, sums, o = {r[0] for r in store.all('SELECT path FROM item')}, {r[0] for r in store.all(f'SELECT {SUM} FROM item WHERE missing=0 AND id NOT IN ({SECRET})', who)}, store.folder + '/originals'
+    return lambda f: os.path.splitext(f)[1].lower() in KINDS and os.path.relpath(f, o).replace(os.sep, '/') not in paths and digest(f) not in sums
+
+
+def found(to, alike):
+    """the file that is there already, by the names that spot() tries"""
+    b, e = os.path.splitext(to)
+    n = 1
+    while os.path.lexists(to):
+        if os.path.isfile(to) and alike(to):
+            return to
+        n += 1
+        to = f'{b} {n}{e}'
+
+
+def lay(a, base, l, came=None, key=None, new_=lambda f: False):
     """the files of one export -> originals/base. Its notes find their picture by the folder, so an export stays together:
     when a picture or its note has the name of another one there, the whole export gets a folder of its own. A picture that is in one of these folders already is not copied again.
     l: [(path in the export, alike(path), write(to a new path), is it the note of one picture)]. key: what all parts of this export have in common. -> (base, how many are new, how many were here)"""
@@ -118,8 +135,13 @@ def lay(a, base, l, came=None, key=None):
     new = f'{a}/cache/coming/{os.getpid()}-{time.time_ns()}-one'
     try:
         for p, alike, write, _ in l:
-            if not is_note(p) and any(os.path.isfile(f'{o}{b}/{p}') and alike(f'{o}{b}/{p}') for b in seen if b != top) or spot(f'{o}{top}/{p}', alike) is None:
-                twice += 1
+            there = (not is_note(p) and next((f for b in seen if b != top and os.path.isfile(f := f'{o}{b}/{p}') and alike(f)), None)) or found(f'{o}{top}/{p}', alike)
+            if there:
+                if came is not None and new_(there):
+                    came.append(there[len(o):])
+                    n += 1
+                else:
+                    twice += 1
                 continue
             write(new)
             to = settle(new, f'{o}{top}/{p}', alike)
@@ -216,7 +238,7 @@ def export(store, path, came=None, name='', who=None):
         l = [('/'.join(safe(x) for x in i.filename.split('/') if x not in ('', '.', '..')), alike(i), write(i), google and i.filename.lower().endswith('.json') and b'"photoTakenTime"' in z.read(i)) for i in want]
         stamp = STAMP.search(name) if google else None      # Google writes it in the name of every part: takeout-20261224T191401Z-1-001.zip
         with ONE:
-            base, n, _ = lay(a, base, l, came, stamp and stamp[0])
+            base, n, _ = lay(a, base, l, came, stamp and stamp[0], unwritten(store, who))
     return f'{base} ({n} files)'
 
 
@@ -245,7 +267,7 @@ def folder(store, src, say=print, who=None, came=None):
             room(a, os.path.getsize(s))
             shutil.copy2(s, to)
         return go
-    n = twice = 0
+    n, twice, new_ = 0, 0, unwritten(store, who)
     for p in all_:
         ext = os.path.splitext(p)[1].lower()
         where = 'takeout' if google else place(p) or ('photos' if ext == '.csv' and 'photo details' in p.lower() else HOME['recording'] if ext in WORDS else None)
@@ -264,7 +286,7 @@ def folder(store, src, say=print, who=None, came=None):
     with ONE:
         for base, x in l.items():
             if google or apple and base.startswith('photos/'):
-                _, k, t = lay(a, base, x, came)
+                _, k, t = lay(a, base, x, came, new_=new_)
                 n, twice = n + k, twice + t
                 continue
             os.makedirs(a + '/cache/coming', exist_ok=True)
@@ -280,6 +302,10 @@ def folder(store, src, say=print, who=None, came=None):
                             if came is not None:
                                 came.append(at[len(a) + 11:])
                             continue
+                    elif came is not None and new_(there_ := found(to, same)):
+                        came.append(there_[len(a) + 11:])
+                        n += 1
+                        continue
                     twice += 1
             finally:
                 if os.path.exists(new):

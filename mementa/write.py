@@ -318,6 +318,10 @@ class Writer:
             t = where(ch.db, need('id'), OPENS)
             if o['id'] in self.shut:      # only the one who added it opens it, on the page "New photos"
                 raise Stop(f"There is no record with the id {o['id']}.")
+            if t == 'item':
+                from . import held      # it uses this file too
+                for x in held.together(ch.db, o['id'], what == 'release'):
+                    ch.set('item', x, sees='held' if what == 'hold' else 'family')
             ch.set(t, o['id'], sees='held' if what == 'hold' else 'family')
         elif what == 'wrong':
             t = where(ch.db, need('id'), ('fact', 'item_person', 'story', 'question', 'thing_fact', 'item_thing'))

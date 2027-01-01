@@ -3,7 +3,7 @@ a phone reaches a small part of it, through a door that a person opens (door.py)
 import base64, contextlib, html, json, math, os, re, secrets, threading, time, traceback, urllib.parse
 from . import accounts, bring, door, faces, held, interview, looking, marks, pets, propose, repair, serve, site, tools, tap, waits, where, who, words, worth, write
 from .imports import folder
-from .store import Stop, Store, read, short
+from .store import Stop, Store, read, same, short
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
 MORE = [['live/#held', 'Hidden photos'], ['live/people/', 'People and names']]      # what the front page here offers, and the folder of pages does not know
@@ -160,9 +160,17 @@ class Work:
             except Exception:
                 traceback.print_exc()
 
+    def on_pages(self, i):
+        """-> (id, what the pages know) of a file. The same file from two people is there once, under the id of one of them (site.once)"""
+        I = self.data.get('items', {})
+        if i not in I and re.fullmatch(r'[\w-]+', str(i)):
+            with contextlib.closing(read(self.a + '/archive.sqlite')) as db:
+                i = site.shown(db).get(i)
+        return i, I.get(i)
+
     def item(self, i):
         """what a page needs to show one picture"""
-        x = self.data.get('items', {}).get(i)
+        i, x = self.on_pages(i)
         return x and {k: x[k] for k in ('title', 'date', 'place', 's', 'm', 'l', 'r', 'kind') if k in x} | dict(id=i, who=[self.data['people'][w['id']]['name'] for w in x.get('who', []) if w['role'] == 'in' and w['id'] in self.data['people']])
 
     def pictures(self, about='new', value=None):
@@ -267,11 +275,19 @@ class Work:
         return {}
 
     # ---- what is in this picture: a person, a thing or a pet ----
+    def tags(self, s, i):
+        """who and what somebody saw in it, once each, also from the other open records of the same file. rows: every record that says so"""
+        out = {}
+        for x in (i, *(r['id'] for r in same(s.db, i) if site.family('item', r))):
+            for r in s.all("SELECT x.id, 'person' what, p.name, x.sure, p.id of FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 AND x.role='in' AND p.sees<>'held' UNION ALL SELECT x.id, t.kind, t.name, x.sure, t.id FROM item_thing x JOIN thing t ON t.id=x.thing_id WHERE x.item_id=?1 AND t.sees<>'held'", x):
+                out.setdefault(r['of'], dict(id=r['id'], what=r['what'], name=r['name'], sure=r['sure'], rows=[]))['rows'].append(r['id'])
+        return list(out.values())
+
     def inside(self, o):
         i = str(o.get('item'))
         with self.store() as s:
             return dict(x=self.item(i),
-                        there=[dict(id=r['id'], what=r['what'], name=r['name'], sure=r['sure']) for r in s.all("SELECT x.id, 'person' what, p.name, x.sure FROM item_person x JOIN person p ON p.id=x.person_id WHERE x.item_id=?1 AND x.role='in' AND p.sees<>'held' UNION ALL SELECT x.id, t.kind, t.name, x.sure FROM item_thing x JOIN thing t ON t.id=x.thing_id WHERE x.item_id=?1 AND t.sees<>'held'", i)],
+                        there=self.tags(s, i),
                         known=[dict(id=r['id'], what=r['what'], name=r['name']) for r in s.all("SELECT id, 'person' what, name FROM person WHERE sees<>'held' UNION ALL SELECT id, kind, name FROM thing WHERE sees<>'held' ORDER BY name")])
 
     def tag(self, o):
@@ -282,9 +298,10 @@ class Work:
             if not s.one("SELECT 1 FROM item WHERE id=? AND sees<>'held'", i):
                 raise Stop('This is not here.')
             if o.get('out'):
-                if not s.one('SELECT 1 FROM item_person WHERE id=?1 AND item_id=?2 UNION SELECT 1 FROM item_thing WHERE id=?1 AND item_id=?2', o['out'], i):
+                l = next((x['rows'] for x in self.tags(s, i) if o['out'] in x['rows']), None)
+                if not l:
                     raise Stop('This is not here.')
-                r = [dict(do='wrong', id=o['out'])]
+                r = [dict(do='wrong', id=x) for x in l]
             else:
                 if what not in ('person', 'thing', 'pet'):
                     raise Stop('Say what it is: a person, a thing or a pet.')
@@ -754,7 +771,7 @@ def handler(work):
             m = re.fullmatch(r'/live/pets/still/([\w-]+\.jpg)', p)
             if m:
                 f = f'{work.a}/cache/animals/stills/{m[1]}'
-                return self.file(f) if os.path.isfile(f) and m[1][:10] in work.data.get('items', {}) else self.no(404)      # not of a film that waits again
+                return self.file(f) if os.path.isfile(f) and work.on_pages(m[1][:10])[1] else self.no(404)      # not of a film that waits again
             if p == '/live/house/':
                 return self.page(PAGES + '/house.html', ('{KEY}', work.key))
             if p in ('/live/house/house.js', '/live/house/house.css'):

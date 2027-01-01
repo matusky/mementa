@@ -77,7 +77,7 @@ class Who:
     def look(self, s, o):
         """the family of this archive, through the eyes of the one who looks"""
         files, people = waits.own(s.db, self.account)
-        self.also, self.wait = files | people, files
+        self.also, self.wait, self.at = files | people, files, site.shown(s.db)
         d = self.d = looking.settle(site.collect(s.db, 'family', self.also)[0])
         for r in s.all('SELECT item_id FROM item_label WHERE box IS NOT NULL UNION SELECT item_id FROM item_person WHERE box IS NOT NULL') if files else ():
             if r[0] in files and r[0] not in self.shapes:
@@ -99,7 +99,7 @@ class Who:
         if item in self.wait:      # not on the pages: this person alone gets it (waits.py)
             x, f = dict(r=self.shapes.get(item)), f'../new/whole/{item}'
         else:
-            x = self.work.data.get('items', {}).get(item) or {}
+            x = self.work.data.get('items', {}).get(self.at.get(item)) or {}
             f = x.get('l') or x.get('m') or x.get('s')
             f = f and '../../m/' + f
         if not f:
@@ -135,7 +135,7 @@ class Who:
     def case(self, g):
         """everything that guess.py may know about one group"""
         I = self.d['items']
-        items = [f['item'] for f in g['faces'] if f['item'] in I]
+        items = [i for f in g['faces'] if (i := self.at.get(f['item'], f['item'])) in I]
         here, seen, words, near = {}, set(), set(), collections.Counter()
         dates = [I[i]['date'] for i in items if I[i].get('date')]
         for i in items:
@@ -172,7 +172,7 @@ class Who:
             g = dict(g, faces=[x for x in g['faces'] if x['item'] in mine], alike=fresh.get(g['label'], g['alike']))      # one that was held back since then is not shown again
             f = [(q, n) for n, x in enumerate(g['faces'][:SHOWN]) if (q := self.crop(x['item'], x['box']))]
             if f:
-                years = sorted({looking.year(self.d['items'][x['item']].get('date')) for x in g['faces'] if x['item'] in self.d['items']} - {9999})
+                years = sorted({looking.year(self.d['items'][i].get('date')) for x in g['faces'] if (i := self.at.get(x['item'], x['item'])) in self.d['items']} - {9999})
                 n = len(g['faces'])
                 say = [f"{n} picture{'s' * (n > 1)}", f"{years[0]}–{years[-1]}" if len(years) > 1 else str(years[0]) if years else None, g['says']]
                 r = self.rank(self.case(g), order)

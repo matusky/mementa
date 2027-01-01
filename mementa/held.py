@@ -3,7 +3,7 @@ It asks the same rule as the pages (site.files), each time anew. So it cannot sa
 import json, os, re, threading, time
 from . import picture, site
 from .dates import say
-from .store import Stop
+from .store import Stop, same
 from .write import OPENS, where
 
 KINDS = dict(photo='photo', film='film', letter='document', recording='recording')
@@ -17,7 +17,20 @@ def shut(db, acc=None):
     open_, _ = site.files(db, site.family, gone=True)
     # what waits is on the page "New photos" of the one who added it. What they kept private is here, for them alone (waits.py)
     open_ = {*open_, *(r[0] for r in db.execute('SELECT item_id FROM waits WHERE item_id NOT IN (SELECT item_id FROM waits WHERE done=1 AND (account_id IS NULL OR account_id=?))', (acc,)))}
-    return {r['id']: r for r in db.execute("SELECT * FROM item ORDER BY path") if r['id'] not in open_}
+    l = {r['id']: r for r in db.execute("SELECT * FROM item ORDER BY path") if r['id'] not in open_}
+    own, seen = {r[0] for r in db.execute('SELECT item_id FROM waits')}, set()
+    for i, r in list(l.items()):      # a photo that was on the pages once is here once
+        if i not in own:
+            if r['sha256'][:64] in seen:
+                del l[i]
+            seen.add(r['sha256'][:64])
+    return l
+
+
+def together(db, item, held):
+    """the other records of the same file that are held, or that are open, and that nobody has for themselves: who hides or shows the photo means them all"""
+    own = {r[0] for r in db.execute('SELECT item_id FROM waits')}
+    return [] if item in own else [r['id'] for r in same(db, item) if (r['sees'] == 'held') == held and r['id'] not in own]
 
 
 def looks(r):
@@ -73,13 +86,13 @@ def release(store, ids, by, acc=None):
     if any(i in no and i not in before for i in ids):      # of somebody else
         raise Stop('This is not held back any more. Open the page again.')
     from . import waits      # it uses this file too
-    if any(waits.twin(store.db, i) for i in ids if i in before):
-        raise Stop('The family sees this one already: somebody else added the same file.')
     with store.change(f'{by} released what was held back') as ch:
         n = 0
         for i in dict.fromkeys(ids):
             t = where(store.db, i, OPENS)
             if ch.row(t, i)['sees'] == 'held':
+                for x in together(store.db, i, True) if t == 'item' else ():
+                    ch.set('item', x, sees='family')
                 n += ch.set(t, i, sees='family')
                 for w in store.all('SELECT id FROM waits WHERE item_id=?', i):
                     ch.take_out('waits', w[0])

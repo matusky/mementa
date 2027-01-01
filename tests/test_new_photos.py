@@ -5,7 +5,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from test_all import command
 from test_more import OTHER, PHOTO, Archive
 from test_faces_page import JSON, LEFT, RIGHT, Person, quiet
-from mementa import accounts, faces, held, interview, live, marks, public, questions, repair, serve, site, tools, waits, write
+from mementa import accounts, check, faces, held, interview, live, marks, public, questions, repair, serve, site, tools, waits, write
 from mementa.imports.folder import digest as folder_digest
 from mementa.imports.takeout import label
 from mementa.store import Stop, Store
@@ -216,18 +216,103 @@ class New(Archive):
         self.assertEqual(self.sam.post('new/show', dict(items=[c]))[1]['did'], dict(shown=1, kept=0, left=0)); self.assertEqual([self.sees(a), self.sees(c)], ['held', 'family'])
         with quiet(): command.build(self.s, self.a)
         t = (pathlib.Path(self.a) / 'site/data.js').read_text('utf-8'); self.assertIn('his name', t); self.assertNotIn('secret', t); self.assertNotIn('Her words', t); self.assertNotIn('1999-01-02', t); self.assertNotIn(a, t)
-        f = self.rosa.post('held')[1]; self.assertEqual([(x['id'], x['twin']) for g in f['days'] for x in g['files']], [(a, True)], 'she reads that the family sees the other one'); self.assertEqual(self.rosa.post('held_release', dict(ids=[a], by='Rosa'))[0], 400)
+        f = self.rosa.post('held')[1]; self.assertEqual([(x['id'], x['twin']) for g in f['days'] for x in g['files']], [(a, True)], 'she reads that the family sees the other one'); [self.assertEqual(p.post('held_release', dict(ids=[a], by='Sam'))[0], 400) for p in (self.sam, self.ben, self.out)]
         for p in (self.sam, self.ben, self.out): self.assertEqual(p.post('held')[1]['days'], []); self.assertNotIn(a, json.dumps(p.post('state')[1]))
+        n = self.rosa.post('held_release', dict(ids=[a], by='Rosa')); self.assertEqual(n[0], 200); x = site.collect(self.s.db, 'family')[0]['items']; self.assertEqual((a in x) + (c in x), 1); self.assertEqual(self.rosa.post('held_undo', dict(change=n[1]['change']))[0], 200); self.assertEqual([self.sees(a), self.sees(c)], ['held', 'family'])
 
-    def test_when_both_show_it_the_family_has_it_once(self):
-        b = OTHER.read_bytes() + b'same'; self.send(self.sam, 'his.jpg', b); self.sam.post('added'); self.send(self.rosa, 'hers.jpg', b); self.rosa.post('added'); self.rest(); (c,), (a,) = self.files(self.sam), self.files(self.rosa); nova = self.named(a)
-        with self.s.change('what she knows') as ch: ch.set('item', a, title='The gate')
-        before = [[tuple(r) for r in self.s.all(f'SELECT * FROM {t} ORDER BY id')] for t in ('item', 'item_person', 'waits', 'waits_person', 'added', 'item_label')]
-        self.sam.post('new/show', dict(items=[c])); self.assertEqual(self.s.one('SELECT sees FROM person WHERE id=?', nova)[0], 'held', 'her name still waits'); shown = [tuple(r) for r in self.s.all('SELECT * FROM item WHERE id<>? ORDER BY id', a)]
-        self.assertEqual(self.rosa.post('new/show', dict(items=[a]))[1]['did'], dict(shown=1, kept=0, left=0)); self.assertIsNone(self.s.one('SELECT 1 FROM item WHERE id=?', a)); self.assertEqual(tuple(self.s.one('SELECT sees, title, path FROM item WHERE id=?', c)), ('family', 'The gate', 'photos/Sam/from Rosa/his.jpg'))
-        self.assertEqual([tuple(r) for r in self.s.all('SELECT item_id, person_id FROM item_person WHERE person_id=?', nova)], [(c, nova)]); self.assertEqual(self.s.one('SELECT sees FROM person WHERE id=?', nova)[0], 'family')
-        with quiet(): command.add(self.s, self.a)
-        self.assertEqual(len([x for x in self.s.all('SELECT path FROM item') if 'hers' in x[0]]), 0); self.assertEqual(self.rosa.post('new/back')[0], 200); self.assertEqual(self.files(self.rosa), [a]); self.assertEqual([tuple(r) for r in self.s.all('SELECT * FROM item WHERE id<>? ORDER BY id', a)], shown); self.assertEqual([tuple(r) for r in self.s.all('SELECT * FROM item_person ORDER BY id')], before[1])
+    def two(self, zip_=False):
+        """Rosa and Sam add the same photo. Each gives it a name of somebody, a title and a file name. -> ids of hers, his"""
+        self.b = OTHER.read_bytes() + b'same'; out = []
+        for p, n in ((self.rosa, 'hers.jpg'), (self.sam, 'his.jpg')):
+            self.send(p, 'same.zip', self.box(**{n.replace('.', '_'): self.b})) if zip_ else self.send(p, n, self.b); p.post('added'); self.rest(); l = self.files(p); self.assertEqual(len(l), 1); out += l
+        with self.s.change('names') as ch:
+            self.nova = ch.add('person', name='Nova Example', said_by='Rosa', sees='held'); ch.add('waits_person', id=self.nova, account_id=self.acc['rosa'])
+            for i, who, by, x in ((out[0], self.nova, 'Rosa', dict(title='The gate', note='Her words')), (out[1], self.kate, 'Sam', dict(note='His words', date='1999-01-02'))): ch.add('item_person', item_id=i, person_id=who, role='in', box=json.dumps(LEFT if by == 'Rosa' else RIGHT), said_by=by); ch.set('item', i, **x)
+        return out
+    def once(self, a, c, say):
+        """whatever happened: the family has the photo once as long as one of the two is open, with what the open ones say and with nothing of the other; and nobody has lost theirs"""
+        open_ = [i for i in (a, c) if self.sees(i) != 'held']; d, paths = site.collect(self.s.db, 'family'); t = json.dumps([d['items'], d['stories']]); x = [i for i in d['items'] if i in (a, c)]
+        self.assertEqual(len(x), bool(open_), say); self.assertEqual([i for i in (a, c) if i in t and i not in open_], [], say); self.assertEqual(sorted(i for i in paths if i in (a, c)), x, say)
+        for i, words in ((a, ('The gate', 'Her words', self.nova)), (c, ('His words', '1999-01-02'))):
+            for w in words: self.assertEqual(w in t, i in open_, (say, w))
+        if self.s.one('SELECT 1 FROM waits_person'): self.assertNotIn('Nova', json.dumps(d), (say, 'a name that waits'))
+        self.assertEqual({w['id'] for i in x for w in d['items'][i]['who']}, {q for i, q in ((a, self.nova), (c, self.kate)) if i in open_}, say)
+        self.assertEqual([tuple(r) for r in self.s.all('SELECT item_id, person_id, said_by FROM item_person WHERE item_id IN (?,?) ORDER BY said_by', a, c)], [(a, self.nova, 'Rosa'), (c, self.kate, 'Sam')], say)
+        for p, i, n, other in ((self.rosa, a, 'Rosa', c), (self.sam, c, 'Sam', a)):
+            mine, hid = self.files(p), [f['id'] for g in p.post('held')[1]['days'] for f in g['files']]; free = not self.s.one('SELECT 1 FROM waits WHERE item_id=?', i)
+            if i not in open_: self.assertTrue(i in mine or i in hid or free and other in hid, (say, n, 'has lost it'))
+            if not free: self.assertFalse(any(i in self.files(q) + [f['id'] for g in q.post('held')[1]['days'] for f in g['files']] for q in self.all.values() if q is not p), (say, n, 'somebody else has it'))
+        return d
+    def again(self): self.begin(); self.out, self.rosa, self.sam, self.ben = Person(self), Person(self).enter('rosa'), Person(self).enter('sam'), Person(self).enter('ben'); self.all = dict(out=self.out, rosa=self.rosa, sam=self.sam, ben=self.ben)
+
+    def test_both_show_it_and_each_can_take_theirs_back(self):
+        a, c = self.two(True); ps = lambda: dict(rosa=(self.rosa, a), sam=(self.sam, c)); order = [('rosa', 'sam'), ('sam', 'rosa')]; z = {}; kinds = set()
+        for first in order:
+            for back in order:
+                for stop in (0, 1):      # 1: Mementa is closed and started again after both had shown it
+                    say, start = (first, back, stop), self.s.one('SELECT max(id) FROM change')[0]; self.once(a, c, say)
+                    for n in first: p, i = ps()[n]; self.assertEqual(p.post('new/show', dict(items=[i]))[1]['did'], dict(shown=1, kept=0, left=0), say); self.once(a, c, (say, n, 'shown'))
+                    if stop:
+                        self.again(); self.assertEqual(self.rosa.post('new/back')[0], 400); self.once(a, c, (say, 'started again'))
+                        with quiet(): write.run(self.s, dict(said_by='Sam', records=[dict(do='hold', id=site.shown(self.s.db)[a])]))
+                        self.assertEqual([self.sees(a), self.sees(c)], ['held', 'held'], 'who hides the photo hides it'); self.once(a, c, (say, 'hidden')); h = [f['id'] for g in self.ben.post('held')[1]['days'] for f in g['files']]; self.assertEqual(len(h), 1, 'one photo, once'); self.assertEqual(self.ben.post('held_release', dict(ids=h, by='Ben'))[0], 200); self.assertEqual([self.sees(a), self.sees(c)], ['family', 'family']); self.once(a, c, (say, 'shown again'))
+                        for q in self.s.all('SELECT id FROM change WHERE id>? AND undone_by IS NULL AND undoes IS NULL ORDER BY id DESC', start): self.s.undo(q[0])
+                    else:
+                        for n in back:
+                            p, i = ps()[n]; self.assertEqual(p.post('new/back')[0], 200, say); d = self.once(a, c, (say, n, 'taken back')); self.assertEqual(self.files(p), [i])
+                            r = self.send(p, 'same.zip', self.box(**{('hers' if n == 'rosa' else 'his') + '_jpg': self.b})); self.assertEqual(p.post('added')[1]['new'], 0); self.rest(); self.once(a, c, (say, n, 'the same .zip again')); self.assertEqual(self.files(p), [i])
+                    self.assertEqual([self.sees(a), self.sees(c)], ['held', 'held'], say); kinds.add(say)
+        self.assertEqual(len(kinds), 8); self.assertEqual(len(self.s.all("SELECT 1 FROM item WHERE sha256 LIKE ?", folder_digest(next(pathlib.Path(self.a, 'originals').rglob('hers.jpg'))) + '%')), 2)
+
+    def test_the_pages_of_a_photo_that_two_people_showed(self):
+        a, c = self.two()
+        with self.s.change('more') as ch: ch.add('item_person', item_id=c, person_id=self.nova, role='in', box=json.dumps(LEFT), said_by='Sam')
+        self.sam.post('new/show', dict(items=[c])); self.rosa.post('new/show', dict(items=[a]))
+        with quiet(): command.build(self.s, self.a); self.w.data = self.data()
+        x = [i for i in self.w.data['items'] if i in (a, c)]; self.assertEqual(len(x), 1); m = x[0]; self.assertEqual(len(list(pathlib.Path(self.a, 'site/m').glob(f'{a}*')) + list(pathlib.Path(self.a, 'site/m').glob(f'{c}*'))) > 0, True); self.assertEqual(check.pages(self.a, self.a + '/site'), [])
+        for p in (self.rosa, self.sam): st, r = p.post('tap/photo', dict(item=m)); self.assertEqual(st, 200, r); self.assertEqual(sorted(w['id'] for w in r['who']), sorted([self.nova, self.kate])); self.assertIn(m, p.post('tap/state')[1]['mine'])
+        self.assertEqual(self.ben.post('tap/photo', dict(item=m))[0], 400)
+        for i in (a, c): self.assertEqual(self.w.item(i)['id'], m, 'either id leads to the photo')
+        t = self.ben.post('inside', dict(item=m))[1]['there']; self.assertEqual(sorted(w['name'] for w in t), ['Kate Example', 'Nova Example']); out = next(w['id'] for w in t if w['name'] == 'Nova Example'); self.assertEqual(self.ben.post('tag', dict(item=m, by='Ben', out=out))[0], 200); self.assertEqual([w['name'] for w in self.ben.post('inside', dict(item=m))[1]['there']], ['Kate Example'], 'a name that is wrong goes from both'); self.assertEqual({w['id'] for w in site.collect(self.s.db, 'family')[0]['items'][m]['who']}, {self.kate})
+        w = pathlib.Path(self.a + '-web'); self.addCleanup(__import__('shutil').rmtree, w, True)
+        with quiet(): site.build(self.s.db, self.a, str(w), host=True)
+        t = (w / 'data.js').read_text('utf-8'); self.assertNotIn('photos/', t); self.assertNotRegex(t, r'"file":"[^"]*/')
+
+    def test_a_zip_that_came_while_the_family_saw_it(self):
+        b = OTHER.read_bytes() + b'same'; self.send(self.sam, 'his.jpg', b); self.sam.post('added'); self.rest(); c, = self.files(self.sam); self.sam.post('new/show', dict(items=[c]))
+        for p in (self.rosa, self.out): self.send(p, 'same.zip', self.box(hers_jpg=b)); self.assertEqual(p.post('added')[1], dict(new=0, waits=False))
+        self.sam.post('new/back')
+        for p in (self.rosa, self.out):
+            self.assertEqual(self.files(p), []); r = self.send(p, 'same.zip', self.box(hers_jpg=b)); self.assertIn('1 files', json.dumps(r)); self.assertEqual(p.post('added')[1], dict(new=1, waits=True), 'it waits for them like a new one'); self.rest(); self.assertEqual(len(self.files(p)), 1)
+
+    def test_files_that_were_moved_keep_their_person(self):
+        """hers is private, his is open. Both are moved on the disk, in every way"""
+        o = pathlib.Path(self.a, 'originals/photos'); a, c = self.two(); self.rosa.post('new/say', dict(item=a, choice='private')); self.rosa.post('new/show', dict(items=[a])); self.sam.post('new/show', dict(items=[c])); at = {i: o.parent / self.s.one('SELECT path FROM item WHERE id=?', i)[0] for i in (a, c)}; start = dict(at); n = 0
+        def go(hers, his, cmd):
+            nonlocal n; n += 1
+            for i, to in ((a, hers), (c, his)):
+                to = o / to if isinstance(to, str) else to
+                if to: to.parent.mkdir(parents=True, exist_ok=True); at[i].rename(to.with_name(to.name + '.x')); at[i] = to
+            for i in (a, c):
+                x = at[i].with_name(at[i].name + '.x')
+                if x.exists(): x.rename(at[i])
+            if cmd:
+                with mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'add']): t = self.words(command.main)
+            else: t = ''; self.ben.post('added'); self.rest()
+            d = json.dumps(site.collect(self.s.db, 'family')); self.assertNotIn(a, d); self.assertNotIn('Nova', d); self.assertNotIn('photos/Rosa/', d); self.assertEqual(self.sees(a), 'held')
+            return t, {i: tuple(self.s.one('SELECT path, missing FROM item WHERE id=?', i)) for i in (a, c)}, c in d
+        rel = lambda i: at[i].relative_to(o.parent).as_posix()
+        for cmd in (1, 0):
+            for hers, his in (('Rosa/2026/hers.jpg', 'Sam/2026/his.jpg'), ('Rosa/2026/z.jpg', 'Sam/2026/a.jpg'), ('Rosa/2026/a.jpg', 'Sam/2026/z.jpg'), ('box/hers.jpg', 'box/a.jpg')):
+                t, r, seen = go(hers, his, cmd)
+                if 'box' in hers:      # his has another name now, and hers is clear by its name alone
+                    self.assertEqual((r[c][1], seen), (1, False)); self.assertIn('two people', t) if cmd else None
+                else: self.assertEqual((r, seen), ({a: (rel(a), 0), c: (rel(c), 0)}, True), (hers, his))
+            t, r, seen = go('heap/one.jpg', 'heap/two.jpg', cmd); self.assertEqual((r[a][1], r[c][1], seen), (1, 1, False), 'nobody can tell: both stay closed'); self.assertNotIn('heap', r[a][0] + r[c][0])
+            t, r, seen = go('Rosa/two.jpg', 'Rosa/one.jpg', cmd); self.assertEqual((r[c][1], seen), (1, False), 'nothing out of her folder becomes his')
+            t, r, seen = go(start[a], start[c], cmd); self.assertEqual((r, seen), ({i: (rel(i), 0) for i in (a, c)}, True), 'back in their folders, all is as it was')
+        self.assertEqual(n, 14); self.assertEqual(len(self.s.all('SELECT 1 FROM item')), 3)
+        at[c].unlink(); self.ben.post('added'); self.assertEqual(self.s.one('SELECT path, missing FROM item WHERE id=?', c)[1], 1); self.send(self.ben, 'of Ben.jpg', self.b); self.assertEqual(self.ben.post('added')[1], dict(new=1, waits=True)); self.rest(); self.assertEqual(self.s.one('SELECT missing FROM item WHERE id=?', c)[0], 1, 'what Ben adds waits for Ben, and is not his lost one'); self.assertNotIn('of Ben', json.dumps(site.collect(self.s.db, 'family')))
 
     def test_a_house_is_made_only_of_what_the_family_sees(self):
         from mementa import where

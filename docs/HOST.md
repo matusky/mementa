@@ -8,7 +8,7 @@ At home, the pages point to your pictures where they lie in the archive. A web h
 
 `python3 mementa.py host "~/Family site" --by "Rosa"`
 
-The copy holds everything your family sees at home: every name, also of the living and the children, exact places on the map, and what cameras write into photos and films, such as the time and the location. So ask the relatives who are in it, and put it only behind a lock. The command sends nothing.
+The copy holds everything your family sees at home: every name, also of the living and the children, exact places on the map, and what cameras write into photos and films, such as the time and the location. It has the names of your files, but not the folders they lie in, which can name the person who added them. So ask the relatives who are in it, and put it only behind a lock. The command sends nothing.
 
 **Made a copy with a Mementa that you loaded before January 2, 2027?** Load the new one, make the copy again, and put it up in place of the old one. The older copy can show "group 3" on a photo, for faces without a name, to everybody who opens it. The same is true for such a copy on a stick.
 
