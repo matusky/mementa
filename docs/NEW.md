@@ -11,7 +11,7 @@ New photos and films are not on the pages at once. Only the person who added the
 
 Every tap is kept at once. You can stop and come back. **Take it back** closes the last ones again, until Mementa stops. What you keep private is on the page "Hidden photos", for you alone. You can show it there later.
 
-- **No passcode in your family?** Then new photos wait for whoever is at the computer, and the step is the same. Only the questions about faces need a sign-in.
+- **No passcode in your family?** Then new photos wait for whoever is at the computer, and the step is the same. What is kept private is then on "Hidden photos" for whoever is at the computer. Only the questions about faces need a sign-in.
 - **Old photos change for nobody.** What was in the archive before this version stays as it was.
 - **Letters, documents, recordings, and a family tree do not wait.** A photo of a letter that you add among the photos does.
 - **Two people add the same photo?** It waits for each of them. When one of them shows it, everybody sees it, with the names on it.

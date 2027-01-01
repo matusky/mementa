@@ -44,7 +44,7 @@ const two = (f, then) => add(el('div', 'pair say'), ...[['private', 'Keep privat
 function marks() {
   const l = marked().filter(f => !later.has(f.id)), f = l[0]; if (!f) { step = Z.faces || Z.looking ? 'faces' : 'all'; return draw() }
   clear(); head(archive(), button('Later', () => { step = 'all'; draw() })); told()
-  add(main, el('h1', '', 'Who may see this one?'), el('p', 'soft', `${plural(marked().length, 'marked file')} left. Until you say so, only you see them.`), big(f), ...f.marks.map(m => el('p', '', WHY[m] || 'A program marked it.')),
+  add(main, el('h1', '', 'Who may see this one?'), el('p', 'soft', `${plural(marked().length, 'marked file')} left. Until you say so, ${Z.me ? 'only you see them' : 'they are not on the pages'}.`), big(f), ...f.marks.map(m => el('p', '', WHY[m] || 'A program marked it.')),
     wrong(), add(el('div', 'end'), two(f, draw), button('Not now', () => { later.add(f.id); draw() }, 'quiet')))
 }
 
@@ -82,15 +82,15 @@ function one() {
 }
 function done() {
   const d = Z.did; step = ''; clear(); head(archive()); 
-  add(main, el('h1', '', d.shown ? `The family sees ${d.shown === 1 ? 'it' : 'them'} now.` : 'They stay private.'), el('p', '', [d.shown && `${plural(d.shown, 'file')} shown.`, d.kept && `${d.kept} ${d.kept === 1 ? 'is' : 'are'} private. Only you find ${d.kept === 1 ? 'it' : 'them'} on “Hidden photos”.`, d.left && `${d.left} still ${d.left === 1 ? 'waits' : 'wait'} here for you.`].filter(Boolean).join(' ')),
+  add(main, el('h1', '', d.shown ? `The family sees ${d.shown === 1 ? 'it' : 'them'} now.` : 'They stay private.'), el('p', '', [d.shown && `${plural(d.shown, 'file')} shown.`, d.kept && `${d.kept} ${d.kept === 1 ? 'is' : 'are'} private. ${Z.me ? 'Only you' : 'Whoever is at this computer'} can find ${d.kept === 1 ? 'it' : 'them'} on “Hidden photos”.`, d.left && `${d.left} still ${d.left === 1 ? 'waits' : 'wait'} here for you.`].filter(Boolean).join(' ')),
     d.shown > 0 && el('p', 'soft', 'Is your site on the web too? That copy does not change until you make it again and upload it.'), wrong(),
-    add(el('div', 'end'), d.left > 0 && button('Go on with the rest', draw, 'go'), button('See the archive', () => { location.href = '../../index.html#/pictures' }, d.left ? '' : 'go'), button('Take it back', () => save('back', {}, () => { step = 'all'; note = 'Only you see them again.'; draw() }), 'quiet')))
+    add(el('div', 'end'), d.left > 0 && button('Go on with the rest', draw, 'go'), button('See the archive', () => { location.href = '../../index.html#/pictures' }, d.left ? '' : 'go'), button('Take it back', () => save('back', {}, () => { step = 'all'; note = Z.me ? 'Only you see them again.' : 'They are off the pages again.'; draw() }), 'quiet')))
 }
 function draw() {
   clearTimeout(timer)
-  if (!Z.files.length) { clear(); head(archive()); told(); return add(main, el('h1', '', 'No new photos wait here.'), el('p', '', 'When you add photos or films, you see them here first, and nobody else does.'), add(el('div', 'end'), button('Add photos', () => { location.href = '../#add' }, 'go'), Z.back && button('Take the last step back', () => save('back', {}, () => { step = 'all'; draw() }), 'quiet'))) }
+  if (!Z.files.length) { clear(); head(archive()); told(); return add(main, el('h1', '', 'No new photos wait here.'), el('p', '', 'When you add photos or films, you see them here first. They come on the pages after you have looked.'), add(el('div', 'end'), button('Add photos', () => { location.href = '../#add' }, 'go'), Z.back && button('Take the last step back', () => save('back', {}, () => { step = 'all'; draw() }), 'quiet'))) }
   if (!step) { if (marked().some(f => !later.has(f.id))) step = 'marks'; else if (Z.faces || Z.looking && !Z.busy) step = 'faces'; else step = 'all' }
-  if (Z.busy && (step === 'all' || step === 'marks' && !marked().length)) { clear(); head(archive()); add(main, el('h1', '', 'One moment.'), el('p', '', `A program on this computer looks at your ${Z.says}. It marks what you may want to see first.`), el('p', 'soft', 'You can close this page and come back. Nobody else sees them.')) } else ({ marks, faces, all, one })[step]()
+  if (Z.busy && (step === 'all' || step === 'marks' && !marked().length)) { clear(); head(archive()); add(main, el('h1', '', 'One moment.'), el('p', '', `A program on this computer looks at your ${Z.says}. It marks what you may want to see first.`), el('p', 'soft', 'You can close this page and come back. They are not on the pages yet.')) } else ({ marks, faces, all, one })[step]()
   if (Z.busy || step === 'faces' && Z.looking && !Z.faces) timer = setTimeout(async () => { try { const a = await ask('state'); Z = a; draw() } catch { timer = setTimeout(draw, 5000) } }, 2500)
 }
 ask('state').then(a => { Z = a; draw() }, e => { clear(); add(main, el('h1', '', 'This did not work.'), el('p', '', e.message)) })

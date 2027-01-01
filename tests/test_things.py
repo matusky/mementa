@@ -120,7 +120,7 @@ class Things(test_all.Family):
         for t in ('change_row', 'person', 'item', 'story', 'thing', 'thing_fact', 'item_thing'): self.assertTrue(rows[t], t)
         s = Store(f); self.addCleanup(s.db.close); self.assertEqual(s.one('PRAGMA user_version')[0], 7)
         for t in old: self.assertEqual([tuple(r) for r in s.all(f'SELECT * FROM {t}')], rows[t], t)
-        new = set(re.findall(r'CREATE TABLE (\w+)', (ROOT / 'mementa/schema-5.sql').read_text('utf-8'))); self.assertEqual({r[0] for r in s.all(tables)}, {*old, *new, 'account', 'added', 'not_them'}); self.assertEqual(new, {'animal', 'animal_in', 'animal_pet', 'worth'})
+        new = set(re.findall(r'CREATE TABLE (\w+)', (ROOT / 'mementa/schema-5.sql').read_text('utf-8'))); self.assertEqual({r[0] for r in s.all(tables)}, {*old, *new, 'account', 'added', 'not_them', 'waits', 'waits_person'}); self.assertEqual(new, {'animal', 'animal_in', 'animal_pet', 'worth'})
         for t in new: self.assertEqual(s.one(f'SELECT count(*) FROM {t}')[0], 0, t)
         self.assertEqual([tuple(r) for r in s.all('PRAGMA integrity_check')], [('ok',)]); self.assertEqual(s.all('PRAGMA foreign_key_check'), [])
 
