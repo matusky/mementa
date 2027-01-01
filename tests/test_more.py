@@ -230,7 +230,7 @@ class Pages(Archive):
     def ask(self, port, method, path, body=None, **h):
         c = http.client.HTTPConnection('127.0.0.1', port, timeout=20); c.request(method, path, body, h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b, dict(r.getheaders())
     def post(self, name, body=b'{}', **h):
-        st, b, _ = self.ask(self.h, 'POST', '/live/' + name, body if isinstance(body, bytes) else json.dumps(body).encode(), **{'X-Mementa': self.w.key, **h}); return st, json.loads(b) if b[:1] == b'{' else b
+        st, b, _ = self.ask(self.h, 'POST', '/live/' + name, body if isinstance(body, bytes) else json.dumps(body).encode(), **{'X-Mementa': self.w.key, 'Origin': f'http://127.0.0.1:{self.h}', 'Content-Type': 'application/json', **h}); return st, json.loads(b) if b[:1] == b'{' else b
 
     def test_only_the_page_itself_may_ask(self):
         self.assertEqual(self.post('state')[0], 200); self.assertEqual(self.post('state', **{'X-Mementa': 'x'})[0], 403); self.assertEqual(self.post('state', Host='evil.example')[0], 403); self.assertEqual(self.post('state', Host='127.0.0.1:8890@evil.example')[0], 403)
@@ -297,7 +297,7 @@ class Pages(Archive):
     def door(self, what):
         d = door.Door(self.w, what, self.w.pictures('new') if what == 'tell' else [], ip='127.0.0.1'); self.addCleanup(d.close); return d
     def knock(self, d, name, body=b'{}', cookie=None, secret=None, method='POST'):
-        return self.ask(d.port, method, f'/{secret or d.secret}/{name}', body if method == 'POST' else None, **{'X-Mementa': 'door', **({'Cookie': cookie} if cookie else {})})
+        return self.ask(d.port, method, f'/{secret or d.secret}/{name}', body if method == 'POST' else None, **{'X-Mementa': 'door', 'Origin': f'http://127.0.0.1:{d.port}', 'Content-Type': 'application/json', **({'Cookie': cookie} if cookie else {})})
 
     def test_the_door_lets_one_device_in(self):
         d = self.door('add'); self.assertEqual(self.knock(d, '', method='GET')[0], 200); self.assertEqual(self.knock(d, '', secret='wrong-secret-1234', method='GET')[0], 404); self.assertEqual(self.knock(d, 'add?name=b.jpg', b'x')[0], 403)
@@ -331,7 +331,7 @@ class Small(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             import sqlite3
             db = sqlite3.connect(t + '/archive.sqlite'); db.executescript((ROOT / 'mementa/schema.sql').read_text('utf-8')); db.execute('PRAGMA user_version=1'); db.commit(); db.close()
-            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 5)); s.db.close()
+            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 6)); s.db.close()
 
     def test_the_helpers_stay_off_the_internet(self):
         for f in (ROOT / 'helpers').glob('*.py'):

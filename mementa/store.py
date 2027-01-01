@@ -45,6 +45,8 @@ class Store:
             self._more('schema-4.sql', 4)
         if self.one('PRAGMA user_version')[0] < 5:
             self._more('schema-5.sql', 5)
+        if self.one('PRAGMA user_version')[0] < 6:
+            self._more('schema-6.sql', 6)
         self.cols = {t: [r['name'] for r in self.db.execute(f'PRAGMA table_info({t})')] for t in self._tables()}
 
     def _more(self, file, version):

@@ -113,7 +113,7 @@ class Page(test_pets.Drawn):
         self.assertIn(b'Where was this taken?', ask('GET', '/live/house/')[1])
         for f in ('house.js', 'house.css'): self.assertEqual(ask('GET', '/live/house/' + f)[0], 200)
         self.assertEqual(ask('GET', '/live/house/img/x/y.jpg')[0], 404); self.assertEqual(ask('POST', '/live/house/state', '{}')[0], 403)
-        k = {'X-Mementa': self.work.key}; self.assertEqual(json.loads(ask('POST', '/live/house/state', '{}', **k)[1])['ready'], False); self.assertEqual(ask('POST', '/live/house/work', '{}', **k)[0], 400)
+        k = {'X-Mementa': self.work.key, 'Origin': f'http://127.0.0.1:{s.server_address[1]}', 'Content-Type': 'application/json'}; self.assertEqual(json.loads(ask('POST', '/live/house/state', '{}', **k)[1])['ready'], False); self.assertEqual(ask('POST', '/live/house/work', '{}', **k)[0], 400)
 
 
 class Licenses(unittest.TestCase):

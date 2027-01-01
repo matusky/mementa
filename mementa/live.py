@@ -1,12 +1,12 @@
 """What the pages can do while mementa.py serve runs: add photos, record, name faces, repair, confirm. Only this computer reaches it (serve.py);
 a phone reaches a small part of it, through a door that a person opens (door.py)."""
-import base64, contextlib, json, math, os, re, secrets, threading, time, traceback, urllib.parse
-from . import bring, door, faces, held, interview, looking, pets, propose, repair, serve, site, tools, where, who, words, worth, write
+import base64, contextlib, html, json, math, os, re, secrets, threading, time, traceback, urllib.parse
+from . import accounts, bring, door, faces, held, interview, looking, pets, propose, repair, serve, site, tools, tap, where, who, words, worth, write
 from .imports import folder
 from .store import Stop, Store, read, short
 
 PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live-pages')
-MORE = '[[&quot;live/#held&quot;,&quot;Hidden photos&quot;]]'      # what the front page here offers, and the folder of pages does not know
+MORE = [['live/#held', 'Hidden photos'], ['live/people/', 'People and names']]      # what the front page here offers, and the folder of pages does not know
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'web')
 SOUND = {'audio/webm': '.weba', 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/m4a': '.m4a', 'audio/aac': '.aac', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/3gpp': '.3gp',
          'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/webm': '.webm', 'video/3gpp': '.3gp'}
@@ -17,7 +17,8 @@ class Work:
         self.a, self._add, self.sample, self.say = a, add, sample, say
         self.lock, self.key, self.jobs, self.trials, self.door = threading.RLock(), secrets.token_urlsafe(16), {}, {}, None
         self.data, self.version, self.dirty, self.who = {}, 0, threading.Event(), who.Who(self)
-        self.pets, self.house = pets.Pets(self), where.Where(self)
+        self.inside_, self.came, self.seeking, self.again = {}, {}, False, False      # who signed in: {word of the cookie: (account, its lock)}; who added a file that is not in the archive yet: {path: account}
+        self.pets, self.house, self.own = pets.Pets(self), where.Where(self), {}
         os.makedirs(a + '/cache/rec', exist_ok=True)
 
     @contextlib.contextmanager
@@ -28,6 +29,87 @@ class Work:
                 yield s
             finally:
                 s.db.close()
+
+    # ---- who signed in. Each person who added pictures has a page "Who is this?" of their own ----
+    def signed(self, word):
+        """-> the account, or None. A new link from the keeper ends what was open"""
+        i, lock = self.inside_.get(word, (None, None)) if word else (None, None)
+        if i:
+            with self.store() as s:
+                r = s.one('SELECT lock FROM account WHERE id=?', i)
+            if not r or r['lock'] != lock:
+                self.inside_.pop(word, None)
+                return None
+        return i
+
+    def uploader(self, i):
+        """has this account added a picture that is on the pages?"""
+        if not i:
+            return False
+        with self.store() as s:
+            return bool(accounts.mine(s, i))
+
+    def whose(self, i, what):
+        """the page of this account alone: what it said since Mementa was started"""
+        with self.lock:
+            return self.own.setdefault((what, i), (who.Who if what == 'who' else tap.Tap)(self, i))
+
+    def sign_state(self, o):
+        with self.store() as s:
+            l = [dict(id=r['id'], name=r['name']) for r in s.all('SELECT id, name FROM account WHERE lock IS NOT NULL ORDER BY name')]
+            taken = {r[0] for r in s.all('SELECT person_id FROM account WHERE person_id IS NOT NULL')}
+            me = o['acc'] and s.one('SELECT name FROM account WHERE id=?', o['acc'])[0]
+            free = [dict(id=r['id'], name=r['name']) for r in s.all("SELECT id, name FROM person WHERE sees<>'held' AND living<>'no' ORDER BY name") if r['id'] not in taken]
+        return dict(accounts=l, people=free, me=me, mine=self.uploader(o['acc']), least=accounts.LEAST)
+
+    def sign_in(self, o):
+        """with a passcode, with the word of a link, or with a name that nobody has yet. -> (the answer, the word for the cookie)"""
+        with self.store() as s:
+            if o.get('code'):
+                i = accounts.claim(s, o['code'], o.get('word'))
+            elif o.get('new'):
+                i = accounts.make(s, o.get('name'), o.get('person'), o.get('word'))
+            else:
+                i = accounts.enter(s, str(o.get('id')), o.get('word'))
+            lock = s.one('SELECT lock FROM account WHERE id=?', i)[0]
+        word = secrets.token_urlsafe(24)
+        self.inside_[word] = (i, lock)
+        return dict(mine=self.uploader(i)), word
+
+    def sign_out(self, word):
+        i = self.inside_.pop(word, (None,))[0]
+        if self.door and self.door.acc == i:
+            self.door_close({})
+        return {}
+
+    # ---- after new pictures came, the program looks for faces by itself. Only after the yes, and only on this computer ----
+    def seek(self):
+        with self.store() as s:
+            if not faces.allowed(s) or not tools.ready('faces'):
+                return
+        with self.lock:
+            if self.seeking:
+                self.again = True
+                return
+            self.seeking = True
+
+        def go():
+            while True:
+                s = Store(self.a + '/archive.sqlite')
+                try:
+                    faces.find(s, say=lambda *_: 0)
+                except Exception as e:
+                    self.say(f'The faces in the new pictures were not found: {e}' if isinstance(e, Stop) else 'The faces in the new pictures were not found.')
+                    if not isinstance(e, Stop):
+                        traceback.print_exc()
+                finally:
+                    s.db.close()
+                with self.lock:
+                    if not self.again:
+                        self.seeking = False
+                        return
+                    self.again = False
+        threading.Thread(target=go, daemon=True).start()
 
     # ---- the pages are made again a moment after something changed ----
     def begin(self):
@@ -76,10 +158,12 @@ class Work:
             return dict(ready=str(o['thing']) in self.data.get('things', {}))
         with self.store() as s:
             people = [dict(id=r['id'], name=r['name'], living=r['living']) for r in s.all("SELECT id, name, living FROM person WHERE sees<>'held' ORDER BY name")]
-            waits = dict(held=len(held.shut(s.db)), faces=len(faces.waiting(s)), right=len(propose.waiting(s)), pets=pets.waiting(s))
+            mine = accounts.mine(s, o.get('acc'))
+            waits = dict(held=len(held.shut(s.db)), **(dict(faces=len(faces.waiting(s, mine))) if mine else {}), right=len(propose.waiting(s)), pets=pets.waiting(s))
             may = faces.allowed(s)
+            me = o.get('acc') and s.one('SELECT name FROM account WHERE id=?', o['acc'])[0]
         years = sorted({m[0] for x in self.data.get('items', {}).values() if x['kind'] == 'photo' and (m := re.search(r'\d{4}', x.get('date') or ''))})
-        return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may,
+        return dict(title=self.data.get('title'), people=people, years=years, waits=waits, version=self.version, busy=self.dirty.is_set(), faces_allowed=may, me=me, mine=bool(mine), looking=bool(mine) and self.seeking,
                     tools={n: dict(here=tools.ready(n), does=t['does'], mb=t['mb'], know=t['know']) for n, t in tools.CATALOG.items()})
 
     def tell(self, o):
@@ -94,14 +178,21 @@ class Work:
         """after the last file: the archive reads its folders"""
         paths = [p for p in o.get('paths', []) if isinstance(p, str)][:5000]
         with self.store() as s:
-            before = s.one('SELECT count(*) FROM item')[0]
+            there = {r[0] for r in s.all('SELECT id FROM item')}
             self._add(s, self.a)
-            n = s.one('SELECT count(*) FROM item')[0] - before
+            fresh = {r['path']: r['id'] for r in s.all('SELECT id, path FROM item') if r['id'] not in there}
+            n, own = len(fresh), {}
+            for p in [p for p in self.came if p in fresh]:      # the program itself wrote down who sent which file
+                own.setdefault(self.came.pop(p), []).append(fresh[p])
+            for i, l in own.items():
+                accounts.give(s, i, l)
             if o.get('scan'):
                 l = [p for p in paths if s.one("SELECT 1 FROM item WHERE path=? AND kind='photo'", p)]
                 if l:
                     write.run(s, dict(said_by=short(o.get('by')) or 'the family', records=[dict(do='item', items=l, scan=True)]))
         self.dirty.set()
+        if own:
+            self.seek()
         return dict(new=n)
 
     # ---- when and where: a person writes the day of a picture, and presses the map ----
@@ -444,7 +535,7 @@ class Work:
     def door_open(self, o):
         self.door_close({})
         run = self.pictures(o.get('about', 'new'), o.get('value')) if o.get('what') == 'tell' else []
-        self.door = door.Door(self, 'tell' if o.get('what') == 'tell' else 'add', run)
+        self.door = door.Door(self, 'tell' if o.get('what') == 'tell' else 'add', run, acc=o.get('acc'))
         return self.door.says()
 
     def door_alive(self, o):
@@ -470,19 +561,23 @@ class Asks:
         self.end_headers()
         self.wfile.write(b)
 
-    def ask(self, work, name, may):
-        """one question of a page"""
+    def ask(self, work, name, may, acc=None):
+        """one question of a page. acc: the account that signed in; the page itself cannot say it"""
         size, q = self.headers.get('Content-Length') or '', dict(urllib.parse.parse_qsl(self.path.partition('?')[2]))
         try:
             if name not in may or not size.isdigit():
                 raise Stop('This is not possible here.')
+            if no := serve.not_ours(self.headers, file=name in ('add', 'rec_more')):
+                raise Stop(no)
             size = int(size)
             if name == 'add':
                 self.connection.settimeout(120)
                 with work.lock:
                     s = Store(work.a + '/archive.sqlite')
                 try:
-                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1')
+                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1', came := [])
+                    if acc:
+                        work.came.update(dict.fromkeys(came, acc))
                 finally:
                     s.db.close()
                 return self.words_out(200, dict(path=path, twice=twice))
@@ -495,7 +590,8 @@ class Asks:
             o = json.loads(self.rfile.read(size) or b'{}')
             if not isinstance(o, dict):
                 raise ValueError
-            return self.words_out(200, getattr(work, name)(o))
+            r = getattr(work, name)(dict(o, acc=acc))
+            return self.words_out(200, *r) if isinstance(r, tuple) else self.words_out(200, r)
         except Stop as e:
             code, text = 400, str(e)
         except (ValueError, KeyError, TypeError):
@@ -510,10 +606,47 @@ class Asks:
         self.words_out(code, dict(error=text))
 
 
+class Sign:
+    """signing in and out. The cookie holds a word that means nothing outside this program; it ends with the program"""
+    def __init__(self, work, word, cookie):
+        self.work, self.word, self.cookie = work, word, cookie
+
+    def state(self, o):
+        return self.work.sign_state(o)
+
+    def enter(self, o):
+        r, word = self.work.sign_in(o)
+        if self.word:
+            self.work.sign_out(self.word)
+        return r, [('Set-Cookie', f'{self.cookie}={word}; HttpOnly; SameSite=Strict; Path=/')]
+
+    def out(self, o):
+        self.work.sign_out(self.word)
+        return {}, [('Set-Cookie', f'{self.cookie}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')]
+
+
 def handler(work):
     class H(Asks, serve.handler(work.a + '/site', work.a)):
         def here(self):
             return serve.own(self.headers.get('Host'))
+
+        cookie = property(lambda self: f'mementa-{self.server.server_port}')      # every program on this computer shares its cookies: the number keeps two archives apart
+
+        def word(self):
+            m = re.search(rf'(?:^|; ){self.cookie}=([\w-]+)(?:;|$)', self.headers.get('Cookie') or '')
+            return m and m[1]
+
+        def front(self):
+            """the first page with what this computer offers. Who added pictures gets more of it, and nobody else gets a word of that"""
+            acc = work.signed(self.word())
+            mine = work.uploader(acc)
+            with work.store() as s:
+                name = acc and s.one('SELECT name FROM account WHERE id=?', acc)[0]
+            more = [*([['live/who/', 'Who is this?']] if mine else []), *MORE, ['live/#in', f'Signed in: {name}' if acc else 'Sign in']]
+            change = [('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{html.escape(json.dumps(more, ensure_ascii=False))}">')]      # the extra shows only where somebody asked for it
+            if mine:
+                change += [('<link rel="stylesheet" href="site.css">', '<link rel="stylesheet" href="site.css">\n<link rel="stylesheet" href="live/tap/tap.css">'), ('<script src="site.js"></script>', f'<script src="site.js"></script>\n<script src="live/tap/tap.js" data-key="{work.key}"></script>')]
+            return self.page(work.a + '/site/index.html', *change)
 
         def page(self, path, *change):
             with open(path, encoding='utf-8') as f:
@@ -533,15 +666,18 @@ def handler(work):
             if not self.here():
                 return self.no(403)
             if p in ('/', '/index.html'):      # the folder of pages knows nothing of data-more: a copy of it has no word of these pages
-                return self.page(work.a + '/site/index.html', ('<html lang="en">', f'<html lang="en" data-live{"=house" if tools.ready("where") else ""} data-more="{MORE}">'))      # the extra shows only where somebody asked for it
+                return self.front()
             if p == '/live/':
                 return self.page(PAGES + '/live.html', ('{KEY}', work.key), ('{DOOR}', ''))
             if p in ('/live/live.js', '/live/live.css'):
                 return self.file(PAGES + p[5:])
-            if p == '/live/who/':
-                return self.page(PAGES + '/who.html', ('{KEY}', work.key))
-            if p in ('/live/who/who.js', '/live/who/who.css'):
+            if p.startswith(('/live/who/', '/live/tap/')) and not work.uploader(work.signed(self.word())):
+                return self.no(404)      # as for an address that never was
+            if p in ('/live/tap/tap.js', '/live/tap/tap.css'):
                 return self.file(PAGES + p[9:])
+            m = re.fullmatch(r'/live/(who|people)/(who\.js|who\.css)?', p)
+            if m:
+                return self.file(f'{PAGES}/{m[2]}') if m[2] else self.page(PAGES + '/who.html', ('{KEY}', work.key), *([('Who is this?', 'People and names')] if m[1] == 'people' else []))
             if p == '/live/pets/':
                 return self.page(PAGES + '/pets.html', ('{KEY}', work.key))
             if p in ('/live/pets/pets.js', '/live/pets/pets.css'):
@@ -575,8 +711,13 @@ def handler(work):
             if not self.here() or not secrets.compare_digest((self.headers.get('X-Mementa') or '').encode(errors='replace'), work.key.encode()):
                 self.close_connection = True
                 return self.no(403)
-            name = self.path.partition('?')[0].removeprefix('/live/')
-            self.ask(work.who, name[4:], who.MAY) if name.startswith('who/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work.house, name[6:], where.MAY) if name.startswith('house/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'))
+            name, word = self.path.partition('?')[0].removeprefix('/live/'), self.word()
+            acc = work.signed(word)
+            if name in ('in/state', 'in/enter', 'in/out'):
+                return self.ask(Sign(work, word, self.cookie), name[3:], ('state', 'enter', 'out'), acc)
+            if name.startswith(('who/', 'tap/')) and work.uploader(acc):
+                return self.ask(work.whose(acc, name[:3]), name[4:], who.MAY if name[:3] == 'who' else tap.MAY, acc)
+            self.ask(work.who, name[7:], who.NAMES) if name.startswith('people/') else self.ask(work.pets, name[5:], pets.MAY) if name.startswith('pets/') else self.ask(work.house, name[6:], where.MAY) if name.startswith('house/') else self.ask(work, name, (*OPEN, 'add', 'rec_more'), acc)
     return H
 
 

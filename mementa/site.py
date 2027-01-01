@@ -20,6 +20,11 @@ def files(db, ok, pub=False, gone=False):
     return {i: r for i, r in I.items() if i not in made or pub or made[i]['from_id'] in I}, made      # a copy of a held picture is held too
 
 
+def who_in(rows, P, by=lambda s: s):
+    """who is in one file, as the pages get it. rows: of item_person; P: the people that may be seen"""
+    return [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None} for w in rows if w['person_id'] in P]
+
+
 def collect(db, who):
     """everything that `who` ('family' or 'public') may see. It starts with nothing and adds only what is open."""
     pub = who == 'public'
@@ -39,8 +44,7 @@ def collect(db, who):
         x = {k: r[k] for k in ('kind', 'title', 'note', 'date', 'place', 'seconds', 'credit', 'link') if r[k]}
         if not pub:
             x.update(date_from=r['date_from'], file=r['path'], at=[r['lat'], r['lon']] if r['lat'] is not None else None)
-        x['who'] = [{k: v for k, v in dict(id=w['person_id'], role=w['role'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
-                    for w in q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i) if w['person_id'] in P]
+        x['who'] = who_in(q('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i), P, by)
         x['things'] = [{k: v for k, v in dict(id=w['thing_id'], t0=w['t0'], box=json.loads(w['box']) if w['box'] else None, sure=w['sure'], by=by(w['said_by'])).items() if v is not None}
                        for w in q('SELECT * FROM item_thing WHERE item_id=? ORDER BY rowid', i) if w['thing_id'] in T]
         x['words'] = [[w['t0'], w['text']] for w in q('SELECT * FROM passage WHERE item_id=? ORDER BY n', i)]
@@ -49,7 +53,6 @@ def collect(db, who):
             x['words_by'] = 'the family' if pub else h[0]['by']
             x['checked'] = h[0]['checked']
         if not pub:
-            x['labels'] = [w[0] for w in q('SELECT l.text FROM item_label y JOIN label l ON l.id=y.label_id WHERE y.item_id=? AND l.person_id IS NULL', i)]
             x['marks'] = [[m['t0'], m['about_id'] if m['about_id'] in I else None, m['question'], m['said_by']] for m in q('SELECT * FROM mark WHERE item_id=? ORDER BY t0', i)]
         if i in made:
             m = made[i]

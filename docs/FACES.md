@@ -1,10 +1,13 @@
 # Finding faces with a program
 
-A program on your computer can find the faces in your pictures and put those that look alike together. It gives **groups, never names**. A person says who it is.
+A program on your computer can find the faces in your pictures and put those that look alike together. It gives groups, and it may ask "Is this Kate?" **It never writes a name by itself.** The person who added the photos says who it is, and nobody else is asked.
 
 ## Before you say yes
 
 - Nothing leaves the computer. The measurements lie in `cache/faces` of the archive; `mementa.py faces forget` throws them away, and the names that people gave stay.
+- The groups, the faces without a name, and the page that asks are only for the person who added those photos. Everybody else's pages do not show them and have no link to them. Names that were given are on the pages for the whole family.
+- The passcode for this is for the pages. It is no lock on the files: whoever can open the folder of the archive can read what is in it, and so can an AI that works there.
+- The groups, the measurements, the passcodes and the faces without a name are not in a copy for a web host (`docs/HOST.md`). Names that were given are in it.
 - A measured face is a special kind of private data. In some places the law asks for the yes of the person. Look at the law for your use.
 - **YuNet** only finds where a face is. [MIT license](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). It learned from the collection [WIDER FACE](https://github.com/ShiqiYu/libfacedetection.train).
 - **SFace** says how alike two faces are. [Apache 2.0](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface). [Its paper](https://arxiv.org/abs/2205.12010) names the collections that it learned from: CASIA-WebFace, VGGFace2 and MS-Celeb-1M, faces that were taken from the internet for research. Microsoft [took MS-Celeb-1M down](https://exposing.ai/msceleb/) in 2019.
@@ -16,17 +19,24 @@ So neither model is inside Mementa. When you say yes, they are loaded from the O
 ```
 python3 mementa.py tools get faces --by "Rosa"
 python3 mementa.py allow faces yes --by "Rosa"
+python3 mementa.py account "Rosa" --photos all
 python3 mementa.py faces find
 python3 mementa.py serve
 ```
 
-Then open **Who is this?** on the page. Say once who you are, so that the names are the ones you use. Press a face that is somebody else, and it leaves the group. Press the person, or "Somebody else" for the list of everybody. `faces find` can run again after new pictures came.
+The third line says that Rosa added all photos of which nobody has said it yet. For one folder write `--photos "photos/box 1"`; for new ones `mementa.py add --by "Rosa"`. Who signs in on the page and adds photos there needs none of this: Mementa knows who it was, and looks for the faces by itself afterwards.
+
+**Sign in.** On the page press **Sign in**. A person who is new writes a name and chooses a passcode. For somebody who has photos already, or who forgot the passcode, `mementa.py account "Rosa"` prints a link that works once. The passcode is kept as a checksum, never as the word itself.
+
+**Who is this?** One question for each group of faces. Press a face that is somebody else, and it leaves the group. Press the person, or "Somebody else" for the list of everybody. **Not one person** makes smaller groups. **Not in the family** and **Not sure** are answers too. **Take back** undoes the last one.
+
+**Name the faces.** It stands under each photo that you added. Every face has a box: a name, a name with a question mark that is only a guess, or "Who?". Tap a face and choose a name or write a new one. Tap a face without a box to add it. **The names are right** says yes to every guess on this photo. **Undo** takes the last step back.
 
 It is often wrong with children, with brothers and sisters, and with pictures many years apart. It would rather make two groups of one person than one group of two.
 
 ## Who may it be?
 
-Mementa does not guess. A face without a name is a question, not a name. But it can put the people in a good order. Up to three stand first, each with the reason:
+Mementa does not decide. A likely name is a question until a person says yes. It puts the people in a good order. Up to three stand first, each with the reason:
 
 - **The face looks alike**: like the faces that somebody has named.
 - **"His parents and sister are in this photo."** The closest family of a person is there, and he is not named yet. Two parents and two of their three children in a Christmas picture: the third child comes first.

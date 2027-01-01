@@ -33,9 +33,9 @@ def free_name(folder, name):
     return name
 
 
-def receive(store, stream, size, name, sub='', paper=False):
+def receive(store, stream, size, name, sub='', paper=False, came=None):
     """one file from the page -> (its path in originals or None, is it here already). Read in pieces; nothing stays when the line breaks.
-    paper: the picture shows a letter or another document"""
+    paper: the picture shows a letter or another document. came: a list that gets the path of every new file"""
     a, name = store.folder, safe(name)
     where = place(name)
     if paper and where == 'photos':
@@ -55,7 +55,7 @@ def receive(store, stream, size, name, sub='', paper=False):
         if left:
             raise Stop(f'{name} did not come through to its end.')
         if is_zip:
-            return export(store, new), False
+            return export(store, new, came), False
         r = store.one('SELECT path FROM item WHERE sha256=? AND missing=0', digest(new))
         if r:
             return r[0], True
@@ -64,13 +64,15 @@ def receive(store, stream, size, name, sub='', paper=False):
         os.makedirs(f'{a}/originals/{folder}', exist_ok=True)
         path = f"{folder}/{free_name(f'{a}/originals/{folder}', name)}"
         os.replace(new, f'{a}/originals/{path}')
+        if came is not None:
+            came.append(path)
         return path, False
     finally:
         if os.path.exists(new):
             os.remove(new)
 
 
-def export(store, path):
+def export(store, path, came=None):
     """a .zip of Google Takeout, of iCloud, or of plain pictures -> unpacked into originals. Only files of kinds that belong here."""
     a = store.folder
     try:
@@ -95,6 +97,8 @@ def export(store, path):
             with z.open(i) as f, open(to, 'wb') as h:
                 shutil.copyfileobj(f, h, 1 << 20)
             n += 1
+            if came is not None:
+                came.append(f"{base}/{'/'.join(parts)}")
     return f'{base} ({n} files)'
 
 

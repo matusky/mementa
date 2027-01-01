@@ -7,6 +7,8 @@
   mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces)? yes or no, and who said so
   mementa.py add                           reads the folders. Safe to run again
   mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
+  mementa.py add --by Rosa                 the same, and says who added them. Only Rosa is asked who the faces in them are
+  mementa.py account Rosa                  a link for Rosa that works once: she chooses a passcode for the pages. Also when she forgot it. --photos all, or a folder: she added those that nobody added yet
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
   mementa.py find "max"                    ids of people, things and pets, files, stories, facts, sources
@@ -44,7 +46,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, where, words, write
+from mementa import accounts, bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, where, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -154,6 +156,21 @@ def visitor(s, address, who, by, off=False, change=False):
         print('Nobody yet. Without this, everybody sees the family as it is, with full names.')
 
 
+def account(s, name, photos):
+    """who signs in on the pages of this computer, and who added which photos (docs/FACES.md)"""
+    if name and photos:
+        f = photos.strip('/')
+        l = accounts.nobodys(s) if f == 'all' else {r['id'] for r in s.all('SELECT id, path FROM item') if r['path'].startswith(f + '/')} & accounts.nobodys(s)
+        print(f'{accounts.give(s, accounts.begin(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
+    elif name:
+        print(f'For {name} alone, and only once: start mementa.py serve, and put this behind the address that it gives:\n  live/#in/{accounts.link(s, name)}\nThere {name} chooses a passcode. An old one stops working.')
+    for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id) n FROM account a ORDER BY a.name'):
+        print(f"{r['name']}: added {r['n']} files. {'Has a passcode.' if r['lock'] else 'Has no passcode yet. A link for it: mementa.py account ' + json.dumps(r['name'], ensure_ascii=False)}")
+    rest = len(accounts.nobodys(s))
+    if rest:
+        print(f'Of {rest} photos nobody said who added them, so nobody is asked about the faces in them. Ask, then: mementa.py account "Name" --photos all')
+
+
 def host(s, a, folder, by, me=None):
     """everything the family sees, in one folder that any web host takes. Whoever can open it there sees all of it."""
     if not by:
@@ -240,6 +257,7 @@ def main():
     cmd('find', (('text',), {}))
     cmd('write', (('file',), dict(help='a JSON file, or - for what comes in')), description=write.HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     cmd('faces', (('file',), dict(help='find, forget, or a file')))
+    cmd('account', (('name',), dict(nargs='?')), (('--photos',), dict(help='all, or a folder such as "photos/box 1"')))
     cmd('pets', (('what',), dict(choices=('find', 'forget'))))
     cmd('where', (('folder',), {}))
     cmd('serve', port)
@@ -271,6 +289,13 @@ def main():
         if o.src:
             bring.folder(s, o.src)
         add(s, a)
+        new_ = [r['id'] for r in s.all('SELECT id FROM item') if r['id'] not in there]
+        if o.by and new_:
+            accounts.give(s, accounts.begin(s, o.by), new_)
+            print(f'{o.by} added them.')
+        rest = len(accounts.nobodys(s))
+        if rest:
+            print(f'Of {rest} photos nobody said who added them. Only who added a photo is asked about the faces in it: mementa.py account "Name" --photos all')
         if o.scan:
             fresh = [r['id'] for r in s.all("SELECT id FROM item WHERE kind='photo'") if r['id'] not in there]
             if fresh:
@@ -351,6 +376,8 @@ def main():
         return host(s, a, o.folder, o.by, who[0]['id'] if who else None)
     elif o.do == 'looks':
         looks(s, o.name)
+    elif o.do == 'account':
+        account(s, o.name, o.photos)
     elif o.do == 'visitor':
         visitor(s, o.address, o.who, o.by, o.off, o.change)
     elif o.do == 'public':

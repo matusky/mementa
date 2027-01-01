@@ -23,6 +23,15 @@ def own(host):
     return bool(re.fullmatch(r'(127\.0\.0\.1|localhost)(:[0-9]{1,5})?', host or ''))
 
 
+def not_ours(headers, file=False):
+    """-> why nothing may be saved for this request, or None. A browser says itself where a request comes from, and a page elsewhere cannot change that.
+    file: the body is a file or a piece of sound, else it is JSON"""
+    one = lambda k: (headers.get_all(k) or [''])[0] if len(headers.get_all(k) or []) < 2 else None
+    if one('Origin') != 'http://' + (headers.get('Host') or '') or one('Sec-Fetch-Site') not in ('', 'same-origin'):
+        return 'This can be saved only from the pages of Mementa.'
+    return None if file or one('Content-Type') == 'application/json' else 'The page sent something that Mementa does not understand.'
+
+
 def handler(site, inside):
     site, inside = os.path.realpath(site), os.path.realpath(inside)
 

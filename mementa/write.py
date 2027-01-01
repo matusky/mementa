@@ -173,8 +173,11 @@ class Writer:
             who = self.person(need('person'))
             ch.set('label', r[0]['id'], person_id=who, said_by=by)
             for x in self.store.all('SELECT * FROM item_label WHERE label_id=?', r[0]['id']):
-                if not self.store.one("SELECT 1 FROM item_person WHERE item_id=? AND person_id=? AND role='in'", x['item_id'], who):
+                there = self.store.one("SELECT id, box FROM item_person WHERE item_id=? AND person_id=? AND role='in'", x['item_id'], who)
+                if not there:
                     ch.add('item_person', item_id=x['item_id'], person_id=who, box=x['box'], said_by=by)
+                elif x['box'] and not there['box']:      # named for this picture in words: now it is known which face
+                    ch.set('item_person', there['id'], box=x['box'])
         elif what in ('thing', 'pet'):
             if self.store.one('SELECT 1 FROM thing WHERE name=? AND kind=?', need('name'), what) and not o.get('another'):
                 raise Stop(f'There is a {what} called {o["name"]} already. Use that one, or add "another": true when it is a different one.')
@@ -436,6 +439,10 @@ class Writer:
             ch.take_out('told_kin', r['id']) if a == b else ch.set('told_kin', r['id'], person_id=a, other_id=b)
         for r in self.store.all('SELECT id FROM visitor WHERE person_id=?', gone):
             ch.set('visitor', r[0], person_id=keep)
+        for r in self.store.all('SELECT id FROM not_them WHERE person_id=?', gone):
+            ch.set('not_them', r[0], person_id=keep)
+        for r in self.store.all('SELECT id FROM account WHERE person_id=?', gone):      # two accounts stay two: what each of them added stays apart
+            ch.set('account', r[0], person_id=None if self.store.one('SELECT 1 FROM account WHERE person_id=?', keep) else keep)
         if s := ch.row('sex', gone):
             ch.take_out('sex', gone)
             if not ch.row('sex', keep):
