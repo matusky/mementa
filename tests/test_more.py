@@ -94,6 +94,27 @@ class Adding(Archive):
         self.read(); r = {os.path.basename(x['path']): x for x in self.s.all('SELECT * FROM item')}; self.assertEqual(r['IMG_1.JPG']['date'], '2023-06-03'); self.assertEqual((r['IMG_1.JPG']['sees'], r['IMG_2.JPG']['sees']), ('family', 'held'))
         self.assertEqual(icloud.day('Monday January 12,1998 1:00 AM GMT'), '1998-01-12')
 
+    def kept(self):
+        o = pathlib.Path(self.a, 'originals'); return {p.relative_to(o).as_posix(): p.read_bytes() for p in o.rglob('*') if p.is_file()}
+
+    def test_an_original_is_never_written_over(self):
+        one, two = PHOTO.read_bytes(), OTHER.read_bytes(); same_size = one[:-1] + bytes([one[-1] ^ 1])
+        for first, second in ((one, two), (one, same_size)):
+            self.send('a.zip', self.zip({'Photos/a.jpg': first})); before = self.kept(); self.send('b.zip', self.zip({'Photos/a.jpg': second})); after = self.kept()
+            self.assertEqual({k: after.get(k) for k in before}, before); self.assertIn(second, after.values())
+        n = len(self.kept()); self.send('b.zip', self.zip({'Photos/a.jpg': two})); self.assertEqual(len(self.kept()), n)
+        self.send('c.zip', self.zip({'x/b?.jpg': one, 'x/b*.jpg': two})); self.assertEqual({v for k, v in self.kept().items() if '/x/' in k}, {one, two})
+
+    def test_two_exports_of_google_keep_their_own_notes(self):
+        z = lambda pic, t: self.zip({'Takeout/Google Photos/Trip/a.jpg': pic, 'Takeout/Google Photos/Trip/a.jpg.supplemental-metadata.json': json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': t}})})
+        self.send('takeout-1.zip', z(PHOTO.read_bytes(), '553132800')); self.send('takeout-2.zip', z(OTHER.read_bytes(), '1000000000')); self.read()
+        r = {x['sha256']: x['date'] for x in self.s.all("SELECT * FROM item WHERE path LIKE 'takeout/%'")}; self.assertEqual(r[bring.digest(PHOTO)][:4], '1987'); self.assertEqual(r[bring.digest(OTHER)][:4], '2001')
+
+    def test_a_folder_of_google_with_the_same_names(self):
+        for k, pic, t in (('p', PHOTO, '553132800'), ('q', OTHER, '1000000000')):
+            d = pathlib.Path(self.t, k, 'Takeout'); d.mkdir(parents=True); (d / 'a.jpg').write_bytes(pic.read_bytes()); (d / 'a.jpg.json').write_text(json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': t}})); bring.folder(self.s, str(d), lambda x: None)
+        self.read(); self.assertEqual(sorted(x['date'][:4] for x in self.s.all('SELECT date FROM item')), ['1987', '2001'])
+
     def test_a_scanner_again_and_again(self):
         d = pathlib.Path(self.t, 'scans'); d.mkdir(); (d / '1.jpg').write_bytes(PHOTO.read_bytes()); said = []
         bring.folder(self.s, str(d), said.append); self.read(); (d / '2.jpg').write_bytes(OTHER.read_bytes()); bring.folder(self.s, str(d), said.append); self.read()
