@@ -348,7 +348,7 @@ class Pages(Archive):
         _, r = self.post('rec_begin', dict(what='interview', by='Max', mime='audio/mp4')); self.assertEqual(self.post('rec_end', dict(rec=r['rec']))[1], {'item': None})
 
     def test_adding_on_the_page(self):
-        st, r = self.post('add?name=b.jpg&folder=', OTHER.read_bytes()); self.assertEqual((st, r['twice']), (200, False)); self.assertEqual(self.post('added', dict(paths=[r['path']], scan=True, by='Rosa'))[1], {'new': 1}); self.assertEqual(self.s.one('SELECT date_from FROM item WHERE path=?', r['path'])[0], 'scan')
+        st, r = self.post('add?name=b.jpg&folder=', OTHER.read_bytes()); self.assertEqual((st, r['twice']), (200, False)); self.assertEqual(self.post('added', dict(paths=[r['path']], scan=True, by='Rosa'))[1], {'new': 1, 'waits': True}); self.assertEqual(self.s.one('SELECT date_from FROM item WHERE path=?', r['path'])[0], 'scan')
 
     def test_a_place_from_one_press_on_the_map(self):
         w = lambda **k: self.post('where', dict(item=self.photo, by='Rosa', **k)); self.assertEqual(self.post('spot', dict(item=self.photo))[1]['x']['id'], self.photo)
@@ -400,7 +400,7 @@ class Small(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             import sqlite3
             db = sqlite3.connect(t + '/archive.sqlite'); db.executescript((ROOT / 'mementa/schema.sql').read_text('utf-8')); db.execute('PRAGMA user_version=1'); db.commit(); db.close()
-            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 6)); s.db.close()
+            s = Store(t + '/archive.sqlite'); self.assertEqual((s.one('SELECT count(*) FROM mark')[0], s.one('SELECT count(*) FROM made')[0], s.one("PRAGMA user_version")[0]), (0, 0, 7)); s.db.close()
 
     def test_the_helpers_stay_off_the_internet(self):
         for f in (ROOT / 'helpers').glob('*.py'):

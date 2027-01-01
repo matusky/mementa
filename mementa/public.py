@@ -25,9 +25,16 @@ def waits(db, t, row_id):
     return sorted(set(out))
 
 
+def there(store, row_id):
+    """-> the table. What waits for the one who added it is not there for anybody else"""
+    if store.one('SELECT 1 FROM waits WHERE item_id=?1 UNION SELECT 1 FROM waits_person WHERE id=?1', row_id):
+        raise Stop(f'There is no record with the id {row_id}.')
+    return where(store.db, row_id, THINGS)
+
+
 def show(store, row_id):
     """all the words that strangers would read"""
-    t = where(store.db, row_id, THINGS)
+    t = there(store, row_id)
     r = dict(store.one(f'SELECT * FROM {t} WHERE id=?', row_id))
     keep = dict(person=('name',), fact=('kind', 'date', 'place', 'text'), source=('title', 'link'), item=('kind', 'path', 'title', 'note', 'date', 'place', 'credit', 'link'), story=('title', 'text', 'date'), thing=('name', 'what'), thing_fact=('kind', 'date', 'place', 'text'))[t]
     lines = [f'{t} {row_id}, now: {r["sees"]}'] + [f'  {k}: {r[k]}' + (' (the name of the file is not shown)' if k == 'path' else '') for k in keep if r[k]]
@@ -45,7 +52,7 @@ def show(store, row_id):
 def answer(store, row_id, yes, by):
     if not by:
         raise Stop('Say who gave the yes: --by "Name"')
-    t = where(store.db, row_id, THINGS)
+    t = there(store, row_id)
     if yes and store.one(f'SELECT sees FROM {t} WHERE id=?', row_id)[0] == 'held':
         raise Stop('This is held. Release it first, when the person says so.')
     with store.change(f'public {"yes" if yes else "no"} by {by}') as ch:

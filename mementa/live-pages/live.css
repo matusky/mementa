@@ -143,3 +143,4 @@ footer{padding:0 var(--edge) 28px}
 .thumbs button[aria-pressed=true] img{outline:4px solid var(--ink);outline-offset:-4px}
 .thumbs button[aria-pressed=true] span:before{content:"✓ ";font-weight:700}
 summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0}
+.first{padding:18px;background:var(--pale)}.first b{display:block;font-size:24px;line-height:1.15;letter-spacing:-.02em;margin-bottom:4px}.first .button{margin-top:14px}

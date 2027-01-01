@@ -36,9 +36,9 @@ Until the keeper says yes, they see the family as it is, with full names.
 
 ## What nobody sees
 
-Some things you may not want on the pages at all. Tell your AI "hold this photo back", and it writes `{"do": "hold", "id": "<id>"}` (`mementa.py write --help`). Photos that are hidden in iCloud come in like that. Nobody sees them then: not on your own pages, not in the search, and not in a new copy for a web host.
+Some things you may not want on the pages at all. Tell your AI "hold this photo back", and it writes `{"do": "hold", "id": "<id>"}` (`mementa.py write --help`). Photos that are hidden in iCloud come in like that. (New ones come first to the person who added them, with a mark: [NEW.md](NEW.md).) Nobody sees them then: not on your own pages, not in the search, and not in a new copy for a web host.
 
-To see what is held back, start `python3 mementa.py serve` and press "Hidden photos", beside "Who may look". The page shows every photo, film, document, and recording that is held, by day, the newest first, and after them the people, facts, and stories. "Show to everyone" opens one thing or a whole day to everybody who opens your site. "Undo" takes that back. For seven days you can also do that at the end of the page.
+To see what is held back, start `python3 mementa.py serve` and press "Hidden photos", beside "Who may look". The page shows every photo, film, document, and recording that is held, by day, the newest first, and after them the people, facts, and stories. New photos that somebody kept private are there only for that person. "Show to everyone" opens one thing or a whole day to everybody who opens your site. "Undo" takes that back. For seven days you can also do that at the end of the page.
 
 - **The page is only on the computer that holds the archive.** No copy for a web host has the page, a count, or a word of it.
 - **It is not a lock.** Anybody who sits at this computer while `serve` runs can open the page, and the files lie in the folder of the archive as before.

@@ -280,7 +280,7 @@ class Page(Drawn):
         def ask(method, path, body=None, **h):
             c = http.client.HTTPConnection('127.0.0.1', s.server_port, timeout=20); c.request(method, path, body, h); r = c.getresponse(); b = r.read(); c.close(); return r.status, b
         for p in ('', 'pets.js', 'pets.css'): self.assertEqual(ask('GET', '/live/pets/' + p)[0], 200, p)
-        stills = pathlib.Path(pets.keep(self.s), 'stills'); stills.mkdir(); (stills / 'a-1.jpg').write_bytes(b'x'); self.assertEqual(ask('GET', '/live/pets/still/a-1.jpg'), (200, b'x'))
+        stills = pathlib.Path(pets.keep(self.s), 'stills'); stills.mkdir(); i = self.i[0]; [(stills / f'{x}-1.jpg').write_bytes(b'x') for x in (i, '0123456789')]; self.assertEqual(ask('GET', f'/live/pets/still/{i}-1.jpg'), (200, b'x')); self.assertEqual(ask('GET', '/live/pets/still/0123456789-1.jpg')[0], 404, 'of a film that the family does not see')
         for p in ('still/b.jpg', 'still/../found.json', 'found.json'): self.assertEqual(ask('GET', '/live/pets/' + p)[0], 404, p)
         key = {'X-Mementa': self.work.key, 'Origin': f'http://127.0.0.1:{s.server_port}', 'Content-Type': 'application/json'}; self.assertEqual(ask('POST', '/live/pets/state', b'{}')[0], 403); st, b = ask('POST', '/live/pets/state', b'{}', **key); self.assertEqual(st, 200); self.assertIsNone(json.loads(b)['me']); self.assertIn('people', json.loads(b))
         for bad in ('card', 'rank', 'known'): self.assertEqual(ask('POST', '/live/pets/' + bad, b'{}', **key)[0], 400, bad)

@@ -199,6 +199,7 @@ h3{font-weight:600;font-size:18px;margin:26px 0 12px}
 .scenes i{position:absolute;right:5px;bottom:3px;color:#fff;font:600 13px/1.2 Schibsted,system-ui,sans-serif;text-shadow:0 0 4px #000}
 .able a,.can a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;font-weight:600}
 .able{display:flex;flex-wrap:wrap;gap:8px 24px}
+.first{margin:0 0 24px;padding:18px;background:var(--pale);font-size:18px}.first b{display:block;font-size:24px;line-height:1.15;letter-spacing:-.02em;margin-bottom:4px}.first a{display:inline-flex;align-items:center;min-height:50px;margin-top:14px;padding:0 22px;background:var(--ink);color:#fff;font-weight:600;text-decoration:none}
 .can{display:flex;flex-wrap:wrap;gap:8px 26px;margin:0 0 20px;font-size:clamp(16px,1.2vw,19px);letter-spacing:-.01em}
 .can a:hover,.able a:hover{text-decoration-thickness:2px}
 

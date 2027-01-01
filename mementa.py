@@ -4,10 +4,10 @@
   mementa.py demo                          the sample, a family from public photographs: makes it, and opens it here
   mementa.py demo two-sides                a made-up family: the same archive through the eyes of different relatives
   mementa.py new --title "The Examples"    an empty archive with its folders
-  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces)? yes or no, and who said so
-  mementa.py add                           reads the folders. Safe to run again
+  mementa.py allow pictures yes --by Rosa  may the AI look at pictures (words: read letters and hear recordings; faces: may a program here measure faces; papers, sexual: may a program here mark new photos, docs/NEW.md)? yes or no, and who said so
+  mementa.py add                           reads the folders. Safe to run again. New photos and films wait until somebody has looked through them on the page "New photos" (docs/NEW.md)
   mementa.py add --from <folder>           copies what is new from a scanner, a stick or an export first (--scan: old prints; the camera's day is no date)
-  mementa.py add --by Rosa                 the same, and says who added them. Only Rosa is asked who the faces in them are
+  mementa.py add --by Rosa                 the same, and says who added them. Only Rosa sees the new ones until she shows them, and only she is asked who the faces in them are
   mementa.py account Rosa                  a link for Rosa that works once: she chooses a passcode for the pages. Also when she forgot it. --photos all, or a folder: she added those that nobody added yet
   mementa.py status                        how much there is, and what the AI may look at
   mementa.py questions                     what is not known yet, the most useful question first
@@ -46,7 +46,7 @@ sys.dont_write_bytecode = True
 if sys.version_info < (3, 9):
     sys.exit('This needs Python 3.9 or later: https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
-from mementa import accounts, bring, check, faces, film, interview, live, looking, pets, propose, public, questions, repair, site, tools, where, words, write
+from mementa import accounts, bring, check, faces, film, held, interview, live, looking, marks, pets, propose, public, questions, repair, site, tools, waits, where, words, write
 from mementa.imports import folder, gedcom, icloud, takeout
 from mementa.store import Stop, Store, read
 
@@ -81,10 +81,13 @@ def allow(s, what, value, by):
         return faces.forget(s, by)
     with s.change(f'{by} said {value} to {what}') as ch:
         i = 'may see ' + what
+        clean = marks.stop(ch, what) if what in marks.CHECKS and value == 'no' else None
         if ch.row('setting', i):
             ch.set('setting', i, value=value, said_by=by)
         else:
             ch.add('setting', id=i, value=value, said_by=by)
+        if clean:
+            ch.burn(lambda t, x: False, clean)
 
 
 def version():
@@ -98,10 +101,10 @@ def version():
 
 def status(s):
     n = lambda sql: s.one(sql)[0]
-    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person')} people, {n('SELECT count(*) FROM fact')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
-    for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 GROUP BY kind'):
+    print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person WHERE id NOT IN (SELECT id FROM waits_person)')} people, {n('SELECT count(*) FROM fact WHERE person_id NOT IN (SELECT id FROM waits_person) AND (other_id IS NULL OR other_id NOT IN (SELECT id FROM waits_person))')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
+    for r in s.all('SELECT kind, count(*) n, sum(date IS NULL) d, sum(id NOT IN (SELECT item_id FROM item_person)) w FROM item WHERE missing=0 AND id NOT IN (SELECT item_id FROM waits) GROUP BY kind'):
         print(f"  {r['n']} {r['kind']}{'s' * (r['n'] > 1)}: {r['d']} without a date, {r['w']} with nobody named")
-    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces')):
+    for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces'), ('papers', 'let a program on this computer mark new photos of papers, hospitals and bathrooms'), ('sexual', 'let a program on this computer mark new photos that may be sexual')):
         r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
         print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
     print('  ' + version())
@@ -112,6 +115,8 @@ def status(s):
     n_ = pets.waiting(s)
     if n_:
         print(f'  {n_} animals wait for a name: mementa.py serve, and there "Which pet is this?"')
+    if waits.rows(s.db, None, False):
+        print('  New photos wait until somebody has looked through them: mementa.py serve, and there "New photos". Do not look at them before that.')
     old_copy(s)
     print(f"  Public: {sum(n(f'SELECT count(*) FROM {t} WHERE sees=' + chr(39) + 'public' + chr(39)) for t in public.THINGS)} things with a yes")
 
@@ -124,7 +129,8 @@ def find(s, text):
                            "(SELECT name FROM person WHERE id=person_id)||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')"),
                           ('thing_fact', "(SELECT name FROM thing WHERE id=thing_id)||', '||kind||coalesce(' '||(SELECT name FROM person WHERE id=person_id),'')||coalesce(' '||date,'')||coalesce(', '||place,'')||coalesce(', '||text,'')",
                            "(SELECT name FROM thing WHERE id=thing_id)||coalesce((SELECT name FROM person WHERE id=person_id),'')||coalesce(place,'')||coalesce(text,'')||coalesce(date,'')")):
-        for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\' LIMIT 40", like):
+        open_ = dict(person=' AND id NOT IN (SELECT id FROM waits_person)', item=' AND id NOT IN (SELECT item_id FROM waits)', fact=" AND person_id NOT IN (SELECT id FROM waits_person) AND coalesce(other_id, '') NOT IN (SELECT id FROM waits_person)").get(t, '')
+        for r in s.all(f"SELECT id, {show} x FROM {t} WHERE ({cols}) LIKE ? ESCAPE '\\'{open_} LIMIT 40", like):
             print(f"{r['id']}  {t:7} {r['x']}")
 
 
@@ -183,12 +189,16 @@ def account(s, name, photos, yes=False):
         accounts.vouch(s, name)
         print(f'Written down: the account {name} belongs to {name}.')
     if name and photos:
-        f = photos.strip('/')
+        f, i = photos.strip('/'), accounts.trusted(s, name)
+        l = [r['item_id'] for r in s.all('SELECT w.item_id, i.path FROM waits w JOIN item i ON i.id=w.item_id WHERE w.account_id IS NULL') if f == 'all' or r['path'].startswith(f + '/')]
+        if l:      # new ones that came without a name: from now on they wait for this person alone
+            accounts.give(s, i, l)
+            print(f'{waits.claim(s, i, l)} new files wait for {name} now.')
         l = accounts.nobodys(s) if f == 'all' else {r['id'] for r in s.all('SELECT id, path FROM item') if r['path'].startswith(f + '/')} & accounts.nobodys(s)
         print(f'{accounts.give(s, accounts.trusted(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
     elif name and not yes:
         print(f'For {name} alone, and only once: start mementa.py serve, and put this behind the address that it gives:\n  live/#in/{accounts.link(s, name)}\nThere {name} chooses a passcode. An old one stops working.')
-    for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id) n FROM account a ORDER BY a.name'):
+    for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id AND d.id NOT IN (SELECT item_id FROM waits)) n FROM account a ORDER BY a.name'):
         print(f"{r['name']}: added {r['n']} files. {'Has a passcode.' if r['lock'] and r['known'] else 'Made on the page; nobody has said yet who it is. When it is ' + r['name'] + ': mementa.py account ' + json.dumps(r['name'], ensure_ascii=False) + ' --yes' if r['lock'] else 'Has no passcode yet. A link for it: mementa.py account ' + json.dumps(r['name'], ensure_ascii=False)}")
     rest = len(accounts.nobodys(s))
     if rest:
@@ -268,7 +278,7 @@ def main():
     by, port = (('--by',), {}), (('--port',), dict(type=int, default=8870))
     cmd('demo', (('which',), dict(nargs='?', choices=('wright', 'two-sides'), default='wright')), port, (('--only-make',), dict(action='store_true')))
     cmd('new', (('--title',), {}))
-    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces'))), (('value',), dict(choices=('yes', 'no'))), by)
+    cmd('allow', (('what',), dict(choices=('pictures', 'words', 'faces', 'papers', 'sexual'))), (('value',), dict(choices=('yes', 'no'))), by)
     for n in ('status', 'build', 'changes'):
         cmd(n)
     cmd('add', (('--from',), dict(dest='src')), (('--scan',), dict(action='store_true')), by)
@@ -311,13 +321,19 @@ def main():
         raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
     s = Store(a + '/archive.sqlite')
     if o.do == 'add':
-        if o.by:
-            accounts.trusted(s, o.by)      # before anything is copied
         there = {r[0] for r in s.all('SELECT id FROM item')}
+        who, came = accounts.trusted(s, o.by) if o.by else None, []      # before anything is copied
         if o.src:
-            bring.folder(s, o.src)
+            bring.folder(s, o.src, who=who, came=came)
+        s.adds = lambda p: who      # new photos and films wait for this person, or for whoever is at the computer
+        if os.path.exists(a + '/cache/came.json'):      # a file that somebody sent through the page, and that is not in the archive yet, stays theirs
+            sent = load(a + '/cache/came.json')
+            s.adds = lambda p: sent.get(p, who)
+            s.sent = sent
+        s.sent = {**s.sent, **dict.fromkeys(came, who)}
         add(s, a)
-        new_ = [r['id'] for r in s.all('SELECT id FROM item') if r['id'] not in there]
+        s.adds, s.sent = None, {}
+        new_ = [r['id'] for r in s.all('SELECT id FROM item WHERE id NOT IN (SELECT item_id FROM waits WHERE account_id IS NOT ?)', who) if r['id'] not in there]
         if o.by and new_:
             accounts.give(s, accounts.trusted(s, o.by), new_)
             print(f'{o.by} added them.')
@@ -325,9 +341,13 @@ def main():
         if rest:
             print(f'Of {rest} photos nobody said who added them. Only who added a photo is asked about the faces in it: mementa.py account "Name" --photos all')
         if o.scan:
-            fresh = [r['id'] for r in s.all("SELECT id FROM item WHERE kind='photo'") if r['id'] not in there]
+            fresh = [i for i in new_ if s.one("SELECT 1 FROM item WHERE id=? AND kind='photo'", i)]
             if fresh:
-                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]))
+                write.run(s, dict(said_by=o.by or 'the family', records=[dict(do='item', items=fresh, scan=True)]), own=fresh)
+        left = [r['item_id'] for r in waits.rows(s.db, who, False) if r['item_id'] not in there]
+        if left:
+            print(f'{held.count(waits.rows(s.db, who, False))} wait, and nobody else sees them. {o.by or "Somebody"} looks through them first: mementa.py serve, ' + (f'sign in as {o.by}, ' if o.by else '') + 'and there "New photos". Do not open them yourself before that.')
+            marks.find(s)
     elif o.do == 'allow':
         allow(s, o.what, o.value, o.by)
     elif o.do == 'status':

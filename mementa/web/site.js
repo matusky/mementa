@@ -417,14 +417,17 @@ function whenLink(d) { const a = stand(d), k = `${a.k}-${two(a.m || 0)}-${two(a.
 const spot = () => { const e = document.querySelector('.ages'); if (!e) return; const l = [...document.querySelectorAll('.ten')], now = l.filter(s => s.getBoundingClientRect().top < innerHeight * .4).pop() || l[0]; for (const b of e.children) { const on = now && b.getAttribute('data-ten') === now.id.slice(2); if (on === b.hasAttribute('aria-current')) continue; if (!on) b.removeAttribute('aria-current'); else { b.setAttribute('aria-current', 'true'); e.scrollTo({ left: b.offsetLeft - e.clientWidth / 2 + b.offsetWidth / 2 }); } } };
 let due = false; addEventListener('scroll', () => { if (!due) { due = true; requestAnimationFrame(() => { due = false; spot(); }); } }, { passive: true });
 
+/** what this computer says first to the one who is at it */
+const first = () => { const [t, soft, go, to] = JSON.parse(document.documentElement.dataset.first || '[]'); return !!t && h('div', { class: 'first' }, h('p', {}, h('b', {}, t), ' ', soft), h('a', { href: to }, go)); };
+
 const V = {
   ''() {
-    if (S) return mine();
+    if (S) return [first(), ...mine()];
     const all = byBirth(Object.keys(P)), front = all.filter(id => looks(id).length).slice(0, 40), films = pictures.filter(x => x.kind === 'film' && x.s), rest = c => front.length % c ? c - front.length % c : c;
     const T = front.map((id, n) => changing(id, h('a', { class: 'face', href: '#/person/' + id }), n > 5)); let k = 0;
     if (!still && T.length) timers.push(setInterval(() => { if (document.hidden) return; T[(k += 3) % T.length].next(); if (k % T.length === 0) k++; }, 1300));
     const can = LIVE && h('nav', { class: 'can', 'aria-label': 'What you can do' }, [['add', 'Add photos, films, and documents'], ['tell', 'Tell about a picture'], ['interview', 'Record an interview'], ['pets', 'Which pet is this?'], ['worth', 'What else is worth a page?'], ['right', 'Is this right?'], ['lookers', 'Who may look']].map(([k, t]) => h('a', { href: 'live/#' + k }, t)), JSON.parse(document.documentElement.dataset.more || '[]').map(([to, t]) => h('a', { href: to }, t)), document.documentElement.dataset.live === 'house' && h('a', { href: 'live/house/' }, 'Where was this taken? (early)'));
-    return [h('h1', { class: T.length ? 'gone' : null }, F.title), can, today(),
+    return [h('h1', { class: T.length ? 'gone' : null }, F.title), first(), can, today(),
       T.length > 0 && h('div', { class: 'faces' }, T, h('a', { class: 'everyone', href: '#/people', style: `--c2:${rest(2)};--c3:${rest(3)};--c5:${rest(5)}` }, 'Everyone')),
       !T.length && all.length > 0 && part('', people(all)),
       F.stories.length > 0 && part('Stories', stories(F.stories.slice(0, 3)), F.stories.length > 3 && h('p', { style: 'margin-top:24px;font-weight:600' }, h('a', { class: 'more', href: '#/stories' }, `All ${F.stories.length} stories`))),

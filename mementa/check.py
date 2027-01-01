@@ -35,7 +35,7 @@ def archive(folder, whole=False):
             with open(p, 'rb') as f:
                 while b := f.read(1 << 20):
                     h.update(b)
-            if h.hexdigest() != sha:
+            if h.hexdigest() != sha[:64]:
                 bad.append(f'{path} was changed')
     for t in ('person', 'fact', 'source', 'item', 'story', 'thing', 'thing_fact'):
         for (i,) in db.execute(f"SELECT id FROM {t} WHERE sees='public' AND id NOT IN (SELECT row_id FROM yes WHERE tbl=?)", (t,)):

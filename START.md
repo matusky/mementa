@@ -24,10 +24,10 @@ Can you run commands and read files on their computer? If not (many chat pages c
 Look for the folder `mementa` in their home folder.
 
 - It is there and has `mementa.py` in it: look at its file `VERSION`.
-  - No such file, or a date before 2027-01-02: tell them "There is a newer Mementa than yours. It closes a privacy gap, and it keeps two photos with the same name apart. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
+  - No such file, or a date before 2027-01-03: tell them "There is a newer Mementa than yours. New photos now wait until you have looked through them, two photos with the same name stay apart, and an older privacy gap is closed. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
   - Otherwise work in it, and do not load it again.
 - Then, if `python3 mementa.py status` shows an archive in it, go to "Going on with an archive that is there already".
-- It is not there: tell them in one sentence that you load Mementa (free, MIT license, about 5 MB) from mementa.ai into a new folder `mementa`. Then, in their home folder:
+- It is not there: tell them in one sentence that you load Mementa (free, MIT license, about 13 MB) from mementa.ai into a new folder `mementa`. Then, in their home folder:
 
 ```
 curl -fL -o mementa.zip https://mementa.ai/mementa.zip
@@ -74,7 +74,7 @@ Ask where their things are. Start small: one box or one album, about 20 to 100 p
 | `letters` | letters and every other document: `.pdf`, `.docx` (Word), `.txt`, `.md`, or scans |
 | `recordings` | interviews, tapes; the words beside the sound under the same name: `tape 1.m4a` and `tape 1.vtt` |
 | `tree` | a tree from any program or site, saved as GEDCOM (`.ged`) |
-| `takeout` | Google Photos: they make the export at takeout.google.com, you unpack it here |
+| `takeout` | Google Photos: they make the export at takeout.google.com, you unpack it here. A note in a later export does not find a picture that came with an earlier one: that picture, or a new edited copy of it, can stay without a date |
 
 Or let the program copy: `python3 mementa.py add --from "<folder>"` takes what is new from a scanner's folder, a stick, or an unpacked Google or iCloud export, and leaves out what is there already. With `--scan` for scans of old prints: then the camera's day is not taken as the day of the picture.
 
@@ -87,13 +87,15 @@ python3 mementa.py add --by "Rosa"
 python3 mementa.py build
 ```
 
-`--by` is the person whose photos these are. Only that person is asked who the faces in them are (step 7). Ask when you do not know.
+`--by` is the person whose photos these are. Only that person sees the new ones at first, and is asked who the faces in them are (step 7). Ask when you do not know. Without `--by` they wait for whoever is at the computer.
+
+**New photos and films wait.** They are not on the pages until that person has looked through them on the page **New photos** and pressed **Show them to the family** (`docs/NEW.md`). So start `serve` (step 6), give them the link, and for somebody who signs in the word from `python3 mementa.py account "Rosa"`. Then wait. Until they pressed it, do not open these photos, also after a yes to pictures, and do not tell anybody else what is among them. `questions` asks about them afterwards.
 
 `add` can run again whenever there is more. It changes no file, and it never writes over what a person said.
 
 Ask once: "Are some of these scans of old prints?" The camera's date of a scan or of a photo of a print is the day of the copy, not of the picture. For those, write `{"do": "item", "folder": "photos/box 1", "scan": true}` for a whole folder, or `{"do": "item", "item": "photos/box 1/12.jpg", "scan": true}` for one picture (step 5 says how): it takes the wrong date off, and Mementa asks for the real one.
 
-Show them the first pages now, also when they are still poor (step 6).
+Show them the first pages as soon as they have pressed the button, also when they are still poor (step 6).
 
 ## 4. Ask, a little at a time
 
@@ -155,6 +157,7 @@ python3 mementa.py tools get speech --by "Rosa"
 | They have | Tool | Then |
 |---|---|---|
 | recordings, films with talk | `speech` | `mementa.py words all` |
+| new photos that may hold papers or other private things | `papers`, `sexual` | see "Marks on new photos" below |
 | many faces without a name | `faces` | see "Naming faces" below |
 | pets in many pictures, on a Mac | `animals` | `mementa.py pets find`; names come from people, on the page **Which pet is this?** (`docs/THINGS.md`). On another system they mark the pictures there themselves |
 | typed letters, captions | `reading` | `mementa.py read all` |
@@ -170,9 +173,18 @@ python3 mementa.py tools get speech --by "Rosa"
 
 Did somebody make an account on the page already? `add --by` and `--photos` then stop and ask whether it is really that person. Ask the person; do not answer it yourself.
 
+They said no to faces before this version? Run `python3 mementa.py allow faces no --by "Rosa"` once more. Older versions kept what was found.
+
 They take the yes back? `python3 mementa.py allow faces no --by "Rosa"` throws away what was found. It cannot come back.
 
 Everybody who adds photos does this for their own. Nobody else sees the questions on the pages. Do not open the groups yourself, and do not say who you think it is.
+
+**Marks on new photos.** Two programs can mark photos that the person may want to see first. Each needs a yes of its own. Read `docs/NEW.md`, then ask, in these words:
+
+- "May a program on this computer mark new photos that look like papers or cards, and on a Mac those of a hospital or a bathroom? It misses some. You still look at all of them." Then `tools get papers` and `allow papers yes`.
+- "May a program on this computer mark new photos that may be sexual? It is not made to find a child in the bath or at the beach, and it can miss some. Nobody could test for you what it finds. It learned from pictures taken from the web. You still look at all of them." Then `tools get sexual` and `allow sexual yes`.
+
+No is fine: the page works without them. Never say that a photo is safe because it has no mark.
 
 After an interview, and only when you may read words: look in the lines for facts that the speaker states about the family. Put each into a proposal with the exact words and their second (`mementa.py propose --help`), and give it to `mementa.py propose file.json`. It waits on the page **Is this right?** until a person says yes. Never write it down yourself.
 
@@ -189,7 +201,7 @@ Is this a newer Mementa than the one that made the archive?
 
 - Run `build` once, and `serve` again. Older pages can show groups of faces without a name to everybody.
 - Is there a copy on a web host or on a stick? Tell them: "Please let me make that copy again. The old one can show faces without a name." Then `docs/HOST.md`, with their yes as always.
-- Never go back to an older Mementa with this archive. The older one does not know who added which photo. It would ask everybody at the pages about all faces again, also about those of somebody else.
+- Never go back to an older Mementa with this archive. The older one does not know who added which photo. It would ask everybody at the pages about all faces again, also about those of somebody else. It would also list new photos that wait, and those that somebody kept private, on "Hidden photos" for everybody at this computer, without a sign-in.
 
 ## Only when they ask
 

@@ -4,7 +4,7 @@ from .dates import tidy
 from .imports.folder import digest
 from .imports.takeout import label
 from .relations import WORDS
-from .store import Stop
+from .store import SUM, Stop
 
 HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
  "source": "Rosa told it, 27 Dec 2026",     where it is known from, for facts and stories. Left out: "Told by Rosa"
@@ -75,7 +75,10 @@ def seen(t, k):
 
 
 class Writer:
-    def __init__(self, store, ch, said_by, source, link=None, heard=None):
+    def __init__(self, store, ch, said_by, source, link=None, heard=None, own=(), keep=None):
+        # own: files and people that wait for the one who says this. For everybody else they are not there. keep: somebody new waits with them, for this account
+        self.own, self.keep = own, keep
+        self.shut = {r[0] for r in store.all('SELECT item_id FROM waits UNION SELECT id FROM waits_person')} - set(own)
         self.store, self.ch, self.by, self.source_title, self.link, self.short, self.made = store, ch, said_by, source, link, {}, {}
         self.heard = self.items(dict(item=heard))[0] if heard else None
 
@@ -87,6 +90,7 @@ class Writer:
         if not x or str(x).startswith('@'):
             raise Stop(f'No person has the short name {x} in this file.')
         r = self.store.all('SELECT DISTINCT p.id FROM person p LEFT JOIN other_name o ON o.person_id=p.id WHERE p.id=? OR p.name=? OR o.name=?', x, x, x)
+        r = [q for q in r if q[0] not in self.shut]
         if len(r) != 1:
             raise Stop(f'{len(r)} people are called "{x}". Use the id: mementa.py find "{x}"')
         return r[0][0]
@@ -101,16 +105,18 @@ class Writer:
     def items(self, o):
         if 'folder' in o:
             f = o['folder'].strip('/') + '/'
-            r = [x['id'] for x in self.store.all('SELECT id, path FROM item ORDER BY path') if x['path'].startswith(f)]
+            r = [x['id'] for x in self.store.all('SELECT id, path FROM item ORDER BY path') if x['path'].startswith(f) and x['id'] not in self.shut]
             if not r:
                 raise Stop(f'There is no file in the folder {f}')
             return r
         out = []
         for x in o.get('items') or [o.get('item')]:
             r = self.store.one('SELECT id FROM item WHERE id=? OR path=?', x, x)
+            if r and r[0] in self.shut:
+                raise Stop(f'There is no file {x}. The path starts with photos/, films/, letters/ or recordings/.')
             f = os.path.join(self.store.folder, 'originals', str(x))
             if not r and os.path.isfile(f):      # the second of two equal files
-                r = self.store.one('SELECT id FROM item WHERE sha256=?', digest(f))
+                r = next((x for x in self.store.all(f'SELECT id FROM item WHERE {SUM}=?', digest(f)) if x[0] not in self.shut), None)
                 if not r:
                     raise Stop(f'{x} is in the folder, but not in the archive yet. Run mementa.py add first.')
             if not r:
@@ -136,9 +142,11 @@ class Writer:
         some = lambda *ks: {k: o[k] for k in ks if k in o}
         i = None
         if what == 'person':
-            if self.store.one('SELECT 1 FROM person WHERE name=?', need('name')) and not o.get('another'):
+            if any(r[0] not in self.shut for r in self.store.all('SELECT id FROM person WHERE name=?', need('name'))) and not o.get('another'):
                 raise Stop(f'There is a {o["name"]} already. Use that one, or add "another": true when it is a different person.')
-            i = ch.add('person', name=o['name'], said_by=by, **some('living'))
+            i = ch.add('person', name=o['name'], said_by=by, **some('living'), **(dict(sees='held') if self.keep else {}))
+            if self.keep:
+                ch.add('waits_person', id=i, account_id=self.keep)
         elif what == 'fact':
             src = self.source(o.get('source') or self.source_title or f'Told by {by}')
             other = self.person(o['other']) if o.get('other') else None
@@ -308,6 +316,12 @@ class Writer:
             self.same(self.person(need('keep')), self.person(need('gone')), by)
         elif what in ('hold', 'release'):
             t = where(ch.db, need('id'), OPENS)
+            if o['id'] in self.shut:      # only the one who added it opens it, on the page "New photos"
+                raise Stop(f"There is no record with the id {o['id']}.")
+            if t == 'item':
+                from . import held      # it uses this file too
+                for x in held.together(ch.db, o['id'], what == 'release'):
+                    ch.set('item', x, sees='held' if what == 'hold' else 'family')
             ch.set(t, o['id'], sees='held' if what == 'hold' else 'family')
         elif what == 'wrong':
             t = where(ch.db, need('id'), ('fact', 'item_person', 'story', 'question', 'thing_fact', 'item_thing'))
@@ -486,14 +500,14 @@ class Writer:
         ch.take_out('thing', gone)
 
 
-def run(store, data):
+def run(store, data, own=(), keep=None):
     if isinstance(data, list):
         data = dict(records=data)
     if not isinstance(data, dict) or not isinstance(data.get('records'), list):
         raise Stop('The file is {"said_by": "...", "records": [...]}. See: mementa.py write --help')
     n = 0
     with store.change(f"written down for {data.get('said_by') or 'the family'}") as ch:
-        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'), data.get('source_item'))
+        w = Writer(store, ch, data.get('said_by'), data.get('source'), data.get('link'), data.get('source_item'), own, keep)
         for n, o in enumerate(data['records'], 1):
             try:
                 w.do(o)
@@ -514,7 +528,7 @@ def faces(store, data):
     with store.change('add groups of faces') as ch:
         for f in data['faces']:
             r = store.one('SELECT id FROM item WHERE path=? OR id=?', f['item'], f['item'])
-            if not r:
+            if not r or store.one('SELECT 1 FROM waits WHERE item_id=?', r[0]):
                 raise Stop(f'There is no file {f["item"]}. Nothing was written.')
             label(ch, data['program'], f'group {f["group"]}', r[0], json.dumps(f['box']))
     return len(data['faces'])

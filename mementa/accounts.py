@@ -150,6 +150,15 @@ def mine(store, i):
     return {r[0] for r in store.all(PHOTOS.format('JOIN added a ON a.id=i.id') + ' AND a.account_id=?', i)} if i else set()
 
 
+# the files that wait for the one who added them, and may be asked about: not those that stay private
+WAITING = "SELECT w.item_id FROM waits w JOIN added d ON d.id=w.item_id AND d.account_id=w.account_id WHERE w.done=0 AND w.choice IS NOT 'private'"
+
+
+def asked(store, i):
+    """the photos whose faces this account is asked about: those on the pages, and its own that still wait"""
+    return mine(store, i) | {r[0] for r in store.all(f"SELECT id FROM item WHERE kind='photo' AND missing=0 AND id IN ({WAITING} AND w.account_id=?)", i)} if i else set()
+
+
 def nobodys(store):
     """the photos of which nobody said who added them"""
     return {r[0] for r in store.all(PHOTOS.format('') + ' AND i.id NOT IN (SELECT id FROM added)')}

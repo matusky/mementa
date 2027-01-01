@@ -125,7 +125,7 @@ function someone(c, start = '') {
     add(el('div', 'end'), button(c ? 'Add, and name this face' : 'Add', keep, 'go'))); n.focus()
 }
 
-const home = () => Z.home && button('Archive', () => { location.href = Z.home })
+const home = () => Z.home && button(Z.new ? 'New photos' : 'Archive', () => { location.href = Z.home })
 function overview() {
   if (!Z.mine) return people()
   clear(); const left = openOnes(), done = Z.cards.length - left; head('', home(), button('People', people)); told()

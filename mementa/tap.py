@@ -2,8 +2,8 @@
 A tap says who it is; a tap beside the boxes adds a face that the program missed. What was said goes into the archive at once, as one change, and Undo takes it back.
 The question mark is the program's, and it is written down nowhere: a name is known only after the person pressed."""
 import contextlib, hashlib, json, math, re
-from . import accounts, faces, site, who
-from .store import Stop, short
+from . import accounts, faces, site, waits, who
+from .store import Stop, same, short
 
 MAY = ('state', 'photo', 'save', 'undo')
 CHANGED = 'The names here were changed somewhere else. Please look again.'
@@ -27,8 +27,10 @@ class Tap:
         return s.one('SELECT coalesce((SELECT name FROM person p WHERE p.id=a.person_id), a.name) FROM account a WHERE a.id=?', self.account)[0]
 
     def here(self, s, o):
-        i = o.get('item')
-        if not isinstance(i, str) or i not in accounts.mine(s, self.account):
+        i, mine = o.get('item'), accounts.mine(s, self.account)
+        if isinstance(i, str) and i not in mine and s.one("SELECT 1 FROM item WHERE id=? AND sees<>'held'", i):      # the page shows a file once, maybe with the record of somebody else
+            i = next((r['id'] for r in same(s.db, i) if r['id'] in mine), None)
+        if not isinstance(i, str) or i not in mine:
             raise Stop('This is not here.')
         return i
 
@@ -72,7 +74,7 @@ class Tap:
     def shown(self, s, i, **more):
         l = self.faces(s, i)
         open_ = {r[0] for r in s.all("SELECT id FROM person WHERE sees<>'held'")}
-        return dict(mark=self.mark(l), faces=[{k: f[k] for k in ('box', 'who', 'how', 'like', 'add') if f.get(k) or k == 'how'} for f in l], who=site.who_in(s.all('SELECT * FROM item_person WHERE item_id=? ORDER BY rowid', i), open_), back=bool(self.done.get(i)), **more)
+        return dict(mark=self.mark(l), faces=[{k: f[k] for k in ('box', 'who', 'how', 'like', 'add') if f.get(k) or k == 'how'} for f in l], who=site.who_in(site.who_on(s.db, i), open_), back=bool(self.done.get(i)), **more)
 
     # ---- what the page may ask for ----
     def state(self, o):
@@ -80,7 +82,7 @@ class Tap:
         with self.work.store() as s:
             w = who.Who(self.work, self.account)
             w.look(s, {})
-            return dict(mine=sorted(accounts.mine(s, self.account)), people=[dict(id=p['id'], call=p['call'], full=p['full'], line=p['line'] or p.get('hint') or '', also=p['also'], pic=p['pics'][-1][0] if p['pics'] else None) for p in w.people()])
+            return dict(mine=sorted({w.at.get(i, i) for i in accounts.mine(s, self.account)}), people=[dict(id=p['id'], call=p['call'], full=p['full'], line=p['line'] or p.get('hint') or '', also=p['also'], pic=p['pics'][-1][0] if p['pics'] else None) for p in w.people()])
 
     def photo(self, o):
         with self.work.store() as s:
@@ -96,7 +98,7 @@ class Tap:
             if o.get('mark') != self.mark(l):
                 return self.shown(s, i, wrong=CHANGED)
             b = None if do == 'right' else box(o.get('box'))
-            people = {r['id']: r['name'] for r in s.all("SELECT id, name FROM person WHERE sees<>'held'")}
+            people = {r['id']: r['name'] for r in s.all("SELECT id, name FROM person WHERE sees<>'held' OR id IN (SELECT id FROM waits_person WHERE account_id=?)", self.account)}      # also somebody that this person named on a photo that still waits
             if person and person not in people:
                 raise Stop('This person is not here any more.')
             if name:
@@ -127,6 +129,7 @@ class Tap:
                             ch.add('not_them', item_id=i, box=json.dumps(f['box']), said_by=by)
                         if do == 'off' and f['who']:      # the program must not ask for this name again
                             ch.add('not_them', item_id=i, box=json.dumps(f['box']), person_id=f['who'], said_by=by)
+                waits.settle(ch)      # this photo is open, so who is on it is too
                 number, wrote = ch.id, ch.seq
             if wrote:
                 self.done.setdefault(i, []).append((number, made if new else None))

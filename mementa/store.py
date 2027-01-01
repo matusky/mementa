@@ -6,6 +6,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = ('change', 'change_row')
 
 
+# The same file can be here for two people, each with a record of their own (waits.py): the sum of the second one has a word behind it
+SUM = 'substr(sha256, 1, 64)'
+# what waits for somebody else, or is kept private by them. ?: the account that asks, or None for whoever is at the computer
+SECRET = 'SELECT item_id FROM waits WHERE account_id IS NOT NULL AND account_id IS NOT ?'
+
+
+def same(db, item):
+    """the other records of the same file: [row]"""
+    s = db.execute('SELECT sha256 FROM item WHERE id=?', (item,)).fetchone()
+    return [r for r in db.execute("SELECT * FROM item WHERE sha256>=?1 AND sha256<?1||'!' ORDER BY rowid", (s[0][:64],)).fetchall() if r['id'] != item] if s else []
+
+
 class Stop(Exception):
     """A step that cannot be done. The text says why, in plain words."""
 
@@ -34,6 +46,8 @@ class Store:
         self.db.execute('PRAGMA foreign_keys=ON')
         self.db.execute('PRAGMA trusted_schema=ON')
         self.now = None
+        self.adds = None      # who adds what the importer finds now: a function, path -> the account or None. Then new photos and films wait (waits.py)
+        self.sent = {}      # the files that came in just now, through the page or with a folder: {path: account or None}
         self.db.create_function('in_a_change', 0, lambda: 1 if self.now else 0)
         if new:
             self._more('schema.sql', 1)
@@ -47,6 +61,8 @@ class Store:
             self._more('schema-5.sql', 5)
         if self.one('PRAGMA user_version')[0] < 6:
             self._more('schema-6.sql', 6)
+        if self.one('PRAGMA user_version')[0] < 7:
+            self._more('schema-7.sql', 7)
         self.cols = {t: [r['name'] for r in self.db.execute(f'PRAGMA table_info({t})')] for t in self._tables()}
 
     def _more(self, file, version):
