@@ -487,9 +487,9 @@ class Pets:
             raise ValueError
         with self.work.store() as s:
             items = self.work.data.get('items', {})
-            at = site.shown(s.db)
+            once = site.shown(s.db)
             l = [dict(id=i, src='../../m/' + items[i]['s'], date=items[i].get('date'), title=items[i].get('title'))
-                 for i in self.unmarked(s) if at.get(i) == i and items.get(i, {}).get('s')]
+                 for i in self.unmarked(s) if once.get(i) == i and items.get(i, {}).get('s')]
         return dict(pictures=l[at:at + 60], left=max(0, len(l) - at - 60))
 
     def unmarked(self, s):
