@@ -33,6 +33,18 @@ Until the keeper says yes, they see the family as it is, with full names.
 
 `python3 mementa.py looks "Kate Lowell"` prints the family through Kate's eyes, and which names you should still ask her for.
 
+## What nobody sees
+
+Some things you may not want on the pages at all. Tell your AI "hold this photo back", and it writes `{"do": "hold", "id": "<id>"}` (`mementa.py write --help`). Photos that are hidden in iCloud come in like that. Nobody sees them then: not on your own pages, not in the search, and not in a new copy for a web host.
+
+To see what is held back, start `python3 mementa.py serve` and press "Held back", beside "Who may look". The page shows every photo, film, document, and recording that is held, by day, the newest first, and after them the people, facts, and stories. "Release" opens one thing or a whole day to everybody who opens your site. "Undo" takes that back. For seven days you can also do that at the end of the page.
+
+- **The page is only on the computer that holds the archive.** No copy for a web host has the page, a count, or a word of it.
+- **It is not a lock.** Anybody who sits at this computer while `serve` runs can open the page, and the files lie in the folder of the archive as before.
+- **It cannot call back what is out.** A copy that you made before you held a photo still has the photo. Make the copy again, upload it, and take the old one off.
+- **It changes no words.** A story, a question, or a note that speaks of a held photo stays as it is. Hold the story too.
+- **It is nobody or everybody.** Mementa cannot open a photo for some people only. A copy for one person (below) leaves out the other side of the family, by the tree and not by your choice for each photo.
+
 ## What do you call them?
 
 Mementa makes "Aunt" and "Uncle" from the tree, also for those who married in. Cousins, sisters, brothers, and children have their first names. It does not guess what you call your parents and grandparents. Until somebody says it, it shows the full name.

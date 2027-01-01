@@ -304,7 +304,7 @@ const V = {
     if (!by.get()) return who('Who keeps this archive?', () => V.held()); top_('Held back'); const head = h('p', { class: 'held-count' }), days = h('div'), rest = h('div'), ago = h('div'), at = new Map(); let D = await ask('held');
     const pic = (x, one) => {
       const words = h('span', { class: 'no-pic' }, x.gone ? 'The file is not here now' : { photo: 'Photo', film: 'Film', letter: 'Document', recording: 'Recording' }[x.kind]), to = `held/whole/${x.id}`;
-      const see = x.gone ? words : h('a', { href: to, target: '_blank', rel: 'noreferrer', 'aria-label': 'Open ' + x.name }, x.kind === 'recording' ? words : h('img', { src: `held/small/${x.id}`, alt: '', loading: 'lazy', onerror: e => e.target.replaceWith(words) }));
+      const see = x.gone ? words : h('a', { href: to, target: '_blank', rel: 'noreferrer', 'aria-label': 'Open ' + x.name }, !x.pic ? words : h('img', { src: `held/small/${x.id}`, alt: '', loading: 'lazy', onerror: e => e.target.replaceWith(words) }));
       return h('li', {}, see, h('span', { class: 'name' }, x.name), (x.kind === 'film' || x.copy) && h('span', { class: 'soft' }, x.kind === 'film' ? 'Film' : 'A repaired copy. It opens with its original.'), one && !x.copy && h('button', { 'aria-label': 'Release only ' + x.name, onclick: one }, 'Release only this one'));
     };
     /** one day, or the words. note: what was just released here */
@@ -325,10 +325,10 @@ const V = {
       now.forEach((g, n) => { const e = section(g.id); at.get(g.id).g = g; if (days.children[n] !== e) days.insertBefore(e, days.children[n] || null); draw(g.id, e, g.day, g.says, g.files, thumbs); });
       const e = section('rest'), r = at.get('rest'); if (D.rest.length || r.note) { rest.append(e); draw('rest', e, 'Words that are held back', '', D.rest, lines); } else e.remove();
       const noted = new Set([...at.values()].map(o => o.note && o.note.change)), l = D.lately.filter(c => !noted.has(c.change));
-      put(head, D.count ? `${D.says[0].toUpperCase() + D.says.slice(1)}. Nobody sees ${D.count === 1 ? 'it' : 'them'} on the pages, and no copy for a web host has ${D.count === 1 ? 'it' : 'them'}.` : 'No photo and no film is held back.');
+      put(head, D.count ? `${D.says[0].toUpperCase() + D.says.slice(1)}. Nobody sees ${D.count === 1 ? 'it' : 'them'} on the pages, and no new copy for a web host gets ${D.count === 1 ? 'it' : 'them'}.` : 'No photo and no film is held back.');
       put(ago, l.length > 0 && h('section', { class: 'day' }, h('h2', {}, 'Released in the last days'), h('ul', { class: 'lines' }, l.map(c => h('li', {}, c.why, h('div', { class: 'row small' }, h('button', { onclick: safely(async q => { q.currentTarget.disabled = true; try { await ask('held_undo', { change: c.change }); } finally { await fresh(); } }) }, 'Hold back again')))))));
     }
-    await fresh(true); show(h('div', { class: 'held' }, h('h1', {}, 'Held back'), head, h('p', { class: 'soft narrow' }, 'This page is only on this computer. What you release is open to everybody who opens your site. A copy on a web host stays as it is until you make it again.'), days, rest, ago));
+    await fresh(true); show(h('div', { class: 'held' }, h('h1', {}, 'Held back'), head, h('p', { class: 'soft narrow' }, 'This page is only on this computer. What you release is open to everybody who opens your site. A copy that is on a web host already stays as it is until you make it again and upload it: it can still have what you held back later.'), days, rest, ago));
   },
 
   // ---- repair ----

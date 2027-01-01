@@ -6,7 +6,7 @@ from .dates import say
 from .store import Stop
 from .write import OPENS, where
 
-KINDS = ('photo', 'film', 'letter', 'recording')
+KINDS = dict(photo='photo', film='film', letter='document', recording='recording')
 REST = dict(person='A person', fact='A fact', source='A source', story='A story', thing='A thing or a pet', thing_fact='A fact')
 making = threading.Semaphore(2)      # a page with many pictures asks for all of them at once
 
@@ -17,9 +17,14 @@ def shut(db):
     return {r['id']: r for r in db.execute("SELECT * FROM item ORDER BY path") if r['id'] not in open_}
 
 
+def looks(r):
+    """is it a picture, or a document that is one?"""
+    return r['kind'] == 'photo' or r['kind'] == 'letter' and not r['path'].lower().endswith(('.txt', '.md', '.pdf', '.docx'))
+
+
 def count(l):
     """3 photos and 1 film"""
-    n = [(sum(r['kind'] == k for r in l), k) for k in KINDS]
+    n = [(sum(r['kind'] == k for r in l), w) for k, w in KINDS.items()]
     t = [f'{a} {k}{"s" * (a > 1)}' for a, k in n if a]
     return ' and '.join(filter(None, (', '.join(t[:-1]), *t[-1:])))
 
@@ -47,7 +52,7 @@ def see(store):
         k, label = day(r['date'])
         g = groups.setdefault((k, label), dict(key=k, day=label, files=[]))
         # copy: nobody held this one. It is a repaired copy of a picture that is held, and opens with it
-        g['files'].append(dict(id=r['id'], kind=r['kind'], name=r['title'] or os.path.basename(r['path']), copy=r['sees'] != 'held', gone=bool(r['missing'])))
+        g['files'].append(dict(id=r['id'], kind=r['kind'], name=r['title'] or os.path.basename(r['path']), copy=r['sees'] != 'held', pic=looks(r) or r['kind'] == 'film', gone=bool(r['missing'])))
     out = sorted(sorted(groups.values(), key=lambda g: g['day']), key=lambda g: g['key'], reverse=True)
     for g in out:
         g['says'] = count(g['files'])
@@ -110,10 +115,9 @@ def file(r, a, size):
     def made(f, make):      # the same small files that the pages would use
         with making:
             return f if os.path.exists(f) or make(f) else None
-    picture_ = r['kind'] == 'photo' or r['kind'] == 'letter' and ext not in ('.txt', '.md', '.pdf', '.docx')
     if size == 'small':
-        return made(c + '-s.jpg', lambda f: picture.smaller(src, f, 640)) or (src if ext in site.SHOWS else None) if picture_ else made(c + '-f.jpg', lambda f: picture.still(src, f)) if r['kind'] == 'film' else None
-    if picture_ and ext not in site.SHOWS:
+        return made(c + '-s.jpg', lambda f: picture.smaller(src, f, 640)) or (src if ext in site.SHOWS else None) if looks(r) else made(c + '-f.jpg', lambda f: picture.still(src, f)) if r['kind'] == 'film' else None
+    if looks(r) and ext not in site.SHOWS:
         return made(c + '-b.jpg', lambda f: picture.smaller(src, f, 2000))
     if ext in site.ODD:
         return made(c + '-w.mp4', lambda f: picture.plays_everywhere(src, f)) or src
