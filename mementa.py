@@ -90,6 +90,15 @@ def allow(s, what, value, by):
             ch.burn(lambda t, x: False, clean)
 
 
+def version():
+    """The day of this Mementa, and after three months a word to look for a newer one. It asks nothing on the internet."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'VERSION')) as f: day = f.read().strip()
+        old = time.time() - time.mktime(time.strptime(day, '%Y-%m-%d')) > 92 * 86400
+    except (OSError, ValueError): return 'This Mementa has no date. Look at https://mementa.ai/start for a newer one.'
+    return f'Mementa of {day}.' + (' That is more than three months ago. Look at https://mementa.ai/start for a newer one.' if old else '')
+
+
 def status(s):
     n = lambda sql: s.one(sql)[0]
     print(f"{s.one('SELECT value FROM setting WHERE id=?', 'title')[0]}: {n('SELECT count(*) FROM person WHERE id NOT IN (SELECT id FROM waits_person)')} people, {n('SELECT count(*) FROM fact WHERE person_id NOT IN (SELECT id FROM waits_person) AND (other_id IS NULL OR other_id NOT IN (SELECT id FROM waits_person))')} facts, {n('SELECT count(*) FROM thing')} things and pets, {n('SELECT count(*) FROM story')} stories")
@@ -98,6 +107,7 @@ def status(s):
     for what, words in (('pictures', 'look at pictures'), ('words', 'read letters and transcripts'), ('faces', 'let a program on this computer measure faces'), ('papers', 'let a program on this computer mark new photos of papers, hospitals and bathrooms'), ('sexual', 'let a program on this computer mark new photos that may be sexual')):
         r = s.one('SELECT * FROM setting WHERE id=?', 'may see ' + what)
         print(f"  May the AI {words}? " + (f"{r['value']}, said {r['said_by']}" if r else 'NOT ASKED YET. That means no.'))
+    print('  ' + version())
     print('  Tools here: ' + (', '.join(t for t in tools.CATALOG if tools.ready(t)) or 'none') + '. mementa.py tools shows them all')
     n_ = len(propose.waiting(s))
     if n_:
