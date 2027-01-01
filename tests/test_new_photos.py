@@ -64,7 +64,7 @@ class New(Archive):
             for i in (a, b, c, self.old):
                 for size in ('small', 'whole'):
                     for m in ('GET', 'HEAD'): want(n, f'{size} {i}', p.go(m, f'/live/new/{size}/{i}')[0], 200 if i in own[n] else 404)
-                    want(n, f'held {size} {i}', p.go('GET', f'/live/held/{size}/{i}')[0], 404); want(n, 'from elsewhere', p.go('GET', f'/live/new/{size}/{i}', Sec_Fetch_Site='cross-site')[0], 403)
+                    want(n, f'held {size} {i}', p.go('GET', f'/live/held/{size}/{i}')[0], 404); want(n, 'from elsewhere', p.go('GET', f'/live/new/{size}/{i}', Sec_Fetch_Site='cross-site')[0], 403); want(n, 'a link elsewhere', p.go('GET', f'/live/new/{size}/{i}', Sec_Fetch_Site='cross-site', Sec_Fetch_Mode='navigate', Sec_Fetch_Dest='document')[0], 403)
                 if i not in own[n]:
                     for o in (dict(item=i, choice='family'), dict(item=i, choice=None)): want(n, f'say {i}', p.post('new/say', o)[0], 400)
                     p.post('new/show', dict(items=[i])); want(n, f'show {i}', self.sees(i), 'family' if i == self.old else 'held')
@@ -81,7 +81,7 @@ class New(Archive):
         self.assertEqual(wrong, []); self.assertGreater(asked, 500); self.assertEqual([self.sees(i) for i in (a, b, c)], ['held'] * 3)
 
     def test_no_sign_in_the_pages_the_commands_or_a_copy(self):
-        _, (a, b) = self.bring(self.rosa, 'the red gate', 'the red gate 2'); new = self.named(a)
+        was = questions.ask(self.s); _, (a, b) = self.bring(self.rosa, 'the red gate', 'the red gate 2'); self.assertEqual(questions.ask(self.s), was, 'not one question more, and no other number'); new = self.named(a)
         for make in (lambda: command.build(self.s, self.a), lambda: command.host(self.s, self.a, self.a + '-web', 'Rosa')):
             with quiet(): make()
         self.addCleanup(__import__('shutil').rmtree, self.a + '-web', True)
@@ -110,8 +110,11 @@ class New(Archive):
         self.assertEqual(self.rosa.post('who/back', dict(person=i))[0], 200); self.assertIsNone(self.s.one('SELECT 1 FROM person WHERE id=?', i)); self.assertEqual(self.s.all('SELECT 1 FROM waits_person'), [])
 
     def test_a_name_on_a_waiting_photo_helps_nobody_else(self):
-        _, (a,) = self.bring(self.rosa, 'one'); self.named(a); also = set().union(*waits.own(self.s.db, self.acc['rosa']))
+        _, (a,) = self.bring(self.rosa, 'one'); new = self.named(a); also = set().union(*waits.own(self.s.db, self.acc['rosa']))
         self.assertEqual(faces.people(self.s), {}); self.assertEqual(list(faces.people(self.s, also)), [a])
+        with self.s.change('the new name on an old photo') as ch: ch.add('item_person', item_id=self.old, person_id=new, role='in', sure='told', said_by='Rosa', box=json.dumps(RIGHT))
+        self.assertEqual(faces.people(self.s), {}, 'a name that waits is nobody else\'s guess, also on a photo that everybody sees'); self.assertEqual(set(faces.people(self.s, also)), {a, self.old})
+        with self.s.change('as it was') as ch: ch.take_out('item_person', self.s.one('SELECT id FROM item_person WHERE item_id=?', self.old)[0])
         with mock.patch.object(tools, 'need'), mock.patch.object(tools, 'helper', return_value=[]) as h: pathlib.Path(faces.keep(self.s)).mkdir(parents=True, exist_ok=True); faces.find(self.s, lambda *_: 0)
         self.assertEqual([(x['id'], x['known'], x['of']) for x in h.call_args[0][2]['items']], [(a, [], self.acc['rosa'])])
         with self.s.change('private') as ch: ch.set('waits', self.s.one('SELECT id FROM waits')[0], choice='private')
