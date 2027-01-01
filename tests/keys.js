@@ -72,7 +72,7 @@ async function load(FAMILY, hash, site, me) {
     },
   }
   window.window = window
-  if (TODAY) window.Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2030, TODAY.slice(0, 2) - 1, +TODAY.slice(3)) } }      // for the page it is this day
+  if (TODAY) window.Date = class extends Date { constructor(...a) { a.length ? super(...a) : super(2032, TODAY.slice(0, 2) - 1, +TODAY.slice(3)) } }      // for the page it is this day, in a year that has a 29 February
   window.document.head.append = e => {      // a script of the site: it runs, or it is not there
     let there = true; try { vm.runInContext(fs.readFileSync(site + '/' + e.attrs.src, 'utf8'), window) } catch { there = false }
     setTimeout(there ? e.onload : e.onerror)
