@@ -24,10 +24,10 @@ Can you run commands and read files on their computer? If not (many chat pages c
 Look for the folder `mementa` in their home folder.
 
 - It is there and has `mementa.py` in it: look at its file `VERSION`.
-  - No such file, or a date before 2027-01-02: tell them "There is a newer Mementa than yours. New photos now wait until you have looked through them, and it closes an older privacy gap. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
+  - No such file, or a date before 2027-01-03: tell them "There is a newer Mementa than yours. New photos now wait until you have looked through them, two photos with the same name stay apart, and an older privacy gap is closed. I load it now; your archive stays as it is." Stop `serve` if it runs. Load it with the two commands below, in their home folder: they replace the program's own files in `mementa`. The family's pictures and records are in another folder, `Family Archive`. Then run `python3 mementa.py build`.
   - Otherwise work in it, and do not load it again.
 - Then, if `python3 mementa.py status` shows an archive in it, go to "Going on with an archive that is there already".
-- It is not there: tell them in one sentence that you load Mementa (free, MIT license, about 5 MB) from mementa.ai into a new folder `mementa`. Then, in their home folder:
+- It is not there: tell them in one sentence that you load Mementa (free, MIT license, about 13 MB) from mementa.ai into a new folder `mementa`. Then, in their home folder:
 
 ```
 curl -fL -o mementa.zip https://mementa.ai/mementa.zip
@@ -74,7 +74,7 @@ Ask where their things are. Start small: one box or one album, about 20 to 100 p
 | `letters` | letters and every other document: `.pdf`, `.docx` (Word), `.txt`, `.md`, or scans |
 | `recordings` | interviews, tapes; the words beside the sound under the same name: `tape 1.m4a` and `tape 1.vtt` |
 | `tree` | a tree from any program or site, saved as GEDCOM (`.ged`) |
-| `takeout` | Google Photos: they make the export at takeout.google.com, you unpack it here |
+| `takeout` | Google Photos: they make the export at takeout.google.com, you unpack it here. A note in a later export does not find a picture that came with an earlier one: that picture, or a new edited copy of it, can stay without a date |
 
 Or let the program copy: `python3 mementa.py add --from "<folder>"` takes what is new from a scanner's folder, a stick, or an unpacked Google or iCloud export, and leaves out what is there already. With `--scan` for scans of old prints: then the camera's day is not taken as the day of the picture.
 
