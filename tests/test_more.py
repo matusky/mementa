@@ -147,6 +147,11 @@ class Adding(Archive):
         self.send('d.zip', self.zip({'P/open.jpg': one + b'5'})); self.read()
         self.assertEqual([os.path.basename(x['path']) for x in self.s.all("SELECT * FROM item WHERE sees='family'")], ['open.jpg'])
 
+    def test_a_film_hidden_at_apple_from_a_folder(self):
+        d = pathlib.Path(self.t, 'ic', 'Photos'); d.mkdir(parents=True); (d / 'v.MOV').write_bytes(b'film'); (d / '1.JPG').write_bytes(PHOTO.read_bytes())
+        (d / 'Photo Details.csv').write_text('imgName,fileChecksum,favorite,hidden,deleted,originalCreationDate\nv.MOV,x,no,yes,no,"Saturday June 3,2023 4:32 PM GMT"\n'); bring.folder(self.s, str(d.parent), lambda x: None); self.read()
+        self.assertEqual({os.path.basename(x['path']): x['sees'] for x in self.s.all('SELECT * FROM item')}, {'v.MOV': 'held', '1.JPG': 'family'})
+
     def test_a_scanner_again_and_again(self):
         d = pathlib.Path(self.t, 'scans'); d.mkdir(); (d / '1.jpg').write_bytes(PHOTO.read_bytes()); said = []
         bring.folder(self.s, str(d), said.append); self.read(); (d / '2.jpg').write_bytes(OTHER.read_bytes()); bring.folder(self.s, str(d), said.append); self.read()

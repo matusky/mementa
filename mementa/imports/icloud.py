@@ -18,7 +18,7 @@ def by_name(item):
     top = lambda p: re.sub(r' \d+$', '', p.split('/')[1]) if p.count('/') > 1 else ''
     names = {}
     for p, r in item.items():
-        if p.startswith('photos/'):
+        if p.startswith(('photos/', 'films/')):      # a film of an unpacked export lies in films/
             b, e = os.path.splitext(os.path.basename(p))
             for k in {key(b + e), key(re.sub(r' \d+$', '', b) + e)}:
                 names.setdefault(k, []).append((top(p), r))
