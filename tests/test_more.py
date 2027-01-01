@@ -123,10 +123,10 @@ class Adding(Archive):
     def test_many_at_the_same_time(self):
         pics = [PHOTO.read_bytes() + bytes([n]) for n in range(24)]; go = threading.Barrier(24)
         def one(n):
-            s = type(self.s)(self.a); go.wait(); z = self.zip({'Takeout/Google Photos/T/a.jpg': pics[n]}) if n % 2 else pics[n]
+            s = Store(self.a + '/archive.sqlite'); go.wait(); z = self.zip({'Takeout/Google Photos/T/a.jpg': pics[n]}) if n % 2 else pics[n]
             bring.receive(s, io.BytesIO(z), len(z), 'takeout-x.zip' if n % 2 else 'a.jpg')
         t = [threading.Thread(target=one, args=(n,)) for n in range(24)]; [x.start() for x in t]; [x.join() for x in t]
-        self.assertEqual(sorted(self.kept().values()), sorted(pics))
+        self.assertEqual(len(self.kept()), 24); self.assertEqual(set(self.kept().values()), set(pics))
 
     def test_the_parts_of_two_exports_do_not_mix(self):
         g = 'Takeout/Google Photos/T/'; js = lambda n, t: json.dumps({'title': n, 'photoTakenTime': {'timestamp': t}}); A, B = PHOTO.read_bytes(), OTHER.read_bytes()
