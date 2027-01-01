@@ -12,7 +12,8 @@ WHOSE = '(account_id IS NULL OR account_id=?)'      # who is not signed in has o
 
 
 def rows(db, acc, done=None):
-    return db.execute(f"SELECT w.*, i.kind, i.path, i.title, i.date, i.missing FROM waits w JOIN item i ON i.id=w.item_id WHERE {WHOSE.replace('account_id', 'w.account_id')} {'' if done is None else f'AND w.done={int(done)}'} ORDER BY w.at, replace(coalesce(i.date, '9999'), 'about ', ''), i.path", (acc,)).fetchall()
+    """in the order of the day of the photo and the path of this person's own file. Not of the second in which it came: two uploads in one second would stand otherwise than two in different ones"""
+    return db.execute(f"SELECT w.*, i.kind, i.path, i.title, i.date, i.missing FROM waits w JOIN item i ON i.id=w.item_id WHERE {WHOSE.replace('account_id', 'w.account_id')} {'' if done is None else f'AND w.done={int(done)}'} ORDER BY replace(coalesce(i.date, '9999'), 'about ', ''), i.path", (acc,)).fetchall()
 
 
 def others(db, acc):

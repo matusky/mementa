@@ -186,13 +186,19 @@ class New(Archive):
     def test_the_same_photo_says_no_more_than_a_new_one(self):
         one, film, other, film2 = OTHER.read_bytes() + b'one', b'\0\0\0\x18ftypmp42 one', OTHER.read_bytes() + b'two', b'\0\0\0\x18ftypmp42 two'
         self.told(self.rosa, a_jpg=one, f_mp4=film); self.told(self.rosa, box_zip=self.box(z_jpg=one + b'z', y_mp4=film + b'y')); kept = self.files(self.rosa)[0]; self.rosa.post('new/say', dict(item=kept, choice='private')); self.rosa.post('new/show', dict(items=[kept])); rosa = self.rosa.post('new/state')[1]
+        def at(step):
+            n = iter(range(10 ** 6)); return mock.patch('mementa.imports.folder.time', mock.Mock(time=lambda: 1_800_000_000 + step * next(n)))      # all in one second, or each in another one: the order may not hang on it
+        def told(p, **files):
+            with at(0 if p is self.sam else 7): r = self.told(p, **files)
+            own = [tuple(x) for x in self.s.all("SELECT coalesce(replace(i.date, 'about ', ''), '9999'), i.path, i.id FROM item i JOIN waits w ON w.item_id=i.id WHERE w.account_id=? AND w.done=0", self.acc['sam' if p is self.sam else 'ben'])]
+            self.assertEqual(self.files(p), [i for *_, i in sorted(own)], 'the day of the photo, then the path of their own file'); return r
         plain = lambda x: json.loads(json.dumps(x).replace('Sam', 'X').replace('Ben', 'X').replace('sam', 'x').replace('ben', 'x'))      # Sam adds what Rosa has, under the same names. Ben adds what nobody has
-        self.assertEqual(plain(self.told(self.sam, a_jpg=one, f_mp4=film)), plain(self.told(self.ben, a_jpg=other, f_mp4=film2)))
-        self.assertEqual(plain(self.told(self.sam, box_zip=self.box(z_jpg=one + b'z', y_mp4=film + b'y'))), plain(self.told(self.ben, box_zip=self.box(z_jpg=other + b'z', y_mp4=film2 + b'y'))))
+        self.assertEqual(plain(told(self.sam, a_jpg=one, f_mp4=film)), plain(told(self.ben, a_jpg=other, f_mp4=film2)))
+        self.assertEqual(plain(told(self.sam, box_zip=self.box(z_jpg=one + b'z', y_mp4=film + b'y'))), plain(told(self.ben, box_zip=self.box(z_jpg=other + b'z', y_mp4=film2 + b'y'))))
         note = json.dumps({'title': 'a.jpg', 'photoTakenTime': {'timestamp': '553132800'}}).encode(); google = lambda b: self.box(**{'Takeout/Google Photos/T/a_jpg': b, 'Takeout/Google Photos/T/a_jpg_supplemental-metadata_json': note}); apple = lambda b, hidden: self.box(**{'IMG 1_jpg': b, 'Photo Details_csv': f'imgName,hidden,originalCreationDate\nIMG 1.jpg,{hidden},\n'.encode()})
         n = 'takeout-20270101T101010Z-1-001_zip'; self.told(self.rosa, **{n: google(one + b'g')}); self.told(self.rosa, i_zip=apple(one + b'i', 'yes')); self.assertIn('hidden', json.dumps([f['marks'] for f in self.rosa.post('new/state')[1]['files']])); rosa = self.rosa.post('new/state')[1]
-        self.assertEqual(plain(self.told(self.sam, **{n: google(one + b'g')})), plain(self.told(self.ben, **{n: google(other + b'g')}))); self.assertEqual(plain(self.told(self.sam, i_zip=apple(one + b'i', 'no'))), plain(self.told(self.ben, i_zip=apple(other + b'i', 'no')))); self.assertNotIn('hidden', json.dumps([f['marks'] for f in self.sam.post('new/state')[1]['files']]), 'the list of one says nothing about the pictures of another')
-        d = pathlib.Path(self.a, 'originals/photos/box of Ben'); d.mkdir(); (d / 'IMG 1.jpg').write_bytes(other + b'by command'); self.s.adds = lambda p: self.acc['ben']
+        self.assertEqual(plain(told(self.sam, **{n: google(one + b'g')})), plain(told(self.ben, **{n: google(other + b'g')}))); self.assertEqual(plain(told(self.sam, i_zip=apple(one + b'i', 'no'))), plain(told(self.ben, i_zip=apple(other + b'i', 'no')))); self.assertNotIn('hidden', json.dumps([f['marks'] for f in self.sam.post('new/state')[1]['files']]), 'the list of one says nothing about the pictures of another')
+        d = pathlib.Path(self.a, 'originals/photos/iCloud 7'); d.mkdir(); (d / 'IMG 1.jpg').write_bytes(other + b'by command'); self.s.adds = lambda p: self.acc['ben']
         with quiet(): command.add(self.s, self.a)
         self.s.adds = None; self.assertNotIn('hidden', json.dumps([f['marks'] for f in self.ben.post('new/state')[1]['files']]))
         self.assertEqual(len(self.files(self.sam)), 6); self.assertEqual(self.rosa.post('new/state')[1], rosa, 'and nothing changes for her'); self.assertEqual(self.told(self.out, a_jpg=one)[1], dict(new=1, waits=True), 'nobody signed in')
