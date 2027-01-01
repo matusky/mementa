@@ -198,7 +198,7 @@ def account(s, name, photos, yes=False):
         print(f'{accounts.give(s, accounts.trusted(s, name), sorted(l)) if l else 0} photos are written down as added by {name}. What somebody else added stays theirs.')
     elif name and not yes:
         print(f'For {name} alone, and only once: start mementa.py serve, and put this behind the address that it gives:\n  live/#in/{accounts.link(s, name)}\nThere {name} chooses a passcode. An old one stops working.')
-    for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id) n FROM account a ORDER BY a.name'):
+    for r in s.all('SELECT a.*, (SELECT count(*) FROM added d WHERE d.account_id=a.id AND d.id NOT IN (SELECT item_id FROM waits)) n FROM account a ORDER BY a.name'):
         print(f"{r['name']}: added {r['n']} files. {'Has a passcode.' if r['lock'] and r['known'] else 'Made on the page; nobody has said yet who it is. When it is ' + r['name'] + ': mementa.py account ' + json.dumps(r['name'], ensure_ascii=False) + ' --yes' if r['lock'] else 'Has no passcode yet. A link for it: mementa.py account ' + json.dumps(r['name'], ensure_ascii=False)}")
     rest = len(accounts.nobodys(s))
     if rest:
@@ -321,18 +321,18 @@ def main():
         raise Stop(f'There is no archive in {a}. Make one: mementa.py new --title "..."')
     s = Store(a + '/archive.sqlite')
     if o.do == 'add':
-        if o.by:
-            accounts.trusted(s, o.by)      # before anything is copied
         there = {r[0] for r in s.all('SELECT id FROM item')}
+        who, came = accounts.trusted(s, o.by) if o.by else None, []      # before anything is copied
         if o.src:
-            bring.folder(s, o.src)
-        who = accounts.trusted(s, o.by) if o.by else None
+            bring.folder(s, o.src, who=who, came=came)
         s.adds = lambda p: who      # new photos and films wait for this person, or for whoever is at the computer
         if os.path.exists(a + '/cache/came.json'):      # a file that somebody sent through the page, and that is not in the archive yet, stays theirs
             sent = load(a + '/cache/came.json')
             s.adds = lambda p: sent.get(p, who)
+            s.sent = sent
+        s.sent = {**s.sent, **dict.fromkeys(came, who)}
         add(s, a)
-        s.adds = None
+        s.adds, s.sent = None, {}
         new_ = [r['id'] for r in s.all('SELECT id FROM item WHERE id NOT IN (SELECT item_id FROM waits WHERE account_id IS NOT ?)', who) if r['id'] not in there]
         if o.by and new_:
             accounts.give(s, accounts.trusted(s, o.by), new_)

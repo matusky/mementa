@@ -201,7 +201,7 @@ Is this a newer Mementa than the one that made the archive?
 
 - Run `build` once, and `serve` again. Older pages can show groups of faces without a name to everybody.
 - Is there a copy on a web host or on a stick? Tell them: "Please let me make that copy again. The old one can show faces without a name." Then `docs/HOST.md`, with their yes as always.
-- Never go back to an older Mementa with this archive. The older one does not know who added which photo. It would ask everybody at the pages about all faces again, also about those of somebody else.
+- Never go back to an older Mementa with this archive. The older one does not know who added which photo. It would ask everybody at the pages about all faces again, also about those of somebody else. It would also list new photos that wait, and those that somebody kept private, on "Hidden photos" for everybody at this computer, without a sign-in.
 
 ## Only when they ask
 

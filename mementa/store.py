@@ -6,6 +6,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = ('change', 'change_row')
 
 
+# The same file can be here for two people, each with a record of their own (waits.py): the sum of the second one has a word behind it
+SUM = 'substr(sha256, 1, 64)'
+# what waits for somebody else, or is kept private by them. ?: the account that asks, or None for whoever is at the computer
+SECRET = 'SELECT item_id FROM waits WHERE account_id IS NOT NULL AND account_id IS NOT ?'
+
+
 class Stop(Exception):
     """A step that cannot be done. The text says why, in plain words."""
 
@@ -35,7 +41,7 @@ class Store:
         self.db.execute('PRAGMA trusted_schema=ON')
         self.now = None
         self.adds = None      # who adds what the importer finds now: a function, path -> the account or None. Then new photos and films wait (waits.py)
-        self.sent = {}      # the files that came through the page now: {path: account or None}
+        self.sent = {}      # the files that came in just now, through the page or with a folder: {path: account or None}
         self.db.create_function('in_a_change', 0, lambda: 1 if self.now else 0)
         if new:
             self._more('schema.sql', 1)

@@ -290,7 +290,7 @@ class Work:
                     raise Stop('Say what it is: a person, a thing or a pet.')
                 t, key = ('person', 'person') if what == 'person' else ('thing', 'thing')
                 also = '' if t == 'person' else f" AND kind='{what}'"
-                l = [o['id']] if o.get('id') else [r['id'] for r in s.all(f'SELECT id FROM {t} WHERE name=? COLLATE NOCASE{also}', name)] if name else []
+                l = [o['id']] if o.get('id') else [r['id'] for r in s.all(f'SELECT id FROM {t} WHERE name=? COLLATE NOCASE{also} AND id NOT IN ({waits.PEOPLE})', name)] if name else []
                 if len(l) > 1:
                     raise Stop(f'{len(l)} are called {name}. Choose one from the list.')
                 if not l and not name:
@@ -530,7 +530,7 @@ class Work:
 
     def held_undo(self, o):
         with self.store() as s:
-            held.undo(s, o.get('change'))
+            held.undo(s, o.get('change'), o.get('acc'))
         self.dirty.set()
         return {}
 
@@ -616,10 +616,8 @@ class Asks:
                 with work.lock:
                     s = Store(work.a + '/archive.sqlite')
                 try:
-                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1', came := [])
+                    path, twice = bring.receive(s, self.rfile, size, q.get('name', ''), q.get('folder', ''), q.get('paper') == '1', came := [], acc)
                     work.sent(came, acc)
-                    if twice and waits.again(s, s.one('SELECT id FROM item WHERE path=?', path)[0], acc):      # it waits for somebody else, and this person hears nothing of that
-                        path, twice = bring.as_new(q.get('name', ''), q.get('folder', '')), False
                 finally:
                     s.db.close()
                 return self.words_out(200, dict(path=path, twice=twice))
@@ -740,7 +738,7 @@ def handler(work):
             m = re.fullmatch(r'/live/pets/still/([\w-]+\.jpg)', p)
             if m:
                 f = f'{work.a}/cache/animals/stills/{m[1]}'
-                return self.file(f) if os.path.isfile(f) else self.no(404)
+                return self.file(f) if os.path.isfile(f) and m[1][:10] in work.data.get('items', {}) else self.no(404)      # not of a film that waits again
             if p == '/live/house/':
                 return self.page(PAGES + '/house.html', ('{KEY}', work.key))
             if p in ('/live/house/house.js', '/live/house/house.css'):

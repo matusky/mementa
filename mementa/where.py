@@ -1,9 +1,9 @@
 """The page "Where was this taken?": the photos of one house, two sizes that somebody knows, and a plan with a dot for each photo that has a sure place.
 Optional: it needs the tool "where", and nothing of that is here before somebody asks for it. The three programs in helpers/ (where_marks, where_solve, where_plan)
-do the work, on this computer and without the internet. All of it lies in the folder "where" of the archive, one folder for each house; no page of the archive shows it."""
+do the work, on this computer and without the internet. A plan is for everybody here, so of the archive it takes only photos that the family sees. All of it lies in the folder "where" of the archive, one folder for each house; no page of the archive shows it."""
 import json, math, os, re, threading, time, traceback
-from . import tools
-from .store import Stop, short
+from . import site, tools
+from .store import Stop, read as open_, short
 
 MAY = ('state', 'start', 'look', 'plan', 'name', 'again')
 KIND = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.tif', '.tiff', '.webp')
@@ -29,21 +29,33 @@ def save(path, x):
     os.replace(path + '.new', path)
 
 
-def photos(folder):
-    """[(path, name)]: every photo in a folder and in the folders in it"""
-    out = []
+def seen(a):
+    """-> (the files of the archive that the family sees, the beginning of the sums of those that it does not see). The disk says neither"""
+    db = open_(a + '/archive.sqlite')
+    try:
+        I = site.files(db, site.family, gone=True)[0]
+        good = {r['sha256'][:12] for r in I.values()}
+        return {os.path.realpath(f"{a}/originals/{r['path']}") for r in I.values()}, {r[0][:12] for r in db.execute('SELECT sha256 FROM item')} - good
+    finally:
+        db.close()
+
+
+def photos(folder, a, may=None):
+    """[(path, name)]: every photo in a folder and in the folders in it. In the archive: only what the family sees"""
+    out, top, may = [], os.path.realpath(a + '/originals'), seen(a)[0] if may is None else may
+    ours = lambda p: os.path.commonpath([p, top]) == top and p not in may
     for p, d, names in os.walk(folder):
         d[:] = sorted(x for x in d if not x.startswith('.'))
-        out += [(os.path.join(p, n), os.path.relpath(os.path.join(p, n), folder).replace(os.sep, '/')) for n in sorted(names) if n.lower().endswith(KIND) and not n.startswith('.')]
+        out += [(os.path.join(p, n), os.path.relpath(os.path.join(p, n), folder).replace(os.sep, '/')) for n in sorted(names) if n.lower().endswith(KIND) and not n.startswith('.') and not ours(os.path.realpath(os.path.join(p, n)))]
     return out
 
 
 def folders(a):
     """the folders of photos in the archive that could be one house"""
-    top, out = a + '/originals/photos', []
+    top, out, may = a + '/originals/photos', [], seen(a)[0]
     for p, d, names in os.walk(top):
         d[:] = sorted(x for x in d if not x.startswith('.'))
-        n = len(photos(p)) if p != top else 0
+        n = len(photos(p, a, may)) if p != top else 0
         if n >= LEAST:
             out.append(dict(folder=os.path.relpath(p, top).replace(os.sep, '/'), photos=n))
     return out
@@ -56,7 +68,7 @@ def begin(a, folder, name=None):
         raise Stop(f'There is no folder {folder}.')
     if os.path.commonpath([folder, os.path.realpath(home(a))]) == os.path.realpath(home(a)):
         raise Stop('Choose the folder with your own photos.')
-    n = len(photos(folder))
+    n = len(photos(folder, a))
     if n < LEAST:
         raise Stop(f'There are {n} photos in this folder. Mementa needs {LEAST} at the very least, and about 30 of each room to be useful.')
     if n > MOST:
@@ -84,6 +96,12 @@ def place(a, k):
     return f'{home(a)}/{k}'
 
 
+def closed(a, k):
+    """does this house show a photo that the family does not see any more? The name of a picture here is the beginning of its sum"""
+    t = ''.join(open(f, encoding='utf-8').read() for f in (f'{home(a)}/{k}/{n}' for n in ('look.json', 'plan.json')) if os.path.exists(f))
+    return bool(t) and any(x in t for x in seen(a)[1])
+
+
 def look(a, k, line=None):
     """finds where the cameras stood. Minutes; it can be stopped and goes on later"""
     out = place(a, k)
@@ -91,7 +109,7 @@ def look(a, k, line=None):
         if os.path.exists(f'{out}/{f}'):
             os.remove(f'{out}/{f}')      # made again in a moment from the same photos
     folder = read(out + '/house.json')['folder']
-    got = tools.helper('where', 'where_marks.py', dict(out=out, photos=photos(folder)), line)[-1]
+    got = tools.helper('where', 'where_marks.py', dict(out=out, photos=photos(folder, a)), line)[-1]
     if got['photos'] >= LEAST:
         got = tools.helper('where', 'where_solve.py', dict(out=out), line)[-1]
     if not got.get('placed'):
@@ -166,6 +184,8 @@ class Where:
 
     def at(self, k):
         out, j = f'{home(self.work.a)}/{k}', self.jobs.get(k)
+        if not j and closed(self.work.a, k):
+            return dict(state='stopped', why='A photo of this house is not for everybody any more. Press “Go on”: Mementa makes the plan again without it.')
         return j if j else dict(state='plan') if os.path.exists(out + '/plan.json') else dict(state='sizes') if os.path.exists(out + '/look.json') else dict(state='stopped')
 
     def start(self, o):
@@ -202,9 +222,14 @@ class Where:
 
     def look(self, o):
         out = place(self.work.a, o.get('house'))
+        if closed(self.work.a, o['house']):
+            return dict(name=read(out + '/house.json')['name'], state=self.at(o['house']))
         return dict(name=read(out + '/house.json')['name'], state=self.at(o['house']), look=read(out + '/look.json'), sizes=read(out + '/sizes.json'), disagree=[dict(name=z['name'], metres=z['metres']) for z in read(out + '/disagree.json', [])], plan=read(out + '/plan.json'), rooms=read(out + '/rooms.json', {}))
 
     def plan(self, o):
+        place(self.work.a, o.get('house'))
+        if closed(self.work.a, o['house']):
+            return self.look(o)
         plan(self.work.a, o.get('house'), o.get('sizes'))
         return self.look(o)
 
@@ -229,4 +254,4 @@ class Where:
 
     def picture(self, k, name):
         f = f'{home(self.work.a)}/{k}/img/{name}'
-        return f if KEY.fullmatch(k) and re.fullmatch(r'[0-9a-f]{12}(-s)?\.jpg', name) and os.path.isfile(f) else None
+        return f if KEY.fullmatch(k) and re.fullmatch(r'[0-9a-f]{12}(-s)?\.jpg', name) and os.path.isfile(f) and name[:12] not in seen(self.work.a)[1] else None

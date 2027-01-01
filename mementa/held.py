@@ -50,16 +50,17 @@ def rest(db):
 
 def see(store, acc=None):
     """all that the page shows"""
+    from . import waits      # it uses this file too
     l, groups = shut(store.db, acc), {}
     for r in l.values():
         k, label = day(r['date'])
         g = groups.setdefault((k, label), dict(key=k, day=label, files=[]))
         # copy: nobody held this one. It is a repaired copy of a picture that is held, and opens with it
-        g['files'].append(dict(id=r['id'], kind=r['kind'], name=r['title'] or os.path.basename(r['path']), copy=r['sees'] != 'held', pic=looks(r) or r['kind'] == 'film', gone=bool(r['missing'])))
+        g['files'].append(dict(id=r['id'], kind=r['kind'], name=r['title'] or os.path.basename(r['path']), copy=r['sees'] != 'held', twin=bool(waits.twin(store.db, r['id'])), pic=looks(r) or r['kind'] == 'film', gone=bool(r['missing'])))
     out = sorted(sorted(groups.values(), key=lambda g: g['day']), key=lambda g: g['key'], reverse=True)
     for g in out:
         g['says'] = count(g['files'])
-    return dict(count=len(l), says=count(l.values()), days=out, rest=rest(store.db), lately=lately(store))
+    return dict(count=len(l), says=count(l.values()), days=out, rest=rest(store.db), lately=lately(store, acc))
 
 
 def release(store, ids, by, acc=None):
@@ -71,6 +72,9 @@ def release(store, ids, by, acc=None):
     before, no = shut(store.db, acc), {r[0] for r in store.all('SELECT item_id FROM waits UNION SELECT id FROM waits_person')}
     if any(i in no and i not in before for i in ids):      # of somebody else
         raise Stop('This is not held back any more. Open the page again.')
+    from . import waits      # it uses this file too
+    if any(waits.twin(store.db, i) for i in ids if i in before):
+        raise Stop('The family sees this one already: somebody else added the same file.')
     with store.change(f'{by} released what was held back') as ch:
         n = 0
         for i in dict.fromkeys(ids):
@@ -79,7 +83,6 @@ def release(store, ids, by, acc=None):
                 n += ch.set(t, i, sees='family')
                 for w in store.all('SELECT id FROM waits WHERE item_id=?', i):
                     ch.take_out('waits', w[0])
-        from . import waits      # it uses this file too
         waits.settle(ch)
         if not n:
             raise Stop('This is not held back any more. Open the page again.')
@@ -98,19 +101,24 @@ def only_released(store, number):
     return l if l and any(t in OPENS for t, *_ in l) and all(t in WITH and not a or t in OPENS and b and b.get('sees') == 'held' and a == {**b, 'sees': 'family'} for t, _, b, a in l) else None
 
 
-def undo(store, number):
-    if type(number) is not int or not only_released(store, number):
+def theirs(store, number, acc):
+    """did this release show what somebody else had kept private? Only they, or whoever is at the computer when nobody signed in for it, hear of it"""
+    return any(json.loads(r[0])['account_id'] not in (None, acc) for r in store.all("SELECT before FROM change_row WHERE change_id=? AND tbl IN ('waits', 'waits_person') AND before IS NOT NULL", number))
+
+
+def undo(store, number, acc=None):
+    if type(number) is not int or not only_released(store, number) or theirs(store, number, acc):
         raise Stop('This is no release. Nothing was changed.')
     store.undo(number)
     return {}
 
 
-def lately(store):
+def lately(store, acc=None):
     """what was released in the last seven days and can still be held back with one press"""
     out = []
     for c in store.all("SELECT * FROM change WHERE undone_by IS NULL AND at>? AND why LIKE '% released %' ORDER BY id DESC LIMIT 40", int(time.time()) - 7 * 86400):
         l = only_released(store, c['id'])
-        if l and all((dict(r) if (r := store.one(f'SELECT * FROM {t} WHERE id=?', i)) else {}) == a for t, i, _, a in l):
+        if l and not theirs(store, c['id'], acc) and all((dict(r) if (r := store.one(f'SELECT * FROM {t} WHERE id=?', i)) else {}) == a for t, i, _, a in l):
             out.append(dict(change=c['id'], why=c['why']))
     return out[:5]
 

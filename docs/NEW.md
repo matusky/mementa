@@ -14,7 +14,7 @@ Every tap is kept at once. You can stop and come back. **Take it back** closes t
 - **No passcode in your family?** Then new photos wait for whoever is at the computer, and the step is the same. What is kept private is then on "Hidden photos" for whoever is at the computer. Only the questions about faces need a sign-in.
 - **Old photos change for nobody.** What was in the archive before this version stays as it was.
 - **Letters, documents, recordings, and a family tree do not wait.** A photo of a letter that you add among the photos does.
-- **Two people add the same photo?** It waits for each of them. When one of them shows it, everybody sees it, with the names on it.
+- **Two people add the same photo?** Each has their own, with their own file name and the names that they gave, and neither is told about the other. When one of them shows theirs, the family sees that one. Did the other keep theirs private? It stays private, with its name and words. Only its person reads, on "Hidden photos", that the family sees the same picture from somebody else. When both show it, it is on the pages once.
 - The passcode is for the pages. It does not lock the folder: whoever can open the files of the archive can see a photo that waits, and so can an AI that works there. Your AI is told not to.
 
 ## Programs that can mark photos

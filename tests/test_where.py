@@ -22,6 +22,7 @@ class Page(test_pets.Drawn):
     def setUp(self):
         super().setUp(); self.o = self.a + '/originals/photos/Old house/1987'; os.makedirs(self.o)
         for n in range(where.LEAST): test_pets.drawing(f'{self.o}/{n}.png', n, 24, 16)
+        with quiet(): command.add(self.s, self.a)
         self.h = self.work.house; self.calls = []
 
     def helper(self, name, script, job, line=None):

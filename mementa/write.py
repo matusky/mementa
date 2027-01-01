@@ -4,7 +4,7 @@ from .dates import tidy
 from .imports.folder import digest
 from .imports.takeout import label
 from .relations import WORDS
-from .store import Stop
+from .store import SUM, Stop
 
 HELP = """{"said_by": "Rosa",                       who said it. Needed. Your own guess is never a record: ask, or write a question
  "source": "Rosa told it, 27 Dec 2026",     where it is known from, for facts and stories. Left out: "Told by Rosa"
@@ -116,8 +116,7 @@ class Writer:
                 raise Stop(f'There is no file {x}. The path starts with photos/, films/, letters/ or recordings/.')
             f = os.path.join(self.store.folder, 'originals', str(x))
             if not r and os.path.isfile(f):      # the second of two equal files
-                r = self.store.one('SELECT id FROM item WHERE sha256=?', digest(f))
-                r = r if not r or r[0] not in self.shut else None
+                r = next((x for x in self.store.all(f'SELECT id FROM item WHERE {SUM}=?', digest(f)) if x[0] not in self.shut), None)
                 if not r:
                     raise Stop(f'{x} is in the folder, but not in the archive yet. Run mementa.py add first.')
             if not r:

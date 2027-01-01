@@ -3,7 +3,7 @@ import os
 from . import picture, tools
 from .imports import folder
 from .site import SHOWS
-from .store import Stop
+from .store import SUM, Stop
 
 STEPS = {'turn': 'repair', 'straight': 'repair', 'edges': 'repair', 'color': 'repair', 'dust': 'repair', 'sharp': 'repair', 'scratches': 'scratches', 'portraits': 'portraits', 'paint': 'color'}
 
@@ -55,7 +55,7 @@ def keep(store, r, made, done, by):
     how = ', '.join(done['did'])
     with store.change(f'a repaired copy of {r["path"]}, asked for by {by}') as ch:
         sha = folder.digest(full)
-        if store.one('SELECT 1 FROM item WHERE sha256=?', sha):
+        if store.one(f'SELECT 1 FROM item WHERE {SUM}=?', sha):
             os.remove(full)
             raise Stop('This copy is there already.')
         i = ch.add('item', kind='photo', path=path, sha256=sha, bytes=os.path.getsize(full), title=r['title'], date=r['date'], date_from=r['date_from'], place=r['place'], place_from=r['place_from'], credit=r['credit'], link=r['link'],

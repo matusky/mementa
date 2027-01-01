@@ -6,6 +6,7 @@ from test_all import command
 from test_more import OTHER, PHOTO, Archive
 from test_faces_page import JSON, LEFT, RIGHT, Person, quiet
 from mementa import accounts, faces, held, interview, live, marks, public, questions, repair, serve, site, tools, waits, write
+from mementa.imports.folder import digest as folder_digest
 from mementa.imports.takeout import label
 from mementa.store import Stop, Store
 import threading
@@ -98,7 +99,7 @@ class New(Archive):
             l = [f for f in pathlib.Path(d).rglob('*') if f.is_file()]; self.assertTrue(l)
             for f in l: self.assertFalse(a in f.name or b in f.name, f); t = f.read_bytes(); self.assertFalse(any(x in t for x in (a.encode(), b'the red gate', b'Nova Example')), f)
         said = self.words(command.status, self.s) + self.words(command.find, self.s, 'gate') + self.words(command.find, self.s, 'nova') + repr(questions.ask(self.s)) + interview.paper(self.s, None) + repr(interview.ask(self.s)); self.assertNotIn('gate', said); self.assertNotIn('Nova', said); self.assertNotIn('New photos wait', said); self.assertIn('1 people', said); self.assertIn('1 photo:', said)
-        for f in (lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', item=a, title='x')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='in', item='photos/from Rosa/the red gate.jpg', person='Kate Example')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', folder='photos/from Rosa', date='1999')])),
+        for f in (lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', item=a, title='x')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='in', item='photos/Rosa/from Rosa/the red gate.jpg', person='Kate Example')])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='item', folder='photos/Rosa/from Rosa', date='1999')])),
                   lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='release', id=a)])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='release', id=new)])), lambda: write.run(self.s, dict(said_by='Ben', records=[dict(do='living', person='Nova Example', value='no')])),
                   lambda: public.show(self.s, a), lambda: public.answer(self.s, a, True, 'Ben'), lambda: public.answer(self.s, a, False, 'Ben'), lambda: public.answer(self.s, new, False, 'Ben'), lambda: repair.source(self.s, a)):
             with self.assertRaises(Stop): f()
@@ -172,13 +173,103 @@ class New(Archive):
         self.assertFalse([1 for r in self.s.all("SELECT before, after FROM change_row WHERE tbl='waits'") for x in r if x and '"sexual' in x.replace('\\', '') or x and 'sexual"' in x.replace('\\', '')], 'also out of the history'); self.assertEqual(self.sees(b), 'held')
 
     # ---- the same photo twice, a closed program, no accounts, an older archive ----
-    def test_the_same_photo_from_two_people(self):
-        _, (a,) = self.bring(self.rosa, 'the red gate'); r = self.send(self.sam, 'mine.jpg', OTHER.read_bytes() + b'the red gate', 'from Sam'); self.assertEqual(r, dict(path='photos/from Sam/mine.jpg', twice=False), 'he is not told that it is here'); self.assertEqual(self.files(self.sam), [a])
-        self.assertTrue(self.send(self.sam, 'mine.jpg', OTHER.read_bytes() + b'the red gate')['twice']); self.assertTrue(self.send(self.rosa, 'x.jpg', OTHER.read_bytes() + b'the red gate')['twice']); self.assertTrue(self.send(self.ben, 'x.jpg', PHOTO.read_bytes() + b'old')['twice'])
+    def told(self, p, folder='mine', **files):
+        """everything that the pages say to somebody who adds these files. Without the ids, which are new each time"""
+        r = [self.send(p, n.replace('_', '.'), b, folder) for n, b in files.items()]; d = p.post('added')[1]; self.rest(); s = p.post('new/state')[1]; w = p.post('state')[1]
+        return r, d, [{k: v for k, v in f.items() if k != 'id'} for f in s['files']], s['says'], w['waits'], w['mine'], p.go('GET', '/live/who/')[0], self.sizes(p, s['files'])
+    def sizes(self, p, l): return [p.go('GET', f'/live/new/whole/{f["id"]}')[0] for f in l]
+    def box(self, **files):
         z = io.BytesIO()
-        with zipfile.ZipFile(z, 'w') as f: f.writestr('box/x.jpg', OTHER.read_bytes() + b'the red gate')
-        self.send(self.ben, 'box.zip', z.getvalue()); self.assertEqual(self.ben.post('added')[1], dict(new=1, waits=True)); self.assertEqual(self.files(self.ben), [a]); self.assertEqual(self.files(self.out), [])
-        self.rosa.post('new/say', dict(item=a, choice='private')); self.assertIsNone(self.sam.post('new/state')[1]['files'][0]['choice']); self.sam.post('new/show', dict(items=[a])); self.assertEqual([self.sees(a), self.files(self.rosa)], ['family', []])
+        with zipfile.ZipFile(z, 'w') as f: [f.writestr('box/' + n.replace('_', '.'), b) for n, b in files.items()]
+        return z.getvalue()
+
+    def test_the_same_photo_says_no_more_than_a_new_one(self):
+        one, film, other, film2 = OTHER.read_bytes() + b'one', b'\0\0\0\x18ftypmp42 one', OTHER.read_bytes() + b'two', b'\0\0\0\x18ftypmp42 two'
+        self.told(self.rosa, a_jpg=one, f_mp4=film); self.told(self.rosa, box_zip=self.box(z_jpg=one + b'z', y_mp4=film + b'y')); kept = self.files(self.rosa)[0]; self.rosa.post('new/say', dict(item=kept, choice='private')); self.rosa.post('new/show', dict(items=[kept])); rosa = self.rosa.post('new/state')[1]
+        plain = lambda x: json.loads(json.dumps(x).replace('Sam', 'X').replace('Ben', 'X').replace('sam', 'x').replace('ben', 'x'))      # Sam adds what Rosa has, under the same names. Ben adds what nobody has
+        self.assertEqual(plain(self.told(self.sam, a_jpg=one, f_mp4=film)), plain(self.told(self.ben, a_jpg=other, f_mp4=film2)))
+        self.assertEqual(plain(self.told(self.sam, box_zip=self.box(z_jpg=one + b'z', y_mp4=film + b'y'))), plain(self.told(self.ben, box_zip=self.box(z_jpg=other + b'z', y_mp4=film2 + b'y'))))
+        self.assertEqual(len(self.files(self.sam)), 4); self.assertEqual(self.rosa.post('new/state')[1], rosa, 'and nothing changes for her'); self.assertEqual(self.told(self.out, a_jpg=one)[1], dict(new=1, waits=True), 'nobody signed in')
+        for p in (self.sam, self.rosa): self.assertTrue(self.send(p, 'again.jpg', one)['twice'], 'their own one is there already')
+        self.assertTrue(self.send(self.ben, 'x.jpg', PHOTO.read_bytes() + b'old')['twice'], 'one that everybody sees, too')
+        from mementa import check
+        self.assertEqual(check.archive(self.a, whole=True), []); n = self.s.one('SELECT count(*) FROM item')[0]
+        with quiet(): command.add(self.s, self.a)
+        self.assertEqual((self.s.one('SELECT count(*) FROM item')[0], self.s.one('SELECT count(*) FROM item WHERE missing=1')[0]), (n, 0), 'reading the folders again makes none more and loses none')
+
+    def test_what_one_keeps_private_stays_so_when_another_shows_the_same(self):
+        b = OTHER.read_bytes() + b'same'; self.send(self.rosa, 'her secret name.jpg', b); self.rosa.post('added'); self.send(self.sam, 'his name.jpg', b); self.sam.post('added'); self.rest(); (a,), (c,) = self.files(self.rosa), self.files(self.sam); self.assertNotEqual(a, c)
+        with self.s.change('what she knows') as ch: ch.set('item', a, title='Her words', date='1999-01-02')
+        self.rosa.post('new/say', dict(item=a, choice='private')); self.assertIsNone(self.sam.post('new/state')[1]['files'][0]['choice']); self.rosa.post('new/show', dict(items=[a])); self.assertEqual(self.rosa.post('held')[1]['days'][0]['files'][0]['twin'], False)
+        self.assertEqual(self.sam.post('new/show', dict(items=[c]))[1]['did'], dict(shown=1, kept=0, left=0)); self.assertEqual([self.sees(a), self.sees(c)], ['held', 'family'])
+        with quiet(): command.build(self.s, self.a)
+        t = (pathlib.Path(self.a) / 'site/data.js').read_text('utf-8'); self.assertIn('his name', t); self.assertNotIn('secret', t); self.assertNotIn('Her words', t); self.assertNotIn('1999-01-02', t); self.assertNotIn(a, t)
+        f = self.rosa.post('held')[1]; self.assertEqual([(x['id'], x['twin']) for g in f['days'] for x in g['files']], [(a, True)], 'she reads that the family sees the other one'); self.assertEqual(self.rosa.post('held_release', dict(ids=[a], by='Rosa'))[0], 400)
+        for p in (self.sam, self.ben, self.out): self.assertEqual(p.post('held')[1]['days'], []); self.assertNotIn(a, json.dumps(p.post('state')[1]))
+
+    def test_when_both_show_it_the_family_has_it_once(self):
+        b = OTHER.read_bytes() + b'same'; self.send(self.sam, 'his.jpg', b); self.sam.post('added'); self.send(self.rosa, 'hers.jpg', b); self.rosa.post('added'); self.rest(); (c,), (a,) = self.files(self.sam), self.files(self.rosa); nova = self.named(a)
+        with self.s.change('what she knows') as ch: ch.set('item', a, title='The gate')
+        before = [[tuple(r) for r in self.s.all(f'SELECT * FROM {t} ORDER BY id')] for t in ('item', 'item_person', 'waits', 'waits_person', 'added', 'item_label')]
+        self.sam.post('new/show', dict(items=[c])); self.assertEqual(self.s.one('SELECT sees FROM person WHERE id=?', nova)[0], 'held', 'her name still waits'); shown = [tuple(r) for r in self.s.all('SELECT * FROM item WHERE id<>? ORDER BY id', a)]
+        self.assertEqual(self.rosa.post('new/show', dict(items=[a]))[1]['did'], dict(shown=1, kept=0, left=0)); self.assertIsNone(self.s.one('SELECT 1 FROM item WHERE id=?', a)); self.assertEqual(tuple(self.s.one('SELECT sees, title, path FROM item WHERE id=?', c)), ('family', 'The gate', 'photos/Sam/from Rosa/his.jpg'))
+        self.assertEqual([tuple(r) for r in self.s.all('SELECT item_id, person_id FROM item_person WHERE person_id=?', nova)], [(c, nova)]); self.assertEqual(self.s.one('SELECT sees FROM person WHERE id=?', nova)[0], 'family')
+        with quiet(): command.add(self.s, self.a)
+        self.assertEqual(len([x for x in self.s.all('SELECT path FROM item') if 'hers' in x[0]]), 0); self.assertEqual(self.rosa.post('new/back')[0], 200); self.assertEqual(self.files(self.rosa), [a]); self.assertEqual([tuple(r) for r in self.s.all('SELECT * FROM item WHERE id<>? ORDER BY id', a)], shown); self.assertEqual([tuple(r) for r in self.s.all('SELECT * FROM item_person ORDER BY id')], before[1])
+
+    def test_a_house_is_made_only_of_what_the_family_sees(self):
+        from mementa import where
+        d = pathlib.Path(self.a, 'originals/photos'); self.check(); b = lambda n: OTHER.read_bytes() + b'room %d' % n
+        for n in range(where.LEAST): self.send(self.rosa, f'room {n}.jpg', b(n), 'The cabin')
+        self.rosa.post('added'); self.rest(); l = self.files(self.rosa); self.assertEqual(len(l), where.LEAST); f = str(next(d.rglob('room 0.jpg')).parent.relative_to(d)); jobs = []
+        def helper(name, script, job, line=None):
+            out = pathlib.Path(job['out']); jobs.append(job)
+            if script == 'where_marks.py': self.names = [where.site.os.path.basename(p) for p, _ in job['photos']]; (out / 'img').mkdir(exist_ok=True); (out / 'img' / (folder_digest(job['photos'][0][0])[:12] + '.jpg')).write_bytes(b'x'); return [dict(photos=len(job['photos']))]
+            (out / 'solved.json').write_text('{}'); (out / 'look.json').write_text(json.dumps(dict(photos=[dict(name=folder_digest(p)[:12], file=n) for p, n in jobs[-3 if script == 'where_plan.py' and len(jobs) > 2 else 0].get('photos', [])]))); return [dict(placed=9, sure=8, of=12)]
+        with mock.patch.object(tools, 'ready', return_value=True), mock.patch.object(tools, 'helper', helper):
+            for n, p in self.all.items():
+                s = p.post('house/state'); self.assertEqual(s[0], 200); self.assertNotIn('cabin', json.dumps(s[1]), n); self.assertEqual(p.post('house/start', dict(folder=f))[0], 400, n)
+            self.assertEqual((jobs, where.houses(self.a)), ([], [])); self.rosa.post('new/show', dict(items=l)); self.assertIn('cabin', json.dumps(self.ben.post('house/state')[1])); k = self.ben.post('house/start', dict(folder=f))[1]['id']
+            look = lambda: self.ben.post('house/look', dict(house=k))[1]
+            for _ in range(200):
+                if look()['state']['state'] != 'works': break
+                time.sleep(.02)
+            img = next(pathlib.Path(where.home(self.a), k, 'img').iterdir()).name; self.assertEqual((look()['state']['state'], self.ben.go('GET', f'/live/house/img/{k}/{img}')[0]), ('sizes', 200)); self.assertEqual(self.rosa.post('new/back')[0], 200)      # she takes them back: the house is shut too
+            o = look(); self.assertEqual(o['state']['state'], 'stopped'); self.assertNotIn('look', o); self.assertEqual(self.ben.go('GET', f'/live/house/img/{k}/{img}')[0], 404)
+
+    def test_what_she_released_is_hers_to_take_back(self):
+        _, (a,) = self.bring(self.rosa, 'one'); self.rosa.post('new/say', dict(item=a, choice='private')); self.rosa.post('new/show', dict(items=[a])); st, r = self.rosa.post('held_release', dict(ids=[a], by='Rosa')); self.assertEqual(st, 200)
+        for p in (self.sam, self.ben, self.out): self.assertEqual(p.post('held')[1]['lately'], []); self.assertEqual(p.post('held_undo', dict(change=r['change']))[0], 400)
+        self.assertEqual(self.sees(a), 'family'); self.assertEqual(len(self.rosa.post('held')[1]['lately']), 1); self.assertEqual(self.rosa.post('held_undo', dict(change=r['change']))[0], 200); self.assertEqual(self.sees(a), 'held'); self.assertEqual(self.ben.post('held')[1]['count'], 0)
+        _, (b,) = self.bring(self.out, 'two'); self.out.post('new/say', dict(item=b, choice='private')); self.out.post('new/show', dict(items=[b])); self.out.post('held_release', dict(ids=[b], by='Ben')); self.assertEqual(len(self.out.post('held')[1]['lately']), 1, 'without a sign-in: whoever is at the computer')
+
+    def test_a_name_that_waits_is_in_no_error_and_no_count(self):
+        _, (a, b) = self.bring(self.rosa, 'one', 'two'); i = self.named(a, b); st, r = self.ben.post('tag', dict(item=self.old, what='person', name='Nova Example', by='Ben')); self.assertEqual((st, r), (200, {})); self.assertNotIn(i, json.dumps(r)); self.assertEqual(len(self.s.all("SELECT 1 FROM person WHERE name='Nova Example'")), 2)
+        t = self.words(command.account, self.s, None, None); self.assertIn('Rosa: added 0 files', t); self.assertIn('Sam: added 0 files', t); self.rosa.post('new/show', dict(items=[a, b])); self.assertIn('Rosa: added 2 files', self.words(command.account, self.s, None, None))
+
+    def test_an_account_that_is_shut_while_photos_wait(self):
+        _, (a, b) = self.bring(self.rosa, 'one', 'two'); self.named(a, b); made = self.s.one("SELECT id FROM change WHERE why='an account for Rosa'")[0]
+        with self.assertRaises(Stop): self.s.undo(made)      # the account cannot go while something is hers
+        c = accounts.link(self.s, 'Rosa'); self.assertEqual(self.files(self.rosa), [], 'signed out at once')
+        for p in self.all.values():
+            self.assertEqual(self.files(p), []); self.assertNotIn('data-first', p.go('GET', '/')[1].decode()); self.assertEqual(p.go('GET', f'/live/new/whole/{a}')[0], 404); self.assertEqual(p.post('held')[1]['count'], 0); p.post('new/show', dict(items=[a, b])); self.assertEqual(p.post('held_release', dict(ids=[a], by='Ben'))[0], 400)
+        with quiet(): command.build(self.s, self.a); command.allow(self.s, 'faces', 'no', 'Rosa')
+        self.assertEqual([self.sees(a), self.sees(b)], ['held', 'held']); p = Person(self); self.assertEqual(p.post('in/enter', dict(code=c, word='a new word'))[0], 200); self.assertEqual(sorted(self.files(p)), sorted([a, b]), 'with the new passcode they are hers again')
+
+    def test_a_film_waits_like_a_photo(self):
+        f = b'\0\0\0\x18ftypmp42 a made-up film'; self.check('papers', says={'f.mp4': ['paper']}); self.send(self.rosa, 'f.mp4', f); self.assertEqual(self.rosa.post('added')[1], dict(new=1, waits=True)); self.rest(); i, = self.files(self.rosa); self.look()
+        self.assertEqual(self.rosa.post('state')[1]['waits']['new'][0], '1 new film waits for you.'); self.assertEqual(self.rosa.go('GET', f'/live/new/whole/{i}'), (200, f)); self.assertEqual(self.rosa.post('new/state')[1]['files'][0]['marks'], ['paper'])
+        for p in (self.sam, self.ben, self.out):
+            self.assertEqual(self.files(p), []); self.assertEqual(p.go('GET', f'/live/new/whole/{i}')[0], 404); self.assertEqual(p.go('GET', f'/live/held/whole/{i}')[0], 404); self.assertNotIn('f.mp4', json.dumps([p.post(x)[1] for x in ('state', 'held', 'questions', 'ideas', 'right')]))
+        self.assertEqual(self.rosa.post('new/show', dict(items=[i]))[1]['did'], dict(shown=0, kept=0, left=1, change=None), 'a mark keeps it back'); self.rosa.post('new/say', dict(item=i, choice='private')); self.rosa.post('new/show', dict(items=[i])); self.assertEqual((self.sees(i), self.rosa.post('held')[1]['says'], self.ben.post('held')[1]['count']), ('held', '1 film', 0))
+        self.assertEqual(self.rosa.post('held_release', dict(ids=[i], by='Rosa'))[0], 200); self.assertEqual(self.sees(i), 'family')
+
+    def test_the_command_add_of_a_folder_that_somebody_else_has(self):
+        b = OTHER.read_bytes() + b'same'; self.send(self.rosa, 'a.jpg', b); self.rosa.post('added'); self.rest(); src = pathlib.Path(self.a + '-src'); src.mkdir(); (src / 'a.jpg').write_bytes(b); self.addCleanup(__import__('shutil').rmtree, src, True); accounts.vouch(self.s, 'Sam')
+        for n in (1, 0):
+            with mock.patch.object(sys, 'argv', ['mementa.py', '-a', self.a, 'add', '--from', str(src), '--by', 'Sam']): t = self.words(command.main)
+            self.assertIn(f'{n} files copied, {1 - n} were here', t)
+        self.assertEqual((len(self.files(self.sam)), len(self.files(self.rosa)), self.files(self.out)), (1, 1, []))
 
     def test_a_file_that_came_before_the_program_was_closed(self):
         self.send(self.rosa, 'late.jpg', OTHER.read_bytes() + b'late'); self.begin(); self.out, ben = Person(self), Person(self).enter('ben'); self.assertEqual(ben.post('added')[1], dict(new=0, waits=False)); self.assertEqual([self.files(ben), self.files(self.out)], [[], []]); self.assertEqual(len(self.files(Person(self).enter('rosa'))), 1)

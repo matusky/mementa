@@ -1,9 +1,10 @@
 """originals/photos, films, letters, recordings -> one item for each file. The files stay as they are.
 
 A file is known by its contents, so it may be moved or renamed, and the same picture twice is one item."""
-import hashlib, json, os, re, shutil, subprocess, time, zipfile, zlib
+import hashlib, json, os, re, secrets, shutil, subprocess, time, zipfile, zlib
 import xml.etree.ElementTree as xml
 from .. import picture, tools
+from ..store import SECRET
 
 KINDS = {'photo': '.jpg .jpeg .png .webp .gif .heic .heif .tif .tiff .avif', 'film': '.mp4 .mov .m4v .webm .avi .mkv .mpg .mpeg .3gp .mts',
          'recording': '.mp3 .m4a .wav .ogg .opus .aac .flac .weba', 'letter': '.txt .md .pdf .docx'}
@@ -123,13 +124,17 @@ def words(ch, item, passages, by):
 
 def run(store, originals, say=print):
     count = dict(new=0, known=0, moved=0, twice=0, not_read=0)
-    seen, here, sums, twin = {}, [], Sums(originals), []
+    seen, here, sums = set(), [], Sums(originals)
     for sub in ('photos', 'films', 'letters', 'recordings', 'takeout', 'repaired'):
         here += list(files(originals, sub))
     old = {r['path']: r for r in store.all('SELECT * FROM item')}
     here.sort(key=lambda p: (p not in old, len(os.path.basename(p)), p))      # of two equal files the known one counts, then the one with the short name: not "12 copy.jpg"
     with store.change('add the files in the folders') as ch:
-        by_sum = {r['sha256']: r for r in store.all('SELECT * FROM item')}
+        by_sum = {}
+        for r in store.all('SELECT * FROM item ORDER BY rowid'):
+            by_sum.setdefault(r['sha256'][:64], []).append(r)
+        hides = {}      # what this person may not hear of
+        secret = lambda who: hides.setdefault(who, {r[0] for r in store.all(SECRET, who)})
         for p in here:
             ext = os.path.splitext(p)[1].lower()
             kind = KINDS.get(ext)
@@ -142,14 +147,11 @@ def run(store, originals, say=print):
                 continue
             full = os.path.join(originals, p)
             s = sums.of(p)
-            if s in seen:
-                count['twice'] += 1
-                if p in store.sent:
-                    twin.append((s, store.sent[p]))
-                continue
-            seen[s] = p
-            r = by_sum.get(s)
+            same, now = by_sum.setdefault(s, []), p in store.sent
+            left = [r for r in same if r['id'] not in seen and not (now and r['id'] in secret(store.sent[p]))]
+            r = next((r for r in left if r['path'] == p), left[0] if left else None)
             if r:
+                seen.add(r['id'])
                 count['known' if r['path'] == p else 'moved'] += 1
                 if r['path'] != p:
                     other = ch.db.execute('SELECT id, path FROM item WHERE path=? AND id<>?', (p, r['id'])).fetchone()
@@ -157,9 +159,12 @@ def run(store, originals, say=print):
                         ch.set('item', other['id'], path=other['path'] + '#' + other['id'])
                 ch.set('item', r['id'], path=p, missing=0)
                 continue
+            if same and not (now and all(r['id'] in secret(store.sent[p]) for r in same)):      # one that only somebody else has is new for this person, and nobody hears of the other
+                count['twice'] += 1
+                continue
             if p in old:      # another file under a known name: the known item keeps its words, under a name of its own
                 ch.set('item', old[p]['id'], path=p + '#' + old[p]['id'], missing=1)
-            row = dict(kind=kind, path=p, sha256=s, bytes=os.path.getsize(full))
+            row = dict(kind=kind, path=p, sha256=s + (' ' + secrets.token_hex(4) if same else ''), bytes=os.path.getsize(full))
             if kind == 'photo':
                 a = picture.about(full)
                 row.update(lat=a['lat'], lon=a['lon'], place_from='camera' if a['lat'] is not None else None)
@@ -174,6 +179,9 @@ def run(store, originals, say=print):
             i = ch.add('item', **row, **(dict(sees='held') if wait else {}))
             if wait:
                 ch.add('waits', item_id=i, account_id=store.adds(p), at=int(time.time()))      # in the same change: there is no moment in which others have it (waits.py)
+            hides.clear()
+            seen.add(i)
+            same.append(dict(row, id=i))
             count['new'] += 1
             base = os.path.splitext(full)[0]
             if kind == 'letter' and ext in ('.txt', '.md'):
@@ -184,13 +192,8 @@ def run(store, originals, say=print):
                 if kind in ('film', 'recording') and os.path.exists(base + e):
                     words(ch, i, cues(text_of(base + e)), 'the file')
                     break
-        for s, who in twin:      # the same file waits for somebody else: it waits for this one too, and nobody hears of the other (waits.py)
-            i = store.one('SELECT id FROM item WHERE sha256=?', s)[0]
-            l = [x[0] for x in store.all('SELECT account_id FROM waits WHERE item_id=?', i)]
-            if l and None not in l and who not in l:
-                ch.add('waits', item_id=i, account_id=who, at=int(time.time()))
-        for r in store.all('SELECT id, sha256 FROM item WHERE missing=0'):
-            if r['sha256'] not in seen:
+        for r in store.all('SELECT id FROM item WHERE missing=0'):
+            if r['id'] not in seen:
                 ch.set('item', r['id'], missing=1)
     sums.keep()
     say(f"Files: {count['new']} new, {count['known']} known, {count['moved']} moved, {count['twice']} the same picture twice, {count['not_read']} of a kind that is not read.")

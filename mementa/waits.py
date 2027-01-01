@@ -2,9 +2,9 @@
 
 Nothing is ever opened by a program. Programs here can put a mark on a photo, after a yes for each of them (marks.py). A mark keeps a photo back until the person decides about it; no mark means nothing.
 A file that waits is 'held', so every page, search, question and copy leaves it out by the rule that is there already. This file adds: whose it is, and that it is not on the page "Hidden photos" either."""
-import json, os, time
+import json, os, sqlite3
 from . import accounts, held, marks, picture, site
-from .store import Stop
+from .store import SUM, Stop
 
 ITEMS = 'SELECT item_id FROM waits'
 PEOPLE = 'SELECT id FROM waits_person'
@@ -40,16 +40,6 @@ def line(db, acc):
     return [f"{n} new {what} wait{'' if n > 1 else 's'} {'for you' if mine else 'here'}.", f'Only you see {it}.' if mine else f"Look through {it} first. Then the family sees {it}.", 'Look through them' if n > 1 else 'Look at it']
 
 
-def again(store, item, acc):
-    """somebody adds a file that waits for somebody else. They are not told that it is here: it waits for them too. -> True when this is so"""
-    l = store.all('SELECT account_id FROM waits WHERE item_id=?', item)
-    if not l or any(r[0] is None or r[0] == acc for r in l):
-        return False
-    with store.change('new files') as ch:
-        ch.add('waits', item_id=item, account_id=acc, at=int(time.time()))
-    return True
-
-
 def claim(store, acc, items):
     """the keeper says who added those that nobody signed in for"""
     with store.change('whose new files these are') as ch:
@@ -57,7 +47,7 @@ def claim(store, acc, items):
         for i in items:
             r = store.one('SELECT id FROM waits WHERE item_id=? AND account_id IS NULL', i)
             if r:
-                ch.take_out('waits', r[0]) if store.one('SELECT 1 FROM waits WHERE item_id=? AND account_id=?', i, acc) else ch.set('waits', r[0], account_id=acc)
+                ch.set('waits', r[0], account_id=acc)
                 n += 1
     return n
 
@@ -122,10 +112,45 @@ def show(store, acc, by, items):
 
 
 def let_go(ch, item):
-    """from now on everybody has it"""
+    """from now on everybody has it. When the family has the same file already, from somebody else, it is there once: what was said about this one goes over to that one"""
+    there = twin(ch.db, item)
+    if there:
+        return fold(ch, item, there)
     for x in ch.db.execute('SELECT id FROM waits WHERE item_id=?', (item,)).fetchall():
         ch.take_out('waits', x[0])
     ch.set('item', item, sees='family')
+
+
+def twin(db, item):
+    """the same file, added by somebody else, when everybody sees that one. Each of the two has a record of their own"""
+    r = db.execute(f"SELECT id FROM item WHERE {SUM}=(SELECT {SUM} FROM item WHERE id=?1) AND id<>?1 AND sees<>'held' AND missing=0 ORDER BY rowid", (item,)).fetchone()
+    return r and r[0]
+
+
+SAID = (('title',), ('note',), ('date', 'date_from'), ('place', 'place_from', 'lat', 'lon'), ('credit',), ('link',))
+
+
+def fold(ch, item, into):
+    """one record into another of the same file. Nothing that is said there already is changed. The file on the disk stays"""
+    a, b = ch.row('item', item), ch.row('item', into)
+    for l in SAID:
+        if all(b[k] is None for k in l if k not in ('date_from', 'place_from')):
+            ch.set('item', into, **{k: a[k] for k in l if a[k] is not None})
+    words = ch.db.execute('SELECT 1 FROM passage WHERE item_id=?', (into,)).fetchone()
+    for t in ch.store.cols:
+        for c in [f['from'] for f in ch.db.execute(f'PRAGMA foreign_key_list({t})') if f['table'] == 'item']:
+            for r in ch.db.execute(f'SELECT * FROM {t} WHERE {c}=?', (item,)).fetchall():
+                if t == 'item_person' and r['box']:
+                    x = ch.db.execute('SELECT id FROM item_person WHERE item_id=? AND person_id=? AND role=? AND box IS NULL', (into, r['person_id'], r['role'])).fetchone()
+                    if x:
+                        ch.set(t, x[0], box=r['box'])
+                try:      # a group of faces was of this record alone
+                    if c == 'id' or t in ('waits', 'item_label') or t == 'passage' and words:
+                        raise sqlite3.IntegrityError
+                    ch.set(t, r['id'], **{c: into})
+                except sqlite3.IntegrityError:      # it is said there already
+                    ch.take_out(t, r['id'])
+    ch.take_out('item', item)
 
 
 def file(store, acc, item, size):
